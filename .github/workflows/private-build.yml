@@ -1,4 +1,4 @@
-name: Guitu private Android build
+name: Guitu Android test build
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'hw20201/BYBUS-private' && github.event.repository.private
+    if: github.repository == 'hw20201/BYBUS-private' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -105,7 +105,7 @@ jobs:
           source = Path('docs/release-notes.md').read_text()
           notes.write_text(notes.read_text() + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
           PY
-      - name: Stage private draft release for verification
+      - name: Stage draft test release for verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -120,7 +120,7 @@ jobs:
           PY
           else
             gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
-              --title "归途巴士 $TAG 私有测试版" --notes-file dist/release/release-notes.md
+              --title "归途巴士 $TAG 测试版" --notes-file dist/release/release-notes.md
           fi
           tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
             app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest
@@ -132,7 +132,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: guitu-private-${{ github.run_number }}
+          name: guitu-test-${{ github.run_number }}
           path: |
             dist/release/
             dist/evidence/
