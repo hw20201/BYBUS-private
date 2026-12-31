@@ -23,9 +23,17 @@ jobs:
           persist-credentials: false
       - name: Configure JDK and SDK
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          sdkmanager --channel=3 'platforms;android-35' 'build-tools;35.0.0' 'ndk;30.0.14904198'
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$sdk_bin/sdkmanager" ]; then
+            for sdk_candidate in "$ANDROID_HOME"/cmdline-tools/*/bin; do
+              if [ -x "$sdk_candidate/sdkmanager" ]; then sdk_bin="$sdk_candidate"; fi
+            done
+          fi
+          test -x "$sdk_bin/sdkmanager"
+          "$sdk_bin/sdkmanager" --channel=3 'platforms;android-35' 'build-tools;35.0.0' 'ndk;30.0.14904198'
       - name: Fetch pinned build assets
         run: python3 scripts/fetch-build-assets.py
       - name: Restore dedicated signing identity
