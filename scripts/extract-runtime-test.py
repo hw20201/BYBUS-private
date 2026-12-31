@@ -5,7 +5,8 @@ import sys
 root = pathlib.Path(__file__).resolve().parents[1]
 source = (root / "third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusTranslationRuntime.cpp").read_text(encoding="utf-8")
 pieces = []
-for signature in ("bool remember_translated_text(", "void *translate_managed_string(", "bool is_translated_managed_string("):
+for signature in ("bool remember_translated_text(", "void *translate_managed_string(", "bool is_translated_managed_string(",
+                  "void *translate_fixed_ui_label("):
     start = source.index(signature)
     end = source.index("\n}", start) + 2
     pieces.append(source[start:end])
@@ -125,7 +126,7 @@ start = source.index("void *apply_tmp_component_layout_markup(")
 end = source.index("\n}", start) + 2
 (output / "runtime-title-layout-under-test.inc").write_text(source[start:end], encoding="utf-8")
 start = source.index("void apply_translated_ui_style(")
-end = source.index("\nvoid *prepare_ui_text(", start)
+end = source.index("\nvoid *translate_fixed_ui_label(", start)
 (output / "runtime-ui-layout-under-test.inc").write_text(source[start:end], encoding="utf-8")
 start = source.index("void replacement_tmp_set_font(")
 end = source.index("\nvoid finalize_tmp_text(", start)

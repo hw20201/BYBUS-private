@@ -64,15 +64,18 @@ jobs:
         run: |
           mkdir -p dist/evidence
           python3 scripts/extract-runtime-test.py "$RUNNER_TEMP/guitu-native"
-          g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" scripts/native-managed-tests.cpp -o "$RUNNER_TEMP/guitu-native/managed"
-          "$RUNNER_TEMP/guitu-native/managed" | tee dist/evidence/native-tests.txt
+          for SUITE in managed rich-text startup-localization ui-conversion; do
+            g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" "scripts/native-$SUITE-tests.cpp" -o "$RUNNER_TEMP/guitu-native/$SUITE"
+            "$RUNNER_TEMP/guitu-native/$SUITE" | tee -a dist/evidence/native-tests.txt
+          done
+          python3 -m unittest discover -s scripts -p 'test_release*.py' 2>&1 | tee dist/evidence/release-tests.txt
       - name: JVM localization and neutral UI regression
         run: |
           bash gradlew :app:testDebugUnitTest \
             --tests '*NetworkPartnerTest' --tests '*TranslationIndexCompilerTest' \
             --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' \
             --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
-            --tests '*LiveTranslationTest' \
+            --tests '*LiveTranslationTest' --tests '*RuntimeLaunchStatusTest' \
             :app:compileDebugAndroidTestKotlin \
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \

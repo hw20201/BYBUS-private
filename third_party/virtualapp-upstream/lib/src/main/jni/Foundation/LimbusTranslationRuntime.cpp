@@ -5443,8 +5443,25 @@ void apply_translated_ui_style(void *instance, void *managed_text,
     save_ui_layout_state(instance, state);
 }
 
+void *translate_fixed_ui_label(void *managed_text) {
+    if (!managed_text || !g_string_length || !g_string_chars) return managed_text;
+    const int32_t length = g_string_length(managed_text);
+    std::string source;
+    if (length <= 0 || length > 256 ||
+        !utf16_to_utf8(g_string_chars(managed_text), length, &source)) return managed_text;
+    const std::string translated = limbus_ui_labels::fixed_menu_label(source);
+    if (translated.empty() || !ensure_tmp_font()) return managed_text;
+    void *replacement = new_managed_string(translated);
+    if (!replacement) return managed_text;
+    pthread_mutex_lock(&g_font_state_lock);
+    const bool retained = remember_translated_text(replacement, translated);
+    pthread_mutex_unlock(&g_font_state_lock);
+    return retained ? replacement : managed_text;
+}
+
 void *prepare_ui_text(void *instance, void *managed_text) {
     void *replacement = translate_managed_string(managed_text);
+    if (replacement == managed_text) replacement = translate_fixed_ui_label(managed_text);
     bool translated = replacement != nullptr && is_translated_managed_string(replacement);
     if (!translated) {
         restore_ui_component_state(instance);

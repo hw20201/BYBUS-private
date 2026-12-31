@@ -1,8 +1,46 @@
 #pragma once
+#include <map>
 #include <string>
+#include "LimbusPresentationLookup.h"
 #include "LimbusRailwayText.h"
 
 namespace limbus_ui_labels {
+
+struct MenuLabelLess {
+    bool operator()(std::string_view left, std::string_view right) const {
+        const size_t count = left.size() < right.size() ? left.size() : right.size();
+        for (size_t position = 0; position < count; ++position) {
+            auto lower = [](unsigned char character) {
+                return character >= 'A' && character <= 'Z' ? character + ('a' - 'A') : character;
+            };
+            const auto first = lower(static_cast<unsigned char>(left[position]));
+            const auto second = lower(static_cast<unsigned char>(right[position]));
+            if (first != second) return first < second;
+        }
+        return left.size() < right.size();
+    }
+};
+
+inline std::string fixed_menu_label(const std::string &source) {
+    if (source.empty() || source.size() > 256 || source.find_first_of("\r\n") != std::string::npos) return {};
+    static const std::map<std::string_view, std::string_view, MenuLabelLess> labels = {
+        {"Window", "车窗"}, {"Sinners", "罪人"}, {"Drive", "驶向"},
+        {"Theater", "剧场"}, {"Extract", "人格提取"}, {"Dispense", "人格兑换"},
+        {"Main Story", "主线故事"}, {"Identity Archive", "人格档案"}, {"Detour Tales", "支线故事"},
+        {"Level Up", "升级"}, {"Uptie", "同步"}, {"Summary", "概览"},
+        {"Skill", "技能"}, {"Sanity", "精神力"}, {"Passives", "被动"},
+        {"Status", "状态"}, {"Resistances", "抗性"}
+    };
+    const auto first = source.find_first_not_of(" \t");
+    if (first == std::string::npos) return {};
+    const auto last = source.find_last_not_of(" \t");
+    const auto body = std::string_view(source).substr(first, last - first + 1);
+    const auto match = labels.find(body);
+    std::string translated;
+    if (match != labels.end()) translated = match->second;
+    else if (!limbus_rich_text::translate_presentation_text(body, labels, &translated)) return {};
+    return source.substr(0, first) + translated + source.substr(last + 1);
+}
 
 // Exact released resource IDs for the two Mirror Dungeon confirmation flows.
 // The same English label is also the source for mainui_buy; never map it globally.
@@ -83,6 +121,8 @@ inline std::string stat_lines(const std::string &s) {
 // The translation archive contains game prose, but these prefab status constants
 // are not Localize records. Only complete, enumerated UI labels are eligible.
 inline std::string translate_status(const std::string &source) {
+    const auto menu_label = fixed_menu_label(source);
+    if (!menu_label.empty()) return menu_label;
     const std::string progress_base = "DOWNLOADING UPDATE";
     if (source == progress_base) return "下载更新";
     if (source.size() <= 48 && source.compare(0, progress_base.size() + 1, progress_base + " ") == 0) {

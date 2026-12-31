@@ -136,6 +136,17 @@ class RuntimeLaunchStatusTest {
         assertNotNull(receipt.status().issue)
     }
 
+    @Test fun incompleteNativeHookSetupRemainsVisibleInStatusAndDiagnostics() {
+        receipt.beginLaunch()
+        record("state=hook_setup_incomplete\nfontState=pending")
+        val status = receipt.status()
+        assertEquals("文本接管未完成", status.translation)
+        assertEquals("启动时出现问题", status.result)
+        assertTrue(status.issue!!.contains("文本接管未完成"))
+        assertTrue(receipt.diagnosticSummary().contains("runtimeState=hook_setup_incomplete\n"))
+        assertTrue(receipt.description().contains("文本接管初始化未完成"))
+    }
+
     @Test fun earlyProcessExitMatchesThisLaunchAndPreservesTheGamesOwnAlert() {
         receipt.beginLaunch()
         record("state=hooks_installed\nfontState=pending")

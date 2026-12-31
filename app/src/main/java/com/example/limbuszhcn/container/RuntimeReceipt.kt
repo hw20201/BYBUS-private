@@ -89,7 +89,7 @@ internal class RuntimeReceipt(private val indexRoot: Path) {
         })
         if (request != null && current) {
             val state = receipt.getProperty("state").takeIf {
-                it in setOf("hooks_installed", "index_loaded", "no_index", "hooks_failed")
+                it in setOf("hooks_installed", "index_loaded", "no_index", "hooks_failed", "hook_setup_incomplete")
             } ?: "unknown"
             val font = receipt.getProperty("fontState").takeIf { it in setOf("pending", "ready", "failed") } ?: "unknown"
             appendLine("runtimeState=$state")
@@ -249,6 +249,7 @@ internal class RuntimeReceipt(private val indexRoot: Path) {
             "index_loaded" -> "等待游戏加载"
             "no_index" -> "缺少汉化文件"
             "hooks_failed" -> "加载失败"
+            "hook_setup_incomplete" -> "文本接管未完成"
             else -> "尚未收到确认"
         }
         val basicResult = when {
@@ -304,6 +305,7 @@ internal class RuntimeReceipt(private val indexRoot: Path) {
             ?: exit?.detail
             ?: when {
                 state == "hooks_failed" -> "汉化功能未能加载，可尝试修复或导出诊断。"
+                state == "hook_setup_incomplete" -> "汉化文本接管未完成，请导出运行诊断检查游戏兼容性。"
                 state == "no_index" -> "汉化文件未就绪，请使用修复功能。"
                 receipt?.getProperty("fontState") == "failed" -> "中文字体加载失败，请使用修复功能。"
                 else -> null
@@ -350,6 +352,7 @@ internal class RuntimeReceipt(private val indexRoot: Path) {
             }
             "index_loaded" -> "上次启动：索引已加载，等待文本接管初始化"
             "no_index" -> "上次启动：资源准备模式，尚无可用索引"
+            "hook_setup_incomplete" -> "上次启动：文本接管初始化未完成，请导出诊断包"
             else -> "上次启动：文本接管未完成，可导出诊断包"
         }
         val profile = receipt.getProperty("nativeProfile", "")

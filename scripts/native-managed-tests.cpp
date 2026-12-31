@@ -4,6 +4,7 @@
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusTextProvenance.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusMappedIndex.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusPresentationLookup.h"
+#include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusUiLabels.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusLegacyKeywords.h"
 #include <atomic>
 #include <cassert>
@@ -238,7 +239,68 @@ void *format_ruby(void *, void *value, const void *) {
     return new_managed_string("<pos=2><size=50%>Fabius</size><voffset=-1>" + text(value));
 }
 
+void test_fixed_ui_labels() {
+    const std::pair<std::string, std::string> labels[] = {
+        {"Window", "车窗"}, {"Sinners", "罪人"}, {"Drive", "驶向"},
+        {"Theater", "剧场"}, {"Extract", "人格提取"}, {"Dispense", "人格兑换"},
+        {"Main Story", "主线故事"}, {"Identity Archive", "人格档案"}, {"Detour Tales", "支线故事"},
+        {"Level Up", "升级"}, {"Uptie", "同步"}, {"Summary", "概览"},
+        {"Skill", "技能"}, {"Sanity", "精神力"}, {"Passives", "被动"},
+        {"Status", "状态"}, {"Resistances", "抗性"}
+    };
+    for (const auto &label : labels) {
+        assert(limbus_ui_labels::fixed_menu_label(label.first) == label.second);
+        assert(limbus_ui_labels::translate_status(label.first) == label.second);
+        std::string uppercase = label.first;
+        for (auto &character : uppercase)
+            if (character >= 'a' && character <= 'z') character -= 'a' - 'A';
+        assert(limbus_ui_labels::fixed_menu_label(uppercase) == label.second);
+        assert(limbus_ui_labels::fixed_menu_label(" \t" + uppercase + "\t " ) == " \t" + label.second + "\t " );
+    }
+    assert(limbus_ui_labels::fixed_menu_label(" \tSkill\t " ) == " \t技能\t " );
+    assert(limbus_ui_labels::fixed_menu_label("<COLOR=#FfAa00><B>sKiLl</b></COLOR>") ==
+           "<COLOR=#FfAa00><B>技能</b></COLOR>");
+    assert(limbus_ui_labels::fixed_menu_label("\t<size=28><i>Summary</i></size> " ) ==
+           "\t<size=28><i>概览</i></size> " );
+    std::string nested_label = "Skill";
+    std::string nested_translation = "技能";
+    for (size_t layer = 0; layer < 16; ++layer) {
+        nested_label = "<b>" + nested_label + "</b>";
+        nested_translation = "<b>" + nested_translation + "</b>";
+    }
+    assert(limbus_ui_labels::fixed_menu_label(nested_label) == nested_translation);
+    assert(limbus_ui_labels::fixed_menu_label("<b>" + nested_label + "</b>").empty());
+    for (const char *source : {"", " \t ", "Skill power +1", "Status Effect", "Main Story {0}",
+                               "[Skill]", "skill_id", "Summary\nSkill", "Skill\n", "Main  Story",
+                               "<noparse>Skill</noparse>", "<link=Skill>Skill</link>",
+                               "<sprite name=\"Skill\">", "<b>Skill</i>", "<b>Skill",
+                               "<b>Skill</b> Power", "<b>Ski</b>ll", "<b> Skill </b>",
+                               "<b>Skill</b><b>Skill</b>"})
+        assert(limbus_ui_labels::fixed_menu_label(source).empty());
+    assert(limbus_ui_labels::fixed_menu_label(std::string(257, ' ') + "Skill").empty());
+    assert(limbus_ui_labels::translate_status("Loading...") == "加载中…");
+    assert(limbus_ui_labels::translate_status("Connecting") == "连接中");
+    assert(limbus_ui_labels::translate_status("Max HP +10") == "体力上限 +10");
+    assert(limbus_ui_labels::translate_status("Confirm").empty());
+    void *english = new_managed_string("<b>Skill</b>");
+    font_ready = false;
+    assert(translate_fixed_ui_label(english) == english);
+    assert(!g_translated_objects.find(english));
+    font_ready = true;
+    void *translated = translate_fixed_ui_label(english);
+    assert(translated != english);
+    assert(text(translated) == "<b>技能</b>");
+    assert(is_translated_managed_string(translated));
+    assert(translate_fixed_ui_label(translated) == translated);
+    void *prose = new_managed_string("Skill power +1");
+    assert(translate_fixed_ui_label(prose) == prose);
+    assert(!g_translated_objects.find(prose));
+    assert(translate_fixed_ui_label(nullptr) == nullptr);
+    puts("Fixed UI labels: 17 labels, case, whitespace, cosmetic markup, rejection and font/provenance passed");
+}
+
 int main() {
+    test_fixed_ui_labels();
     g_index["Test Operator"] = "测试人格";
     g_index["Confirm"] = "确认";
     assert(text(translate_managed_string(new_managed_string("<color=#ffaa00>Test Operator</color>"))) == "<color=#ffaa00>测试人格</color>");
