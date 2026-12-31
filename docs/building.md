@@ -1,6 +1,6 @@
 # 构建归途巴士
 
-本私有分支使用 `.github/workflows/private-build.yml` 在 Linux x86_64、JDK 17 环境构建。手动触发后运行汉化及界面回归、构建签名 release，并上传 APK、验签结果与测试报告。不会自动发布。
+本私有分支使用 `.github/workflows/private-build.yml` 在 Linux x86_64、JDK 17 环境构建。手动触发后运行汉化及界面回归、构建签名 release，将 APK、验签结果与测试报告暂存到私有草稿 Release，人工核对后才发布。Actions artifact 仅作可选备份，配额耗尽不影响草稿附件。工作流拒绝覆盖已发布版本或其他提交的草稿。
 
 固定签名保存在本机受限的 `signing/` 目录并通过仓库 Secrets 注入 CI：`ANDROID_KEYSTORE_BASE64`、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。这些值不得提交、写入日志或附到 Release。丢失原密钥将无法覆盖升级。仅备份 APK 或证书指纹不能恢复私钥。
 

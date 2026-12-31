@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: guitu-private-build
@@ -33,7 +33,9 @@ jobs:
             done
           fi
           test -x "$sdk_bin/sdkmanager"
+          (set +o pipefail; yes | "$sdk_bin/sdkmanager" --licenses > /dev/null)
           "$sdk_bin/sdkmanager" --channel=3 'platforms;android-35' 'build-tools;35.0.0' 'ndk;30.0.14904198'
+          test -d "$ANDROID_HOME/ndk/30.0.14904198"
       - name: Fetch pinned build assets
         run: python3 scripts/fetch-build-assets.py
       - name: Restore dedicated signing identity
@@ -94,8 +96,31 @@ jobs:
           notes.write_text(notes.read_text().replace('github.com/gravere/BYBUS/releases/',
               'github.com/hw20201/BYBUS-private/releases/') + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
           PY
+      - name: Stage private draft release for verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(python3 -c "import json; print(json.load(open('dist/evidence/release-receipt.json'))['tag'])")
+          if gh release view "$TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/guitu-draft.json"; then
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          draft = json.loads((Path(os.environ['RUNNER_TEMP']) / 'guitu-draft.json').read_text())
+          assert draft['isDraft'], 'Refusing to overwrite a published release'
+          assert draft['targetCommitish'] == os.environ['GITHUB_SHA'], 'Draft belongs to another commit'
+          PY
+          else
+            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
+              --title "归途巴士 $TAG 私有测试版" --notes-file dist/release/release-notes.md
+          fi
+          tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
+            app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest
+          gh release upload "$TAG" dist/release/BYBUS-Android.apk \
+            dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
+            dist/guitu-build-evidence.tar.gz --clobber
       - name: Upload build evidence and APK
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: guitu-private-${{ github.run_number }}
