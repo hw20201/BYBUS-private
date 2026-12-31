@@ -1,9 +1,15 @@
+from pathlib import Path
 import unittest
 
 from release_notes import public_release_sections, render_release_notes, update_summary
 
 
 class ReleaseNotesTest(unittest.TestCase):
+    def test_maintained_release_notes_are_publishable(self):
+        source = (Path(__file__).resolve().parent.parent / 'docs/release-notes.md').read_text(encoding='utf-8')
+        result = render_release_notes({"versionName": "v1.6.1", "versionCode": 456}, source)
+        self.assertIn("[下载完整安装包](", result)
+
     def test_github_groups_changes_but_manifest_retains_labels(self):
         source = "## 更新内容\n- [修复] 技能说明换行。\n- [新增] 饰品锁定。\n- [修复] 目录缺项。"
         self.assertEqual(
