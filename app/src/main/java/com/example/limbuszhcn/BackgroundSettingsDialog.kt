@@ -108,7 +108,7 @@ internal fun BackgroundSettingsDialog(onDismiss: () -> Unit) {
             if (!exempt || restricted != false || vivo || unavailable) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (vivo) "允许后台高耗电" else "检查后台耗电设置", style = MaterialTheme.typography.labelLarge)
-                    Text(if (vivo) "设置 → 电池 → 后台耗电管理 → BYBUS" else "应用设置 → 电池 → 不受限制",
+                    Text(if (vivo) "设置 → 电池 → 后台耗电管理 → 归途巴士" else "应用设置 → 电池 → 不受限制",
                         color = C.Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }

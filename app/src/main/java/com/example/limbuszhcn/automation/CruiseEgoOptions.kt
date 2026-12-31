@@ -151,7 +151,7 @@ internal object CruiseEgoNames {
                                 if(rule.shortage==CruiseEgoShortage.Retry)Text("只补放因资源不足错过的招式，可超过截止回合，本场有效。",style=MaterialTheme.typography.bodyMedium,color=C.Muted)
                                 ToggleOption("忽略理智阈值",rule.ignoreSanityThreshold,true){edited=rule.copy(ignoreSanityThreshold=it)}
                                 if(!rule.ignoreSanityThreshold)NumberOption("使用后理智至少",rule.minSanityAfter,-45..45,true){edited=rule.copy(minSanityAfter=it)}
-                                else Text("只跳过 BYBUS 的理智检查，仍遵守游戏的可用条件。",style=MaterialTheme.typography.bodyMedium,color=C.Muted)
+                                else Text("只跳过 归途巴士 的理智检查，仍遵守游戏的可用条件。",style=MaterialTheme.typography.bodyMedium,color=C.Muted)
                                 ToggleOption("允许有友伤风险的 E.G.O",rule.allowFriendlyFire,true){edited=rule.copy(allowFriendlyFire=it,allowUnstableOverclock=it&&rule.allowUnstableOverclock)}
                                 if(overclock) {
                                     ChoiceChips("不稳定超频",if(rule.allowFriendlyFire)listOf("关闭","仅单人","允许多人") else listOf("关闭","仅单人"),

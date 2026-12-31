@@ -40,8 +40,8 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
                     }
                     SheetAction(Glyph.Translation, "汉化中心", navigation = true, onClick = onTranslation)
                 }
-                DetailActionSection("BYBUS 社区") {
-                    SheetAction(Glyph.Account,"BYBUS 账号",navigation=true){onSection("portal")}
+                DetailActionSection("上游社区") {
+                    SheetAction(Glyph.Account,"上游 BYBUS 账号",navigation=true){onSection("portal")}
                     DetailActionDivider()
                     SheetAction(Glyph.Edit,"问题反馈",navigation=true){onSection("feedback")}
                 }
@@ -53,6 +53,8 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
                     SheetAction(Glyph.Account, "账号与后台", navigation = true) { onSection("accounts") }
                 }
                 DetailActionSection("扩展与维护") {
+                    SheetAction(Glyph.File, "游戏字体", navigation = true) { onSection("game-font") }
+                    DetailActionDivider()
                     if (BuildConfig.MODS_AVAILABLE) {
                         SheetAction(Glyph.Apps, "Mod 与音乐", navigation = true) { onSection("mods") }
                         DetailActionDivider()
@@ -111,7 +113,7 @@ internal fun SheetAction(icon: Glyph, title: String, enabled: Boolean = true, su
         androidx.compose.animation.core.tween(140), label = "row enabled")
     // The containing group owns the rounded outline; the entire row owns its feedback.
     Row(Modifier.fillMaxWidth().guideTarget(title).rowPress(enabled = enabled, role = Role.Button, onClick = onClick)
-        .semantics { if (showUpdate) stateDescription = "有 BYBUS 新版本" }
+        .semantics { if (showUpdate) stateDescription = "有归途巴士新版本" }
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).graphicsLayer { alpha = opacity },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (destructive) LauncherGlyph(icon, C.Error, Modifier.size(38.dp).padding(8.dp)) else IconTile(icon)

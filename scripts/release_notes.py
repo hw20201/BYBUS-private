@@ -50,9 +50,9 @@ def render_release_notes(manifest: dict, source: str) -> str:
     version, code = manifest['versionName'], manifest['versionCode']
     if not re.fullmatch(r'v\d+(?:\.\d+){1,2}', version) or type(code) is not int or code <= 0:
         raise ValueError('Invalid APK release version')
-    apk = 'BYBUS-Android.apk'
+    apk = 'GuituBus-Android.apk'
     tag = f'{version}-build.{code}'
-    url = f'https://github.com/gravere/BYBUS/releases/download/{tag}/{apk}'
+    url = f'https://github.com/hw20201/BYBUS-private/releases/download/{tag}/{apk}'
     for delta in manifest.get('deltas', []):
         previous = delta['fromVersionCode']
         if type(previous) is not int or not 0 < previous < code:

@@ -42,7 +42,7 @@ internal object TranslationCoverage {
         onEntry: ((CoverageEntry) -> Unit)? = null, onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): CoverageReport {
         val inspection = TranslationInspection(storage, base)
         val resources = inspection.resources
-        require(resources.isNotEmpty()) { "还没有本地游戏文本。请先从 BYBUS 进入游戏完成资源下载，再回来检查。" }
+        require(resources.isNotEmpty()) { "还没有本地游戏文本。请先从 归途巴士 进入游戏完成资源下载，再回来检查。" }
         val shared = inspection.sharedTranslations { done, total -> onProgress("匹配共用译文", done, total) }
         var total = 0; var covered = 0; var missing = 0; var review = 0; var eligible = 0
         var excluded = 0; var sharedCount = 0; var reviewEligible = 0

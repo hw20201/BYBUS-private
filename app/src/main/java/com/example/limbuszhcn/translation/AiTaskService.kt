@@ -46,7 +46,7 @@ class AiTaskService : Service() {
             PersistentDiagnosticLog.info("AiTaskService", "Foreground translation started")
         } catch (error: Exception) {
             PersistentDiagnosticLog.warn("AiTaskService", "Cannot start foreground translation", error)
-            current?.failure = "无法保持后台翻译，请返回 BYBUS 后继续"
+            current?.failure = "无法保持后台翻译，请返回 归途巴士 后继续"
             current?.started()
             current?.pause()
             stopSelf()
@@ -59,7 +59,7 @@ class AiTaskService : Service() {
         // startForegroundService request must be acknowledged, even if already cancelled.
         if (intent?.action != PAUSE) try { enterForeground() } catch (error: Exception) {
             PersistentDiagnosticLog.warn("AiTaskService", "Cannot renew foreground translation", error)
-            current?.failure = "无法保持后台翻译，请返回 BYBUS 后继续"
+            current?.failure = "无法保持后台翻译，请返回 归途巴士 后继续"
             current?.started(); current?.pause(); current?.close(); stopSelf()
             return START_NOT_STICKY
         }
@@ -75,7 +75,7 @@ class AiTaskService : Service() {
                 refresh()
             } catch (error: Exception) {
                 PersistentDiagnosticLog.warn("AiTaskService", "Cannot renew foreground translation", error)
-                current.failure = "无法保持后台翻译，请返回 BYBUS 后继续"
+                current.failure = "无法保持后台翻译，请返回 归途巴士 后继续"
                 current.started(); current.pause(); current.close(); stopSelf()
                 return START_NOT_STICKY
             }
@@ -154,7 +154,7 @@ class AiTaskService : Service() {
         init {
             if (!usesJob) main.postDelayed({
                 if (ready.count > 0 && !closed.get()) {
-                    failure = "后台翻译服务未能启动，请返回 BYBUS 后继续"
+                    failure = "后台翻译服务未能启动，请返回 归途巴士 后继续"
                     pause()
                 }
             }, 15_000)
@@ -166,7 +166,7 @@ class AiTaskService : Service() {
 
         fun awaitStarted() {
             check(Looper.myLooper() != Looper.getMainLooper())
-            if (!ready.await(15, TimeUnit.SECONDS)) throw AiTranslationException("后台翻译服务未能启动，请返回 BYBUS 后继续")
+            if (!ready.await(15, TimeUnit.SECONDS)) throw AiTranslationException("后台翻译服务未能启动，请返回 归途巴士 后继续")
             failure?.let { throw AiTranslationException(it) }
             if (closed.get() || paused.get()) throw java.util.concurrent.CancellationException()
         }
@@ -276,7 +276,7 @@ class AiTaskService : Service() {
                 PersistentDiagnosticLog.warn("AiTaskService", "Background task launch rejected", error)
                 active = null
                 session.closed.set(true)
-                throw AiTranslationException("无法启动后台翻译，请返回 BYBUS 后继续")
+                throw AiTranslationException("无法启动后台翻译，请返回 归途巴士 后继续")
             }
             session
         }

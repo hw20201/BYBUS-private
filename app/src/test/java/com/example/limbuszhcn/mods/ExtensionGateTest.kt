@@ -29,6 +29,21 @@ class ExtensionGateTest {
         assertTrue(Files.isRegularFile(manifest));assertTrue(Files.isRegularFile(song))
     }
 
+    @Test fun fontOptInSurvivesDisablingModsAndDoesNotEnableThem() {
+        val files=tmp.newFolder().toPath()
+        val directory=Files.createDirectories(files.resolve("translation-cache/runtime-font"))
+        val pointer=Files.write(directory.resolve("bybus-fonts.txt"),"selected".toByteArray())
+        ExtensionGate.FONTS.set(files,true)
+        assertTrue(GameFonts.enabled(files))
+        assertFalse(ExtensionGate.MODS.enabled(files))
+        ExtensionGate.MODS.set(files,true)
+        ExtensionGate.MODS.set(files,false)
+        assertTrue(Files.exists(pointer))
+        ExtensionGate.FONTS.set(files,false)
+        assertFalse(GameFonts.enabled(files))
+        assertFalse(Files.exists(pointer))
+    }
+
     @Test fun emptyAndPreviouslyDisabledInstallDoesNotRequestAWatcher() {
         val files=tmp.newFolder().toPath()
         val root=files.resolve("mods")

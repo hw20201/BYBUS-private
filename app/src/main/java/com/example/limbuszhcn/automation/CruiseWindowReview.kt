@@ -163,7 +163,7 @@ internal class CruiseWindowReview(
             }
         }
         rows.addView(Switch(context).apply{
-            text="完成后关闭 BYBUS";setTextColor(ui.Ink);textSize=14f
+            text="完成后关闭 归途巴士";setTextColor(ui.Ink);textSize=14f
             isChecked=exitAfter
             setOnCheckedChangeListener { _,on->if(!busy)exitAfter=on }
         },LayoutParams(-1,dp(50)))

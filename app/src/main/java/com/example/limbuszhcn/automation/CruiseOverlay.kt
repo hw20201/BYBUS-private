@@ -648,7 +648,7 @@ internal class CruiseOverlay(private val context:Context) {
         show(FloatPage.Bar)
         runCatching { context.startActivity(Intent(context,CruiseShadeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
-            .onFailure { toast("无法打开息屏界面，请回到 BYBUS 重试") }
+            .onFailure { toast("无法打开息屏界面，请回到 归途巴士 重试") }
     }
     private fun pauseOrResume(){
         val s=task?:return
@@ -715,7 +715,7 @@ internal class CruiseOverlay(private val context:Context) {
         runCatching { context.startActivity(Intent(context,AutomationActivity::class.java).putExtra("tab",tab).apply{
             profile?.let{putExtra("edit_profile",it)}
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
-            .onFailure { toast("无法打开 BYBUS 设置") }
+            .onFailure { toast("无法打开 归途巴士 设置") }
     }
     private fun updateDetails(state:JSONObject) {
         val list=detailList?:return

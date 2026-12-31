@@ -100,7 +100,7 @@ internal data class AppRelease(val tag: String, val versionName: String, val ver
         /** Public metadata can inform a notice; it never authorizes an APK installation. */
         fun noticeVersion(manifest: JSONObject): Long {
             require(manifest.getInt("schemaVersion") == 1 && manifest.getString("packageName") == AppReleases.PACKAGE) {
-                "更新描述不属于 BYBUS"
+                "更新描述不属于 归途巴士"
             }
             val code = manifest.getLong("versionCode")
             require(code > 0 && manifest.getString("versionName").matches(Regex("v[0-9]+(?:\\.[0-9]+){1,2}"))) {

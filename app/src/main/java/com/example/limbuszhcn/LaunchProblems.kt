@@ -18,10 +18,10 @@ internal data class LaunchProblem(
 internal object LaunchProblems {
     const val MAX_AGE=86_400_000L
     fun host(time:Long, stalled:Boolean=false, native:Boolean=false):LaunchProblem =
-        LaunchProblem(-time,"上次 BYBUS 启动中断",when {
+        LaunchProblem(-time,"上次 归途巴士 启动中断",when {
             stalled->"系统记录到首页出现前应用停止响应。"
             native->"系统记录到首页出现前原生组件异常退出。"
-            else->"首页还没显示，BYBUS 就意外退出了。"
+            else->"首页还没显示，归途巴士 就意外退出了。"
         },"本次已回到首页。先重新检测游戏和汉化，反复出现时请从这里反馈。",StartAction.Check,time)
 
     fun recent(time:Long,now:Long,handled:Long)=time>0 && time>handled && time<=now && now-time<=MAX_AGE

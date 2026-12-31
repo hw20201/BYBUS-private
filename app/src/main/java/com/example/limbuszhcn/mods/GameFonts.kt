@@ -16,6 +16,7 @@ internal object GameFonts {
     val formats=setOf("ttf","otf","ttc")
     private val stagedName=Regex("bybus-[0-9a-f]{64}[.](ttf|otf|ttc)")
     private const val POINTER="bybus-fonts.txt"
+    fun enabled(files:Path)=ExtensionGate.MODS.enabled(files) || ExtensionGate.FONTS.enabled(files)
 
     fun validate(target:String,path:Path) {
         require(target in formats.map { "font.$it" } && Files.size(path) in 100L..(64L shl 20)) {
@@ -123,7 +124,7 @@ internal object GameFonts {
     }
     fun stageLive(store:ModStore) {
         val files=store.root.parent
-        check(ExtensionGate.MODS.enabled(files)) { "请先启用 Mod" }
+        check(enabled(files)) { "请先在设置中选择游戏字体，或启用 Mod" }
         check(prepare(store,files.resolve("translation-cache/runtime-font"),live=true)) {
             "字体校验失败，已保留之前的字体"
         }

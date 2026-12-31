@@ -33,7 +33,7 @@ internal fun ClearDataPane(state: LauncherUiState, onClear: () -> Unit) {
             Text("游戏资源与缓存",Modifier.guideTarget("游戏资源与缓存"), style = MaterialTheme.typography.titleMedium)
         }
         DetailCard {
-            Text("清除 BYBUS 内下载的游戏资源与缓存，释放存储空间。", style = MaterialTheme.typography.bodyMedium)
+            Text("清除 归途巴士 内下载的游戏资源与缓存，释放存储空间。", style = MaterialTheme.typography.bodyMedium)
             Text("账号、Google 服务和系统原版游戏会保留。下次进入游戏需要重新下载资源。",Modifier.guideTarget("账号与资源说明"),
                 style = MaterialTheme.typography.bodyMedium)
         }

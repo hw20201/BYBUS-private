@@ -18,10 +18,10 @@ internal enum class DesktopIconStyle(val label: String, val alias: String, val d
     Default("深绿", "LauncherDefault", R.mipmap.ic_launcher),
     Light("浅色", "LauncherLight", R.mipmap.ic_launcher_light),
     Dark("深色", "LauncherDark", R.mipmap.ic_launcher_dark),
-    Wordmark("横排文字", "LauncherWordmark", R.mipmap.ic_launcher_wordmark),
-    StackedWordmark("双行文字", "LauncherStackedWordmark", R.mipmap.ic_launcher_stacked_wordmark),
-    Locomotive("火车头", "LauncherLocomotive", R.mipmap.ic_launcher_locomotive),
-    FullLogo("组合标志", "LauncherFullLogo", R.mipmap.ic_launcher_full_logo);
+    Wordmark("宽版巴士", "LauncherWordmark", R.mipmap.ic_launcher_wordmark),
+    StackedWordmark("修长巴士", "LauncherStackedWordmark", R.mipmap.ic_launcher_stacked_wordmark),
+    Locomotive("巴士车头", "LauncherLocomotive", R.mipmap.ic_launcher_locomotive),
+    FullLogo("归途标志", "LauncherFullLogo", R.mipmap.ic_launcher_full_logo);
     fun component(context: Context) = ComponentName(context.packageName, "com.example.limbuszhcn.$alias")
 }
 
@@ -35,7 +35,7 @@ internal class DesktopIcons(private val context: Context) {
     val preferences get() = context.getSharedPreferences("desktop-icon", Context.MODE_PRIVATE)
     val pinSupported get() = shortcuts?.isRequestPinShortcutSupported == true
 
-    fun customName(): String = preferences.getString("custom_name", null)?.takeIf { it.isNotBlank() } ?: "BYBUS"
+    fun customName(): String = preferences.getString("custom_name", null)?.takeIf { it.isNotBlank() } ?: "归途巴士"
 
     fun renameCustom(raw: String) = synchronized(LOCK) {
         val name = raw.trim()

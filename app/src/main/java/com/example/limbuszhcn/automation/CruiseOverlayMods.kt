@@ -151,7 +151,7 @@ internal class CruiseOverlayMods(
         }
         if(!ExtensionGate.MODS.enabled(context.filesDir.toPath())) {
             if(lastRows!=null){ rows.removeAllViews();lastRows=null }
-            showStatus(lastError?:"如需重新启用，请打开 BYBUS 设置。",lastError!=null)
+            showStatus(lastError?:"如需重新启用，请打开 归途巴士 设置。",lastError!=null)
             return
         }
         refreshing = true
@@ -189,7 +189,7 @@ internal class CruiseOverlayMods(
         lastRows = items
         rows.removeAllViews()
         if (items.isEmpty()) {
-            rows.addView(label("暂无 Mod。请在 BYBUS 的 Mod 页面导入。", 13f, muted).apply {
+            rows.addView(label("暂无 Mod。请在 归途巴士 的 Mod 页面导入。", 13f, muted).apply {
                 setPadding(dp(8), dp(12), dp(8), dp(12))
             }, LayoutParams(-1, -2))
             return

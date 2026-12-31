@@ -817,8 +817,8 @@ class AutomationActivity : ComponentActivity() {
                 }
             }
         }
-        if(clearTeams)BybusDialog(onDismissRequest={clearTeams=false},title={Text("清空 BYBUS 队伍？")},
-            text={Text("只移除 BYBUS 保存的队伍与同步记录。游戏内编队、账号和下载资源会保留。")},
+        if(clearTeams)BybusDialog(onDismissRequest={clearTeams=false},title={Text("清空 归途巴士 队伍？")},
+            text={Text("只移除 归途巴士 保存的队伍与同步记录。游戏内编队、账号和下载资源会保留。")},
             confirmButton={TextButton({scope.launch {
                 busy=true
                 runCatching {withContext(Dispatchers.IO){runtime.forgetTeams();store.clearTeams()}}.onSuccess {

@@ -36,7 +36,7 @@ import com.example.limbuszhcn.BybusDialog
     }
 }
 
-@Composable internal fun CruiseRemarkField(value:String,label:String="BYBUS 备注",onChange:(String)->Unit) {
+@Composable internal fun CruiseRemarkField(value:String,label:String="归途巴士 备注",onChange:(String)->Unit) {
     OutlinedTextField(value,{if(it.codePointCount(0,it.length)<=CruiseTeamLabels.MAX_LENGTH)onChange(it)},
         modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(14.dp),
         label={Text(label)},placeholder={Text("例如，十五层挑战")},

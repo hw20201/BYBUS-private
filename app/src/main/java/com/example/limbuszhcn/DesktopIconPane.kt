@@ -113,7 +113,7 @@ internal fun DesktopIconPane() {
             "已切换为${style.label}，桌面可能需要片刻刷新。"
         } }
         if(!customTab)DetailCard {
-            WorkspaceLabel("BYBUS")
+            WorkspaceLabel("归途巴士")
             DesktopIconGrid(listOf(DesktopIconStyle.Default, DesktopIconStyle.Light, DesktopIconStyle.Dark),
                 selected, !busy, 3, onStyle)
             HorizontalDivider(color=C.Line)
@@ -159,7 +159,7 @@ internal fun DesktopIconPane() {
         message?.let { Text(it, color = if (failed) C.Error else C.Accent, style = MaterialTheme.typography.bodyMedium) }
         if (failed && icons.preferences.contains("pending_request")) TextButton(onClick = {
             runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:${context.packageName}"))) }.onFailure { message = "请在系统设置中查看 BYBUS 的桌面快捷方式权限" }
+                android.net.Uri.parse("package:${context.packageName}"))) }.onFailure { message = "请在系统设置中查看归途巴士的桌面快捷方式权限" }
         }) { Text("查看应用权限") }
         if (customTab && history.isNotEmpty()) {
             HorizontalDivider(color = C.Line)

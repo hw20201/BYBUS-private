@@ -148,7 +148,7 @@ internal class MigrationModel private constructor(application: Application) {
                         if (exportCancelled.get()) throw CancellationException("已取消迁出")
                         check(!MigrationAccess.preferences(context).getBoolean("pending", false)) { "请先完成上次迁入" }
                         val status = runtime.status()
-                        val version = requireNotNull(status.importedVersionCode?.takeIf { it > 0 }) { "请先在 BYBUS 中下载游戏资源" }
+                        val version = requireNotNull(status.importedVersionCode?.takeIf { it > 0 }) { "请先在 归途巴士 中下载游戏资源" }
                         check(status.available) { "容器暂不可用，请重新检测" }
                         stopOwnedContainerProcesses()
                         if (exportCancelled.get()) throw CancellationException("已取消迁出")

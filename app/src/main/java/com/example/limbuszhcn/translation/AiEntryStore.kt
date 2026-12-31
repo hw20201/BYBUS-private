@@ -20,7 +20,7 @@ internal class AiEntryStore(private val cache: Path) {
         AiTranslationJob.digest("ai-entries-v1|${source?.id}|${source?.revision}|${language.code}|$game")
     private fun language(source: TranslationSource?, storage: GameStorage) =
         GameTextLanguage.fromCode(source?.language.orEmpty()) ?: requireNotNull(storage.textLanguage()) {
-            "请先从 BYBUS 启动一次游戏，以读取当前游戏语言"
+            "请先从 归途巴士 启动一次游戏，以读取当前游戏语言"
         }.language
 
     fun inspect(sources: TranslationSources, storage: GameStorage, sourceId: String?, force: Boolean = false,

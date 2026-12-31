@@ -171,7 +171,7 @@ import org.json.JSONObject
             }
             if(onExit!=null||onObserve!=null)Column(Modifier.fillMaxWidth().padding(horizontal=18.dp).padding(bottom=10.dp)){
                 HorizontalDivider(color=C.Line.copy(.5f))
-                onExit?.let {ToggleOption("完成后关闭 BYBUS",task.optBoolean(CruiseCompletion.EXIT),!busy,it)}
+                onExit?.let {ToggleOption("完成后关闭 归途巴士",task.optBoolean(CruiseCompletion.EXIT),!busy,it)}
                 onObserve?.let{ DeckRow(CruiseIcon.Search,"调整饰品观测",enabled=!busy,action=it) }
             }
         }

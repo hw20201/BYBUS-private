@@ -210,7 +210,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
         fun notice(current:LauncherUiState,error:Throwable?):LaunchProblem? {
             if(launchAction==null || error==null || error is java.util.concurrent.CancellationException)return current.launchProblem
             if(launchAction==StartAction.Check)return current.launchProblem ?: LaunchProblem(attempt,"启动检查未完成",
-                "BYBUS 没能读取游戏或汉化状态。","先重新检测。若仍然失败，请检查安装来源或反馈。",
+                "归途巴士 没能读取游戏或汉化状态。","先重新检测。若仍然失败，请检查安装来源或反馈。",
                 StartAction.Check, networkHelp=NetworkPartner.connectionFailed(error))
             val match=LaunchProblems.interrupted(current.runtimeStatus,current.canResumeGame,
                 System.currentTimeMillis(),HostLaunchHistory.lastGame(app))
@@ -592,7 +592,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
             val result = runCatching {
                 check(coverageRequest.get() == request) { "已有新的覆盖检查" }
                 val storage = translationStorage()
-                val language = requireNotNull(storage.textLanguage()) { "请先从 BYBUS 启动一次游戏，以读取当前游戏语言。" }.language
+                val language = requireNotNull(storage.textLanguage()) { "请先从 归途巴士 启动一次游戏，以读取当前游戏语言。" }.language
                 // A package/language/content-identical report is already a completed inspection.
                 // Only changed resources need another scan; paid requests verify their inputs separately.
                 val selected = translationSources.read().selected
@@ -1274,7 +1274,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
         if (saved > 0) PersistentDiagnosticLog.info(TAG, "Deduplicated committed APK snapshots savedBytes=$saved")
         val detected=when {
             opening && !container.available->LaunchProblem(android.os.SystemClock.elapsedRealtimeNanos(),
-                "启动环境未就绪","BYBUS 未能初始化游戏容器。","请重新检测，核对设备兼容性与本体版本。",StartAction.Check)
+                "启动环境未就绪","归途巴士 未能初始化游戏容器。","请重新检测，核对设备兼容性与本体版本。",StartAction.Check)
             else->null
         }
         publish { it.copy(translation = active, resourcePreparation = if (active != null) null else preparation ?: it.resourcePreparation,
@@ -1408,7 +1408,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
                     return@perform finishSourceChange()
                 } finally { packageUpdates.clearStaging() }
             }
-            require(app.packageManager.canRequestPackageInstalls()) { "请在系统设置中允许 BYBUS 安装应用" }
+            require(app.packageManager.canRequestPackageInstalls()) { "请在系统设置中允许 归途巴士 安装应用" }
             stopGame()
             if (packageUpdates.hasSession()) packageUpdates.resume()
             else {

@@ -1,4 +1,4 @@
-"""Generate named Android release assets and metadata from a signed BYBUS APK."""
+"""Generate named Android release assets and metadata from a signed Guitu Bus APK."""
 from pathlib import Path
 import argparse, hashlib, json, re, shutil, subprocess
 from apk_reuse import describe
@@ -14,7 +14,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
 badging = subprocess.check_output([args.aapt, 'dump', 'badging', str(args.apk.resolve())], text=True, encoding='utf-8')
 identity = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
-assert identity and identity[1] == 'io.github.gravere.bybus', 'Not an independent BYBUS APK'
+assert identity and identity[1] == 'io.github.gravere.bybus', 'Unexpected Guitu Bus package identity'
 manifest_tree = subprocess.check_output([args.aapt, 'dump', 'xmltree', str(args.apk.resolve()), 'AndroidManifest.xml'], text=True, encoding='utf-8')
 verify_release_manifest(manifest_tree)
 version, code = identity[3], int(identity[2])
@@ -54,7 +54,7 @@ assert signer, 'APK signature not verified'
 assert 'MigrationProbeActivity' not in manifest_tree, 'Debug migration probe in release'
 verify_guest_runtime(args.apk)
 args.output.mkdir(parents=True, exist_ok=True)
-apk = args.output/f'BYBUS-{version}-arm64-v8a.apk'
+apk = args.output/f'GuituBus-{version}-arm64-v8a.apk'
 if not apk.exists() or not apk.samefile(args.apk):
     # Unlink before writing: a previous output may share an inode with its alias.
     if apk.exists(): apk.unlink()
@@ -65,6 +65,11 @@ if not compat_apk.exists() or not compat_apk.samefile(apk):
     if compat_apk.exists(): compat_apk.unlink()
     try: compat_apk.hardlink_to(apk)
     except OSError: shutil.copyfile(apk, compat_apk)
+branded_apk = args.output/'GuituBus-Android.apk'
+if not branded_apk.exists() or not branded_apk.samefile(apk):
+    if branded_apk.exists(): branded_apk.unlink()
+    try: branded_apk.hardlink_to(apk)
+    except OSError: shutil.copyfile(apk, branded_apk)
 # Remove obsolete generated aliases from this output directory only.
 for name in ('BYBUS.apk', 'bybus-update.json'):
     stale = args.output.resolve()/name
@@ -84,8 +89,8 @@ manifest = dict(schemaVersion=1, packageName=identity[1], versionName=version, v
 metadata = json.dumps(manifest, ensure_ascii=False, indent=2)+'\n'
 assert len(metadata.encode('utf-8')) <= 32 * 1024, 'Metadata exceeds legacy updater limit'
 (args.output/'bybus-app-update.json').write_text(metadata, encoding='utf-8')
-files = [compat_apk, args.output/'bybus-app-update.json']
+files = [branded_apk, compat_apk, args.output/'bybus-app-update.json']
 (args.output/'SHA256SUMS.txt').write_text(''.join(digest(p)+'  '+p.name+'\n' for p in files), encoding='utf-8')
-print(json.dumps(dict(tag=f'{version}-build.{code}', name=f'BYBUS {version}', apkName=apk.name,
+print(json.dumps(dict(tag=f'{version}-build.{code}', name=f'归途巴士 {version}', apkName=apk.name,
                      compatibilityApkName=compat_apk.name, sha256=sha, size=apk.stat().st_size, signer=signer[1],
                      deltas=[], reusableEntries=len(reuse['entries']))))

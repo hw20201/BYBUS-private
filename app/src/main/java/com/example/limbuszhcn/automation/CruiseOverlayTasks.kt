@@ -211,7 +211,7 @@ internal class CruiseOverlayTasks(
             two(row,"设为下一次","编辑",{apply(p)},{beginEdit(p)})
             item.addView(row,LayoutParams(-1,-2))
         }
-        section("更多设置 · 打开 BYBUS")
+        section("更多设置 · 打开 归途巴士")
         val more=LinearLayout(context).apply{orientation=HORIZONTAL}
         two(more,"队伍配置","任务配置",{openBybus(1,next.profile)},{openBybus(0,null)})
         rows.addView(more,LayoutParams(-1,-2))

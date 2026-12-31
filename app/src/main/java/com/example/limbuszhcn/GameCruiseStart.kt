@@ -70,7 +70,7 @@ import org.json.JSONObject
         val next=pending
         pending=null
         if(granted && next!=null)start(next.first,next.second)
-        else if(next!=null)error="请允许 BYBUS 发送巡航通知"
+        else if(next!=null)error="请允许 归途巴士 发送巡航通知"
     }
     val click:()->Unit={
         if(!enabled&&!settings.acknowledged)risk=true

@@ -99,7 +99,7 @@ internal class CoverageStore(private val cache: Path) {
 
     fun inputs(source: TranslationSource, storage: GameStorage, verifyContents: Boolean = false,
         independentInput: TranslationSource? = null, verifiedOfficial: String? = null): CoverageInputs {
-        val selected = requireNotNull(storage.textLanguage()) { "请先从 BYBUS 启动一次游戏，以读取当前游戏语言。" }
+        val selected = requireNotNull(storage.textLanguage()) { "请先从 归途巴士 启动一次游戏，以读取当前游戏语言。" }
         return CoverageInputs(source, sourceRevision(source, verifiedOfficial),
             resourceFingerprint(storage, selected.language, verifyContents), independentInput, selected.language, selected.revision)
     }

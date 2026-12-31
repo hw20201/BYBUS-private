@@ -203,7 +203,7 @@ internal object CruiseTeamTransfer {
         val same=(!creating&&!restoring)||CruiseTeamBinding.sameCode(wanted.optString("team_code"),row.optString("code")) ||
             (creating && !restoring && tx.has("beforeCode") && CruiseTeamBinding.importedReceipt(wanted,row))
         if(restoring&&!same&&!CruiseTeamBinding.sameCode(profile.configuration.getString(CruiseTeamChanges.RESTORE),row.optString("code")))
-            return CruisePlanRunner.stop(s,"游戏编队再次变化，未覆盖；请返回 BYBUS 重新确认")
+            return CruisePlanRunner.stop(s,"游戏编队再次变化，未覆盖；请返回 归途巴士 重新确认")
         tx.put("rosterMatched",same)
         // A matching roster does not grant permission to rename a slot which changed before confirmation.
         val desired=profile.configuration.optJSONArray("_pendingGameNameParts")
@@ -298,7 +298,7 @@ internal object CruiseTeamTransfer {
                     }
                 }
                 finish(s,bind(profile.id,JSONObject(row.toString()).put("_keepImportedName",true)))
-                s.put("keptImportedName",true).put("label","编队已导入，名称保留在 BYBUS 备注中")
+                s.put("keptImportedName",true).put("label","编队已导入，名称保留在 归途巴士 备注中")
                 return null
             }
             if(tx.has("cancelName"))return localLabel()

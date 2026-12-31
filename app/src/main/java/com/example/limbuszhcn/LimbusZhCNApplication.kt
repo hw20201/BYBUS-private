@@ -206,6 +206,10 @@ class LimbusZhCNApplication : Application() {
             titleEnabled=music && BuildConfig.LOCAL_TITLE_MUSIC_QA && ModLaunchGate.hasMusic(files,GameMusicSlot.TITLE) && titleMusic.enabled()
             lobbyEnabled=music && BuildConfig.LOCAL_LOBBY_MUSIC_QA && ModLaunchGate.hasMusic(files,GameMusicSlot.LOBBY) && lobbyMusic.enabled()
             val old=mods
+            if(preparedExtensions && com.example.limbuszhcn.mods.GameFonts.enabled(files))runCatching {
+                com.example.limbuszhcn.mods.GameFonts.prepare(com.example.limbuszhcn.mods.ModStore(root),
+                    files.resolve("translation-cache/runtime-font"),live=true)
+            }
             if(!ExtensionGate.MODS.enabled(files) || !ModLaunchGate.hasPackages(root)) {
                 mods=null
                 old?.close()
@@ -217,10 +221,6 @@ class LimbusZhCNApplication : Application() {
             }
             // A cold launch stages fonts in the host. On a later opt-in the
             // display observer runs here on its I/O worker, never on the Canvas.
-            if(preparedExtensions)runCatching {
-                com.example.limbuszhcn.mods.GameFonts.prepare(com.example.limbuszhcn.mods.ModStore(root),
-                    files.resolve("translation-cache/runtime-font"),live=true)
-            }
             val guest=com.example.limbuszhcn.mods.ModLiveGuest(root,Process.myPid())
             mods=guest
             guest.start(onChanged={

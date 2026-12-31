@@ -60,10 +60,10 @@ internal object PortalHttp : PortalTransport {
             if(status !in 200..299 || result?.opt("ok")!=true) {
                 val reason=result?.optString("message")?.trim()?.takeIf{it.isNotBlank()&&it.length<=200}
                 throw PortalError(status,reason?:when(status) {
-                    401->"请重新登录 BYBUS"
+                    401->"请重新登录上游 BYBUS"
                     413->"诊断包过大，请重新生成"
                     429->"操作过于频繁，请稍后再试"
-                    else->"暂时无法连接 BYBUS 官网，请稍后重试"
+                    else->"暂时无法连接上游 BYBUS 官网，请稍后重试"
                 })
             }
             return PortalResponse(result,sessionCookie(conn.headerFields))

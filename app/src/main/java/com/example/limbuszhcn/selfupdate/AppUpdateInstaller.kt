@@ -22,7 +22,7 @@ internal class AppUpdateInstaller(private val context: Context) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.app-updates", file)
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            .apply { clipData = ClipData.newRawUri("BYBUS", uri) }
+            .apply { clipData = ClipData.newRawUri("归途巴士", uri) }
         record { journal.phase(AppInstallJournal.Phase.DISPATCHED, System.currentTimeMillis()) }
         SystemStartupDiagnostics.checkpoint(context, SystemStartupDiagnostics.Phase.INSTALLER_HANDOFF)
         awaitingReturn = true

@@ -54,7 +54,7 @@ import java.time.format.DateTimeFormatter
                         IconTile(Glyph.Account,true)
                         Column(Modifier.weight(1f).guideTarget("当前社区账号")){
                             Text(user.name,style=MaterialTheme.typography.titleLarge)
-                            Text(if(user.code.isBlank())"BYBUS 账号" else "BYBUS · "+user.code,color=C.Muted)
+                            Text(if(user.code.isBlank())"上游 BYBUS 账号" else "上游 BYBUS · "+user.code,color=C.Muted)
                         }
                         if(!feedback)TextButton({session.logout()},Modifier.guideTarget("退出登录"),enabled=session.idle){Text("退出登录")}
                     }
@@ -98,7 +98,7 @@ import java.time.format.DateTimeFormatter
         }while(remaining>0)
     }
     DetailCard {
-        Text(if(feedback)"登录后提交和查看反馈" else "登录 BYBUS 官网账号",style=MaterialTheme.typography.titleMedium)
+        Text(if(feedback)"登录后提交和查看反馈" else "登录上游 BYBUS 官网账号",style=MaterialTheme.typography.titleMedium)
         SourceTabs(listOf(false,true),signup,{if(it)"注册" else "登录"},"账号操作",{
             if(s.idle && it!=signup){signup=it;password="";code="";s.notice("")}
         })
@@ -152,7 +152,7 @@ import java.time.format.DateTimeFormatter
             label={Text(if(bug)"问题描述" else "你希望怎样改进")},enabled=s.idle,minLines=4,maxLines=9,
             placeholder={Text(if(bug)"在哪一步遇到了什么问题？请至少写 6 个字。" else "说说具体使用场景和希望的效果。")},
             shape=RoundedCornerShape(16.dp))
-        Text("BYBUS $version",color=C.Muted)
+        Text("归途巴士 $version",color=C.Muted)
     }
     DetailCard {
         Text(if(bug)"附带诊断包" else "仅发送建议",style=MaterialTheme.typography.titleMedium)

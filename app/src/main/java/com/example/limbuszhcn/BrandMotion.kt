@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.PathParser
 import com.example.limbuszhcn.ui.theme.CraftEase
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 import kotlin.math.*
@@ -47,20 +46,25 @@ private val ribbons=mapOf(
         Strand(0.90f,2.0f,0.18f,0.24f,0.65f,0.30f,2.6f,3.4f,2.0f,false))
 )
 
-private val dots=arrayOf(
-    "11110100011000111110100011000111110",
-    "10001100010101000100001000010000100",
-    "11110100011000111110100011000111110",
-    "10001100011000110001100011000101110",
-    "01111100001000001110000010000111110")
+private val dots by lazy {
+    val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize=17f;color=Color.WHITE;typeface=Typeface.create("sans-serif",Typeface.BOLD)
+    }
+    "归途巴士".map { character->
+        val bitmap=android.graphics.Bitmap.createBitmap(18,18,android.graphics.Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawText(character.toString(),.5f,15f,pen)
+        val pattern=BooleanArray(18*18){index->Color.alpha(bitmap.getPixel(index%18,index/18))>70}
+        bitmap.recycle()
+        pattern
+    }
+}
 private val geometric by lazy {
-    listOf(
-        "M14 14H48A14 14 0 0 1 48 42H51A14 14 0 0 1 51 70H14ZM33 23V33H46A5 5 0 0 0 46 23ZM33 50V61H49A5.5 5.5 0 0 0 49 50Z",
-        "M82,14L98,14L114,40L130,14L146,14L122,50L122,70L106,70L106,50Z",
-        "M160 14H194A14 14 0 0 1 194 42H197A14 14 0 0 1 197 70H160ZM179 23V33H192A5 5 0 0 0 192 23ZM179 50V61H195A5.5 5.5 0 0 0 195 50Z",
-        "M232 14H249V46C249 52 252 55 258 55C264 55 267 52 267 46V14H284V46C284 61 273 71 258 71C243 71 232 61 232 46V14Z",
-        "M352 31C352 21 344 14 331 14H322C309 14 301 21 301 31C301 41 309 47 322 48L333 49C338 50 340 52 340 55C340 58 337 60 331 60H305V70H334C347 70 355 63 355 53C355 43 347 37 333 36L322 35C317 34 315 32 315 29C315 26 318 24 323 24H338C341 24 343 26 343 31H352Z"
-    ).map { PathParser.createPathFromPathData(it)!!.apply { fillType=Path.FillType.EVEN_ODD } }
+    val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize=76f;typeface=Typeface.create("sans-serif",Typeface.BOLD)
+    }
+    "归途巴士".mapIndexed { index,character->
+        Path().also { pen.getTextPath(character.toString(),0,1,12f+index*88f,73f,it) }
+    }
 }
 private val bounce=CubicBezierEasing(.34f,1.56f,.64f,1f)
 private fun Float.unit()=coerceIn(0f,1f)
@@ -111,7 +115,7 @@ private class IntroArt(val style:BrandStyle,val silk:Silk,val mark:Int,val word:
         xfermode=PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         shader=LinearGradient(0f,0f,.36f*w,0f,Color.TRANSPARENT,Color.BLACK,Shader.TileMode.CLAMP)
     }
-    private val centers=floatArrayOf(39.5f,114f,185.5f,258f,328f)
+    private val centers=floatArrayOf(50f,138f,226f,314f)
     private val angles=floatArrayOf(34f,-2f,30f,21f,18f,16f)
     private val bands=floatArrayOf(0f,31f,33.5f,53.5f,56f,88f)
     private val markPath=PathMeasure(Path().apply {
@@ -181,19 +185,19 @@ private class IntroArt(val style:BrandStyle,val silk:Silk,val mark:Int,val word:
             when(style) {
                 BrandStyle.Dots -> {
                     c.scale(26f/98,26f/98)
-                    for(i in 0..4)for(col in 0..4) {
-                        val lag=(if(reverse)24-i*5-col else i*5+col)
+                    for(i in 0..3)for(col in 0..17) {
+                        val lag=(if(reverse)71-i*18-col else i*18+col)
                         val lift=if(rest==1f)1f else RailMotion.ramp((rest-.36f-lag*.008f)/.39f)
                         if(lift<=0f)continue
                         val u=((t-(i*5+col)*21)/260f).unit()
                         val a=CraftEase.transform((u/.55f).unit())
                         val b=CraftEase.transform(((u-.55f)/.45f).unit())
-                        for(row in 0..6) {
-                            val on=dots[i][row*5+col]=='1'
+                        for(row in 0..17) {
+                            val on=dots[i][row*18+col]
                             opacity((if(on).14f+.86f*a else .13f)*lift)
                             val rise=lift+.09f*sin(pi*lift)
-                            c.drawCircle(22f+73*i+col*11,mix(80f,16f+row*11,rise),
-                                (if(on)4.1f*(.45f+.73f*a-.18f*b) else 1.6f)*(.62f+.38f*lift),ink)
+                            c.drawCircle(14f+91*i+col*4.5f,mix(90f,9f+row*4.5f,rise),
+                                (if(on)1.95f*(.45f+.73f*a-.18f*b) else .35f)*(.62f+.38f*lift),ink)
                         }
                     }
                 }
@@ -211,7 +215,7 @@ private class IntroArt(val style:BrandStyle,val silk:Silk,val mark:Int,val word:
                             else c.clipRect(0f,0f,lift*422f,88f)
                         }
                         slash.alpha=(u*255*lift).roundToInt()
-                        c.drawText("BYBUS",194f,64f,slash)
+                        c.drawText("归途巴士",194f,64f,slash)
                         c.restore()
                     }
                 }
@@ -223,7 +227,7 @@ private class IntroArt(val style:BrandStyle,val silk:Silk,val mark:Int,val word:
                         val b=bounce.transform(((u-.45f)/.30f).unit())
                         val z=bounce.transform(((u-.75f)/.25f).unit())
                         c.save()
-                        val lift=if(rest==1f)1f else RailMotion.ramp((rest-.36f-(if(reverse)4-i else i)*.04f)/.47f)
+                        val lift=if(rest==1f)1f else RailMotion.ramp((rest-.36f-(if(reverse)3-i else i)*.04f)/.47f)
                         if(lift<1f) {
                             c.translate((185f-centers[i])*.2f*(1f-lift),22f*(1f-lift)-8f*sin(pi*lift))
                             c.scale(1f+.07f*sin(pi*lift),.28f+.72f*lift,centers[i],70f)

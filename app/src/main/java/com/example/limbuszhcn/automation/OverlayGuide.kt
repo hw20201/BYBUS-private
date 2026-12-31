@@ -36,14 +36,14 @@ internal class OverlayGuide(context:Context,private val body:View):FrameLayout(c
         val steps=when(id) {
             "background"->listOf(
                 "收起为图标" to "只收起控制条，任务会继续运行。",
-                "关闭悬浮窗" to "隐藏游戏上的控制。以后可以在 BYBUS 设置里重新打开。",
+                "关闭悬浮窗" to "隐藏游戏上的控制。以后可以在 归途巴士 设置里重新打开。",
                 "关闭巡航功能" to "这里会停用整个巡航功能。只想暂停时请用控制条的暂停按钮。")
             "game-orientation"->listOf(
                 "切换系统小窗/系统小窗 · 画中画/返回全屏/游戏画面" to "系统支持时可缩到桌面。画中画用悬浮窗操作，手动点游戏请先放大。",
                 "分辨率" to "减少渲染像素可以减轻游戏绘制压力。",
                 "帧率上限" to "限制游戏帧率。跟随游戏时采用游戏自己的设置。")
             "mods"->listOf(
-                "模组开关" to "这里可关闭 Mod。要重新启用，请在 BYBUS 中确认。",
+                "模组开关" to "这里可关闭 Mod。要重新启用，请在 归途巴士 中确认。",
                 "音乐开关" to "背景音乐单独控制，不改变已导入的歌曲。",
                 "模组状态/Mod 与背景音乐" to "核对应用状态。可热加载的替换会在当前游戏生效，其余以列表提示为准。")
             "run"->listOf(
@@ -56,7 +56,7 @@ internal class OverlayGuide(context:Context,private val body:View):FrameLayout(c
                 "开始巡航/设为下一次/返回上一层" to "先选好下一次配置。启动时还会核对资源和任务。")
             "start"->listOf(
                 "核对巡航任务" to entry.steps[0],
-                "完成后关闭 BYBUS/本次队伍/选择队伍与任务/调整" to entry.steps[1],
+                "完成后关闭 归途巴士/本次队伍/选择队伍与任务/调整" to entry.steps[1],
                 "确认开始/选择队伍与任务/取消" to entry.steps[2])
             else->GuideDestinations.steps(entry.key).mapIndexed{i,names->names.joinToString("/") to entry.steps[i]}
         }

@@ -158,7 +158,7 @@ private fun FullGameCard(state: MigrationState, exporting: Boolean, action: () -
                     Text("原版安装包与资源", style = MaterialTheme.typography.bodyMedium, color = C.OnAccentSoft)
                 }
             }
-            Text(if (exporting) "保留原版签名，不含账号、Mod 和 BYBUS 设置。"
+            Text(if (exporting) "保留原版签名，不含账号、Mod 和 归途巴士 设置。"
                 else "恢复到独立副本，桌面原版保持不变。进入游戏后需登录。",
                 style = MaterialTheme.typography.bodyMedium, color = C.OnAccentSoft)
             MigrationPrimaryButton(if (exporting) "整体导出" else "导入完整游戏", action,
@@ -177,7 +177,7 @@ private fun ResourceActionCard(state: MigrationState, exporting: Boolean, onActi
         }
         Text(if (exporting) "只保存已下载的资源，换机后可直接导入。"
             else "导入已保存的资源包，减少重复下载。", style = MaterialTheme.typography.bodyMedium)
-        if (exporting && !state.canExport) Text("先在 BYBUS 中下载游戏资源，再来迁出。",
+        if (exporting && !state.canExport) Text("先在 归途巴士 中下载游戏资源，再来迁出。",
             style = MaterialTheme.typography.bodyMedium, color = C.Muted)
         if (stretch) Spacer(Modifier.weight(1f))
         MigrationPrimaryButton(if (exporting) "保存资源包" else "选择资源包", onAction,
@@ -190,8 +190,8 @@ private fun MigrationSteps(exporting: Boolean, modifier: Modifier = Modifier) {
     MigrationPanel(modifier) {
         Text(if (exporting) "保存后怎么用" else "资源包导入步骤", style = MaterialTheme.typography.titleMedium)
         val steps = if (exporting) listOf("把保存的 ZIP 传到接收设备。",
-            "在另一台设备的 BYBUS 中选择对应的迁入方式。", "登录游戏，按提示补齐更新资源。")
-            else listOf("准备桌面原版或已有的独立副本。", "导入资源包，保留本机已有文件。", "导入后从 BYBUS 启动游戏，补齐版本差异。")
+            "在另一台设备的 归途巴士 中选择对应的迁入方式。", "登录游戏，按提示补齐更新资源。")
+            else listOf("准备桌面原版或已有的独立副本。", "导入资源包，保留本机已有文件。", "导入后从 归途巴士 启动游戏，补齐版本差异。")
         steps.forEachIndexed { index, text ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("${index + 1}", color = C.Accent, style = MaterialTheme.typography.titleSmall)
@@ -199,7 +199,7 @@ private fun MigrationSteps(exporting: Boolean, modifier: Modifier = Modifier) {
             }
         }
         HorizontalDivider(color = C.Line)
-        Text("完整游戏包可直接迁入 BYBUS。只有资源包时，先准备游戏程序。汉化源和账号需另行设置。",
+        Text("完整游戏包可直接迁入 归途巴士。只有资源包时，先准备游戏程序。汉化源和账号需另行设置。",
             style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -243,13 +243,13 @@ private fun MigrationTransferCard(state: MigrationState, onFinish: () -> Unit, o
             if (state.total > 0) Text(byteSize(state.total), style = MaterialTheme.typography.displaySmall)
             HorizontalDivider(color = C.Line)
             Text(when {
-                exporting -> "本机数据已保留。把 ZIP 传到接收设备，在 BYBUS 的「数据迁移 → 迁入」中选择它。"
-                state.operation == MigrationOperation.RootResources -> "原版和 BYBUS 已有资源均已保留。回到首页启动游戏，登录账号并补齐版本差异即可。"
+                exporting -> "本机数据已保留。把 ZIP 传到接收设备，在 归途巴士 的「数据迁移 → 迁入」中选择它。"
+                state.operation == MigrationOperation.RootResources -> "原版和 归途巴士 已有资源均已保留。回到首页启动游戏，登录账号并补齐版本差异即可。"
                 state.operation == MigrationOperation.Resources && state.completeGame -> "已启用独立副本，桌面原版未改动。可以返回首页启动游戏。"
                 state.operation == MigrationOperation.Resources -> "已有资源和账号已保留。回到首页启动游戏，补齐版本差异即可。"
                 else -> "旧版数据已保留。先确认游戏正常，再卸载旧版；账号如需授权，请重新登录。"
             }, style = MaterialTheme.typography.bodyMedium)
-            MigrationPrimaryButton("返回 BYBUS", onFinish, Glyph.Check)
+            MigrationPrimaryButton("返回 归途巴士", onFinish, Glyph.Check)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

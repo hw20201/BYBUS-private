@@ -107,7 +107,7 @@ internal class PortalSession(private val scope:CoroutineScope,private val store:
         perform("退出登录") {
             clear()
             val remote=session==null||withContext(Dispatchers.IO){runCatching{api.logout(session)}.isSuccess}
-            notice(if(remote)"已退出 BYBUS 账号" else "已清除本机登录状态，未收到网站注销回执。")
+            notice(if(remote)"已退出上游 BYBUS 账号" else "已清除本机登录状态，未收到网站注销回执。")
         }
     }
     private suspend fun refresh(key:String,more:Boolean) {

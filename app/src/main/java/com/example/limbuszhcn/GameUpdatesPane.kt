@@ -152,7 +152,7 @@ private fun IndependentUpdateCard(state: LauncherUiState, onCheck: () -> Unit, o
     val active = !state.busy
     val caption = when {
         state.onlineIssue != null -> state.onlineIssue
-        result == null -> "自动选择可用的最新 64 位原版。确认后只更新 BYBUS 中的独立副本。"
+        result == null -> "自动选择可用的最新 64 位原版。确认后只更新 归途巴士 中的独立副本。"
         offer?.incremental == true -> {
             val saved = android.text.format.Formatter.formatFileSize(LocalContext.current, offer.size - offer.downloadBytes)
             "可复用 $saved 本地文件。只下载变化的部分，核对原厂签名后再确认更新。"
@@ -262,7 +262,7 @@ private fun InstallConfirmation(state: LauncherUiState, onInstall: () -> Unit, o
                 Text(when {
                     !review.independent -> "系统会安装或更新桌面原版，保留账号和资源。"
                     state.canResumeGame -> "确认后会退出正在运行的游戏，请先保存进度并停止巡航。桌面原版保持不变。"
-                    else -> "仅导入 BYBUS 并启用独立模式，桌面原版不变。"
+                    else -> "仅导入 归途巴士 并启用独立模式，桌面原版不变。"
                 }, color = C.Muted, style = MaterialTheme.typography.bodyMedium)
             }
             OutlinedButton(onClick = onInstall, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -315,7 +315,7 @@ private fun GameSourceCard(state: LauncherUiState, onChange: (Boolean) -> Unit, 
             subtitle = when {
                 state.desktopVersion == null -> "未检测到桌面原版，可从文件导入"
                 !canSync -> "桌面原版较旧，请先更新"
-                else -> "复制 $desktop · 保留 BYBUS 中的数据"
+                else -> "复制 $desktop · 保留 归途巴士 中的数据"
             }, navigation = true, onClick = { request.value = true })
         DetailActionDivider()
         SheetAction(Glyph.Folder, "导入独立安装包", active && !state.canResumeGame,
@@ -323,12 +323,12 @@ private fun GameSourceCard(state: LauncherUiState, onChange: (Boolean) -> Unit, 
         if(independent) {
             DetailActionDivider()
             SheetAction(Glyph.Delete,"删除独立安装包",active && !state.canResumeGame && !state.onlineDownloading,
-                subtitle="保留账号、已下载资源和 BYBUS 配置",destructive=true) {removal=state.container?.importedVersionCode}
+                subtitle="保留账号、已下载资源和 归途巴士 配置",destructive=true) {removal=state.container?.importedVersionCode}
         }
     }
     removal?.let { version->
         BybusDialog(onDismissRequest={removal=null},title={Text("删除独立安装包？")},
-            text={Text("只移除 BYBUS 中的独立安装包，不卸载桌面游戏。账号、资源、汉化和编队都会保留。"+
+            text={Text("只移除 归途巴士 中的独立安装包，不卸载桌面游戏。账号、资源、汉化和编队都会保留。"+
                 if(canSync)"下次启动将跟随桌面版。" else "下次启动前请安装或更新桌面版，也可以重新导入独立安装包。")},
             confirmButton={TextButton({removal=null;onRemove(version)},enabled=active && independent && !state.canResumeGame) {
                 Text("删除安装包",color=C.Error)
@@ -340,9 +340,9 @@ private fun GameSourceCard(state: LauncherUiState, onChange: (Boolean) -> Unit, 
             title = { Text(if (!useCopy) "跟随桌面原版" else if (independent) "同步独立副本" else "创建独立副本") },
             text = { Text(when {
                 state.canResumeGame -> "请先退出正在运行的游戏。"
-                state.desktopVersion == null -> "重新安装原版后就能切回。BYBUS 的账号和资源会保留。"
+                state.desktopVersion == null -> "重新安装原版后就能切回。归途巴士 的账号和资源会保留。"
                 !canSync -> "桌面原版版本较低。请先更新到独立副本的版本或更高版本。"
-                useCopy -> "将 $desktop 复制到 BYBUS，保留现有账号和游戏资源。复制需要额外空间，请暂时保留桌面原版。"
+                useCopy -> "将 $desktop 复制到 归途巴士，保留现有账号和游戏资源。复制需要额外空间，请暂时保留桌面原版。"
                 else -> "今后启动时会自动同步桌面原版，已有游戏数据继续使用。"
             }) },
             confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -48,7 +48,7 @@ internal fun cruiseResourceReview(plan:CruisePlanSettings,openingWarning:String?
     if (plan.mirror&&!plan.strategy.manualStartBuffs) {
         val spend=plan.strategy.spendStartStarlight
         row("开局星芒补差",if(spend)"消耗库存星芒（仅补差额）" else "不消耗库存星芒",spend)
-        if(!spend)note(openingWarning ?: "按本局编队的免费星芒选恩惠。若点数不够，BYBUS 会在开局提醒，不扣库存。",openingWarning!=null)
+        if(!spend)note(openingWarning ?: "按本局编队的免费星芒选恩惠。若点数不够，归途巴士 会在开局提醒，不扣库存。",openingWarning!=null)
     }
     if(settlementLimit>0 && plan.mirror && (!plan.saveRewards || plan.existingMirror==ExistingMirrorAction.Claim))
         row("本次领奖", "最多扣 $settlementLimit 星芒",true)

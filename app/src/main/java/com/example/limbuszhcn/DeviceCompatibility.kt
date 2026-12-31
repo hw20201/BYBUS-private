@@ -97,7 +97,7 @@ internal class DeviceCompatibility(private val context: Context) {
             }
             if (isAggressiveBackgroundRom() && !ignoresBatteryOptimizations) {
                 // 国产 ROM 经常在 Activity 切换到游戏后清理容器 server；这里只提示用户显式放行。
-                add("后台容易中断时，请检查系统电池设置中是否允许 BYBUS 后台运行")
+                add("后台容易中断时，请检查系统电池设置中是否允许 归途巴士 后台运行")
             }
             if (activityManager.isLowRamDevice) {
                 add("设备处于低内存模式，启动前建议关闭其他大型应用")

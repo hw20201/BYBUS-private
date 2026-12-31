@@ -15,12 +15,12 @@ import java.util.concurrent.CancellationException
 /** Optional advisory request. A model can choose a local suggestion, never edit a Mod or game data. */
 internal object ModAiCompatibility {
     enum class Action(val label: String, val meaning: String) {
-        INSTALL_OFFICIAL_RESOURCES("先从游戏内下载对应资源，再在 BYBUS 重新检查。", "The expected base asset may be absent locally."),
+        INSTALL_OFFICIAL_RESOURCES("先从游戏内下载对应资源，再在 归途巴士 重新检查。", "The expected base asset may be absent locally."),
         USE_MATCHING_RELEASE("换用作者针对当前 Android 游戏版本发布的包，再尝试导入。", "Use an author release tailored to the current Android build."),
         PORT_WITH_AUTHOR_SOURCE("需要作者源素材及当前 Android 版的资源映射，请作者提供适配版。", "An asset port requires source material and verified platform mappings."),
         CHECK_ORIGINAL_ARCHIVE("请重新取得作者原包，检查是否完整，再重新导入。", "A fresh original archive can resolve damaged or incomplete input."),
         USE_SMALLER_RELEASE("可换用作者发布的较小资源包；不要跳过内存检查。", "Use a smaller author release rather than increasing resource limits."),
-        NOT_SUPPORTED("此类型暂不能在 BYBUS 启用，原包可以保留。", "Leave the Mod inactive when a handler is unavailable."),
+        NOT_SUPPORTED("此类型暂不能在 归途巴士 启用，原包可以保留。", "Leave the Mod inactive when a handler is unavailable."),
     }
 
     enum class Issue(internal val actions: Set<Action>) {

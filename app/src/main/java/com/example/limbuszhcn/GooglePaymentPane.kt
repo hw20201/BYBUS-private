@@ -33,7 +33,7 @@ internal fun GooglePaymentPane(state: LauncherUiState, onRefresh: () -> Unit,
             Text("Google 设备注册尚未完成，商品价格可能无法加载。确认网络能连接 Google 后，点击下方重试。", color = C.Muted, style = MaterialTheme.typography.bodySmall)
         }
         if (payment?.billingEnabled == true) {
-            Text("若刚启用付款服务，请从 BYBUS 重新启动游戏。", color = C.Muted, style = MaterialTheme.typography.bodySmall)
+            Text("若刚启用付款服务，请从 归途巴士 重新启动游戏。", color = C.Muted, style = MaterialTheme.typography.bodySmall)
         }
         DetailActionSection("账号设置") {
             SheetAction(Glyph.Account, "登录与更多设置",

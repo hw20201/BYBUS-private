@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 private enum class AccountNotice(val text: String) {
     ReadFailed("账号读取失败，请重试"),
     RemoveFailed("账号未能移除，请重试"),
-    Removed("已从 BYBUS 移除，可重新登录")
+    Removed("已从 归途巴士 移除，可重新登录")
 }
 
 @Composable
@@ -81,11 +81,11 @@ internal fun GoogleAccountsSection() {
         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
     pending?.let { name ->
         BybusDialog(destructive = true, onDismissRequest = { pending = null },
-            title = { Text("从 BYBUS 移除账号？") },
+            title = { Text("从 归途巴士 移除账号？") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(name, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text("只移除 BYBUS 内的登录信息。手机系统账号和游戏存档会保留。")
+                    Text("只移除 归途巴士 内的登录信息。手机系统账号和游戏存档会保留。")
                 }
             },
             confirmButton = { TextButton(onClick = {

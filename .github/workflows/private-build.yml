@@ -67,7 +67,7 @@ jobs:
         run: |
           mkdir -p dist/evidence
           python3 scripts/extract-runtime-test.py "$RUNNER_TEMP/guitu-native"
-          for SUITE in managed rich-text startup-localization ui-conversion; do
+          for SUITE in managed rich-text startup-localization ui-conversion font-init font-refresh legacy-font; do
             g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" "scripts/native-$SUITE-tests.cpp" -o "$RUNNER_TEMP/guitu-native/$SUITE"
             "$RUNNER_TEMP/guitu-native/$SUITE" | tee -a dist/evidence/native-tests.txt
           done
@@ -76,7 +76,7 @@ jobs:
         run: |
           bash gradlew :app:testDebugUnitTest \
             --tests '*NetworkPartnerTest' --tests '*TranslationIndexCompilerTest' \
-            --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' \
+            --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' --tests '*GameFontSettingsTest' --tests '*ExtensionGateTest' \
             --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
             --tests '*LiveTranslationTest' --tests '*RuntimeLaunchStatusTest' \
             :app:compileDebugAndroidTestKotlin \
@@ -103,8 +103,7 @@ jobs:
           from release_notes import section
           notes = Path('dist/release/release-notes.md')
           source = Path('docs/release-notes.md').read_text()
-          notes.write_text(notes.read_text().replace('github.com/gravere/BYBUS/releases/',
-              'github.com/hw20201/BYBUS-private/releases/') + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
+          notes.write_text(notes.read_text() + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
           PY
       - name: Stage private draft release for verification
         env:
@@ -125,7 +124,7 @@ jobs:
           fi
           tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
             app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest
-          gh release upload "$TAG" dist/release/BYBUS-Android.apk \
+          gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
             dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
             dist/guitu-build-evidence.tar.gz --clobber
       - name: Upload build evidence and APK

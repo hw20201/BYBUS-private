@@ -155,15 +155,15 @@ class VirtualAppContainerRuntime(
         if (com.example.limbuszhcn.BuildConfig.MODS_AVAILABLE) measureStartup("mod_activation") {
             val root = context.filesDir.toPath().resolve("mods")
             val fontDir=context.filesDir.toPath().resolve("translation-cache/runtime-font")
-            if (!com.example.limbuszhcn.mods.ExtensionGate.MODS.enabled(context.filesDir.toPath())) {
-                // Native fonts are resolved before the managed resource reader.
-                com.example.limbuszhcn.mods.GameFonts.clearOverride(fontDir)
-                return@measureStartup
-            }
-            if (!com.example.limbuszhcn.mods.ModLaunchGate.prepareRequired(root,fontDir)) return@measureStartup
             val store=com.example.limbuszhcn.mods.ModStore(root)
-            if(!runCatching { com.example.limbuszhcn.mods.GameFonts.prepare(store,fontDir) }.getOrDefault(false))
-                Log.w(TAG,"Could not stage all selected fonts. Missing roles use the bundled font.")
+            if (com.example.limbuszhcn.mods.GameFonts.enabled(context.filesDir.toPath())) {
+                if(!runCatching { com.example.limbuszhcn.mods.GameFonts.prepare(store,fontDir) }.getOrDefault(false))
+                    Log.w(TAG,"Could not stage all selected fonts. Missing roles use the bundled font.")
+            } else {
+                com.example.limbuszhcn.mods.GameFonts.clearOverride(fontDir)
+            }
+            if (!com.example.limbuszhcn.mods.ExtensionGate.MODS.enabled(context.filesDir.toPath())) return@measureStartup
+            if (!com.example.limbuszhcn.mods.ModLaunchGate.prepareRequired(root,fontDir)) return@measureStartup
             val mods=com.example.limbuszhcn.mods.ModActivation(store)
             if (mods.prepareForLaunch(bridge.resourceMigrationRoots(LocalContainerRuntime.GAME_PACKAGE), imported.importedVersionCode.toString())) {
                 mods.pruneStoppedGenerations()

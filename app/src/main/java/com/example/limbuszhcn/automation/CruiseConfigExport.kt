@@ -165,7 +165,7 @@ internal object CruiseConfigExport {
         "skill_replacement skill_replacement_select skill_replacement_mode ignore_shop max_keyword_refresh max_normal_refresh remark_name "+
         "use_custom_theme_pack_weight custom_theme_pack_weight use_team_code team_code").split(' ').toSet()
     fun read(root:JSONObject):AalcImportResult {
-        require(root.optString("format")=="bybus-cruise"&&root.optInt("version") in 1..20){"巡航配置版本不支持，请更新 BYBUS"}
+        require(root.optString("format")=="bybus-cruise"&&root.optInt("version") in 1..20){"巡航配置版本不支持，请更新 归途巴士"}
         val plan=CruisePlanSettings.parse(root.getJSONObject("plan"));plan.plan()
         require(root.getInt("version")>=20||(!plan.battleOptions.needsSceneFormat()&&plan.strategy.shop.skillOverrides.isEmpty())){"该策略需要新版巡航格式"}
         require(root.getInt("version")>=18||plan.strategy.picks.skipPackFloors.isEmpty()&&!plan.strategy.shop.buyFusionMaterials){"分层观测和素材优先需要新版巡航格式"}

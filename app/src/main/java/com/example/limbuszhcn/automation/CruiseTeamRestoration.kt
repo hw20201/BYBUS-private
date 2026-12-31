@@ -125,7 +125,7 @@ internal object CruiseTeamRestoration {
             }
             s.put("checkTeamChange",true)
             CruiseTeamChanges.checkTask(s,f)
-            return CruisePlanRunner.stop(s,"游戏编队再次变化，未覆盖；请返回 BYBUS 重新确认")
+            return CruisePlanRunner.stop(s,"游戏编队再次变化，未覆盖；请返回 归途巴士 重新确认")
         }
         var verified=false
         val action=CruiseTeamTransfer.next(s,f,now,listOf(scoped),

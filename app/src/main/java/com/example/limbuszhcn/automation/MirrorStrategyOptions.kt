@@ -61,7 +61,7 @@ import com.example.limbuszhcn.DetailDisclosure
                     enabled=editable,label={Text("消耗库存星芒")})
             }
             Text(if(value.spendStartStarlight)"只扣实际差额，不受编队免费点数限制。" else
-                "只用本局编队的免费点数，超出时由 BYBUS 提醒。",style=MaterialTheme.typography.bodySmall)
+                "只用本局编队的免费点数，超出时由 归途巴士 提醒。",style=MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 CruiseStartBuffs.names.forEach{(id,name)->
                     val at=value.startBuffs.indexOf(id)

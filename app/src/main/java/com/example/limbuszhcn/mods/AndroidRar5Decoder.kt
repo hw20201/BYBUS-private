@@ -23,7 +23,7 @@ internal object AndroidRar5Decoder {
             val index = Rar5Index.scan(input.channel, Rar5Index.Limits(
                 ModStore.MAX_PACKAGE, ModStore.MAX_FILE, ModStore.MAX_PACKAGE, ModStore.MAX_ENTRIES
             ))
-            require(codecAvailable) { "此 BYBUS 构建未包含 RAR5 解码模块" }
+            require(codecAvailable) { "此 归途巴士 构建未包含 RAR5 解码模块" }
             Rar5Staging(index, root).use { staging ->
                 val result = rar5NativeCall { nativeDecodeRar5(descriptor.fd, staging) }
                 require(result == 0) { "RAR5 原始成员或数据校验失败" }
@@ -39,5 +39,5 @@ internal object AndroidRar5Decoder {
 internal fun <T> rar5NativeCall(decode: () -> T): T = try {
     decode()
 } catch (e: LinkageError) {
-    throw IllegalArgumentException("RAR5 解码模块与当前 BYBUS 构建不匹配", e)
+    throw IllegalArgumentException("RAR5 解码模块与当前 归途巴士 构建不匹配", e)
 }

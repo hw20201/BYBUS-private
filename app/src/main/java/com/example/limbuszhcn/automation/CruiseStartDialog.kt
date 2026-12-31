@@ -39,7 +39,7 @@ import org.json.JSONObject
                     }
                 }
                 if(plan.isBattleOnly()) {
-                Text("请手动进入关卡，BYBUS 只负责选招。要自动进关，请先设置采光或镜像迷宫。",
+                Text("请手动进入关卡，归途巴士 只负责选招。要自动进关，请先设置采光或镜像迷宫。",
                     style=MaterialTheme.typography.bodyMedium,color=C.Ink)
                 if(editTasks!=null)OutlinedButton(editTasks,Modifier.fillMaxWidth().heightIn(min=48.dp)){
                     Text("选择队伍与任务")
@@ -63,7 +63,7 @@ import org.json.JSONObject
                 }
                 Surface(shape=RoundedCornerShape(16.dp),color=C.Panel) {
                     Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp)) {
-                        ToggleOption("完成后关闭 BYBUS",exit,true){exit=it}
+                        ToggleOption("完成后关闭 归途巴士",exit,true){exit=it}
                         Text("仅本次生效。全部任务完成并统计收益后，退出游戏和启动器。",style=MaterialTheme.typography.bodySmall,color=C.Muted)
                     }
                 }

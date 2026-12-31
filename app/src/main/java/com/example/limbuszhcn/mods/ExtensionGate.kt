@@ -8,6 +8,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
  * Marker existence is atomic, and independent of any imported file or selection. */
 internal enum class ExtensionGate(val label:String, private val marker:String) {
     MODS("Mod","game-mods.enabled"),
+    FONTS("游戏字体","game-fonts.enabled"),
     MUSIC("背景音乐","game-music.enabled");
 
     fun enabled(files:Path):Boolean = Files.isRegularFile(files.resolve(marker), NOFOLLOW_LINKS)
@@ -16,7 +17,8 @@ internal enum class ExtensionGate(val label:String, private val marker:String) {
             if (!enabled(files)) Files.createFile(files.resolve(marker))
         } else Files.deleteIfExists(files.resolve(marker))
         check(enabled(files)==on)
-        if (this==MODS && !on)runCatching { GameFonts.clearOverride(files.resolve("translation-cache/runtime-font")) }
+        if ((this==MODS || this==FONTS) && !on && !GameFonts.enabled(files))
+            runCatching { GameFonts.clearOverride(files.resolve("translation-cache/runtime-font")) }
         ExtensionRefresh.notify(files)
     }
 }

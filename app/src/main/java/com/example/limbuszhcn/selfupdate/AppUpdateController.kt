@@ -22,7 +22,7 @@ internal object AppUpdateChannel {
 
 internal data class AppUpdateState(val installedCode: Long, val busy: Boolean = false,
     val checked: Boolean = false, val release: AppRelease? = null, val progress: Int? = null,
-    val ready: Boolean = false, val message: String = "检查 BYBUS 的新版本", val error: String? = null,
+    val ready: Boolean = false, val message: String = "检查 归途巴士 的新版本", val error: String? = null,
     val delta: AppDelta? = null, val retryAtElapsed: Long? = null, val reuse: AppReusePlan? = null,
     val knownVersionCode: Long = 0, val downloadPlanned: Boolean = false, val checking: Boolean = false,
     val checkFailed: Boolean = false, val automaticUpdates: Boolean = false,

@@ -135,6 +135,16 @@ reported instead of claiming full format equivalence.
 - License: Apache License 2.0
 - Used by the bounded, safe configuration importer.
 
+## Optional bundled game fonts
+
+- Adobe Source Han Sans SC Regular and Source Han Serif SC Regular are bundled unchanged.
+- Sources: https://github.com/adobe-fonts/source-han-sans and https://github.com/adobe-fonts/source-han-serif.
+- License: SIL Open Font License 1.1; original notices are retained in
+  `app/src/main/assets/licenses/SourceHanSans-LICENSE.txt` and
+  `app/src/main/assets/licenses/SourceHanSerif-LICENSE.txt`.
+- Selection reuses the existing game font loader. File hashes and import limits
+  are documented in `docs/game-fonts.md`.
+
 ## Community catalogues
 
 - Source: https://limbus.eldritchtools.com/

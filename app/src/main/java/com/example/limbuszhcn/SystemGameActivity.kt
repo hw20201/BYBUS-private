@@ -164,7 +164,7 @@ class SystemGameActivity : ComponentActivity(), TextureView.SurfaceTextureListen
                         .resumeGameIfRunning { !isFinishing && !isDestroyed }
                 }.getOrDefault(false)
             }
-            if(!moved)Toast.makeText(this@SystemGameActivity,"请在 BYBUS 首页返回游戏",Toast.LENGTH_SHORT).show()
+            if(!moved)Toast.makeText(this@SystemGameActivity,"请在 归途巴士 首页返回游戏",Toast.LENGTH_SHORT).show()
             finish()
         }
     }

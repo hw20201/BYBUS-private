@@ -376,7 +376,7 @@ internal val LocalPendingCruise=compositionLocalOf<PendingCruise?> { null }
                             .padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                             ControlText(item.title,style=MaterialTheme.typography.titleSmall,color=C.Ink)
                             if(item.detail!=item.title)ControlText(item.detail,style=MaterialTheme.typography.bodyMedium,color=C.Muted)
-                            if(confirm)Text("只结束 BYBUS 任务，保留游戏进度和队伍。",style=MaterialTheme.typography.bodyMedium)
+                            if(confirm)Text("只结束 归途巴士 任务，保留游戏进度和队伍。",style=MaterialTheme.typography.bodyMedium)
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 if(confirm)stopButton(Modifier.weight(1f))
                                 Button({if(interactive && open && !stopping){if(confirm)ending=null else {fold();select(item)}}},

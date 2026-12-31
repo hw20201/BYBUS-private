@@ -88,7 +88,7 @@ internal fun TranslationCoveragePane(state: LauncherUiState, onCheck: () -> Unit
             coverage.error?.let { Text(it, color = C.Error, style = MaterialTheme.typography.bodyMedium) }
             if (coverage.loading) OperationProgress(state)
             if (report == null && !coverage.loading && coverage.error == null) Text(
-                if (coverage.language == null) "先从 BYBUS 进入游戏，读取当前语言后即可检查。"
+                if (coverage.language == null) "先从 归途巴士 进入游戏，读取当前语言后即可检查。"
                 else "尚未检查当前汉化包。读取本地游戏文本后，可查看未覆盖的内容。",
                 style = MaterialTheme.typography.bodyMedium)
             if(report==null && !coverage.loading)Button(onCheck,Modifier.fillMaxWidth().heightIn(min=48.dp),

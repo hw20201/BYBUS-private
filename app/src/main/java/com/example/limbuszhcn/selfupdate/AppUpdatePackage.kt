@@ -35,7 +35,7 @@ internal object AppUpdatePackage {
         fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toList()
         val trusted = requireNotNull(currentSignatures).map { digest(it.toByteArray()) }.toSet()
         require(trusted.isNotEmpty() && verification.signerCertificates.map { digest(it.encoded) }.toSet() == trusted) {
-            "更新包签名与当前 BYBUS 不一致，已阻止安装"
+            "更新包签名与当前 归途巴士 不一致，已阻止安装"
         }
         ZipFile(file).use { zip ->
             val entries = zip.entries().asSequence().take(50_001).toList()

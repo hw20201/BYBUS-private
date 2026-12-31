@@ -306,6 +306,8 @@ internal fun LauncherScreen(
                     GameOrientationPane()
                 } else if (active == "desktop-icon") {
                     DesktopIconPane()
+                } else if (active == "game-font") {
+                    GameFontPane()
                 } else if (active == "portal" || active == "feedback") {
                     PortalPane(active=="feedback", state, ::openChild, onOpenLink)
                 } else if (active == "repair") {

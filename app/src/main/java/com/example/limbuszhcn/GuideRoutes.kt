@@ -11,7 +11,7 @@ internal object GuideRoutes {
         listOf("巡航启动","设置与工具"),
         listOf("车票启动键","返回游戏","启动游戏"))
     fun beforeLaunch(key:String)=when(key) {
-        "game"->listOf("打开这张纸条，游戏会留在 BYBUS 首页。平板上叫“内嵌”。",
+        "game"->listOf("打开这张纸条，游戏会留在归途巴士首页。平板上叫“内嵌”。",
             "只想玩游戏时，保持巡航启动关闭。也可以等进入游戏再从画面下方开始巡航。",
             "用这个按钮启动。游戏出现后，点画面下方的书本可以跟着认识每个控制键。")
         "floating"->listOf("关闭竖屏或内嵌启动，就会直接进入全屏游戏。已在内嵌画面时也可点全屏。",
@@ -31,7 +31,7 @@ internal object GuideRoutes {
         put("ai-key","ai-translation")
         put("ai-price","ai-translation")
         put("music","mods")
-        put("fonts","mods")
+        put("fonts","game-font")
     }
     fun workspace(entry:GuideEntry)=when {
         entry.key=="run"->2
@@ -51,7 +51,8 @@ internal object GuideRoutes {
         "network-partner"->listOf("网络连接帮助","连接检查","反馈前准备")
         "migration"->listOf("数据迁移","迁入","迁出")
         "background"->listOf("后台运行","电池优化")
-        "music","fonts","mods"->listOf("背景音乐","Mod","导入","Mod 与音乐","启用 Mod")
+        "fonts"->listOf("游戏字体","选择字体","导入字体","当前字体")
+        "music","mods"->listOf("背景音乐","Mod","导入","Mod 与音乐","启用 Mod")
         "local-source"->listOf("导入汉化包","来源")
         "ai-key","ai-price","ai-entries","ai-base-update"->listOf("服务地址","获取模型","AI","模型","重新读取条目")
         "gear","order","team-edit","bench","opening"->listOf("阵容","修改","我的队伍","队伍")
@@ -86,7 +87,7 @@ internal object GuideRoutes {
                 else->null
             }
             "portal"->when(label){
-                "当前社区账号"->"这里是当前登录的 BYBUS 账号，和游戏档案分别管理。"
+                "当前社区账号"->"这里是当前登录的上游 BYBUS 账号，和游戏档案分别管理。"
                 "退出登录"->"要换另一个官网账号，可以从这里退出，不会退出游戏账号。"
                 else->null
             }
@@ -125,7 +126,8 @@ internal object GuideRoutes {
         "migration"->"维护与关于 → 数据迁移"
         "background"->"账号与后台 → 后台运行"
         "local-source"->"汉化中心 → 来源 → 导入汉化包"
-        "fonts","music"->"Mod 与音乐 → "+page.title
+        "fonts"->"设置与工具 → 游戏字体"
+        "music"->"Mod 与音乐 → "+page.title
         else->when(page.group){
             "镜像迷宫"->"队伍 → 修改 → 迷宫 → "+page.title
             "战斗领航"->"领航 → "+page.title

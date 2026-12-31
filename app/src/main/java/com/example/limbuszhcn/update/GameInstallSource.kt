@@ -21,7 +21,7 @@ internal object GameStores {
 
     fun describe(installer: String?, visibleLabel: String?): GameInstallSource {
         if (installer == null) return GameInstallSource()
-        if (installer == "io.github.gravere.bybus") return GameInstallSource(label = "BYBUS 文件安装")
+        if (installer == "io.github.gravere.bybus") return GameInstallSource(label = "上游 BYBUS 文件安装")
         if (installer.startsWith("com.apkpure.")) return GameInstallSource(label = "其他安装来源")
         if (installer in systemInstallers) return GameInstallSource(label = "本地安装")
         val name = labels[installer] ?: visibleLabel?.filterNot(Char::isISOControl)?.trim()?.take(40)

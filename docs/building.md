@@ -101,7 +101,7 @@ c++ -std=c++17 -I/path/to/temp scripts/native-legacy-font-tests.cpp -o /path/to/
 python scripts/prepare-release.py --apk app/build/outputs/apk/release/app-release.apk --output dist/release --aapt "$env:ANDROID_HOME/build-tools/35.0.0/aapt.exe"
 ```
 
-脚本检查 APK 的版本、签名与安装器配置，输出 `BYBUS-Android.apk`、`bybus-app-update.json`、`SHA256SUMS.txt` 三个发行文件和可直接粘贴到 GitHub Release 的 `release-notes.md`。带版本号的本地 APK 是同一文件的硬链接，不需要重复上传。
+脚本检查 APK 的版本、签名与安装器配置，输出主下载文件 GuituBus-Android.apk、更新器兼容别名 BYBUS-Android.apk、bybus-app-update.json、SHA256SUMS.txt 和 release-notes.md。两个 APK 内容完全相同；保留兼容名以免旧版更新器失效。带版本号的本地 APK 是同一文件的硬链接，不需要重复上传。
 
 脚本仅从当前已签名 APK 生成通用内容复用描述，嵌入 `bybus-app-update.json`，不依赖旧 APK，也不再逐版本生成 `.delta`。发布前检查签名与完整下载、增量下载两种路径。协议与文件约定见[应用更新与发布](app-updates.md)。
 

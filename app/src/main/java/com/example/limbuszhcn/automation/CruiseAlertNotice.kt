@@ -24,7 +24,7 @@ internal object CruiseAlertNotice {
             val open=PendingIntent.getActivity(context,ID,Intent(context,AutomationActivity::class.java)
                 .putExtra("tab",2).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val title=if(alert.kind==CruiseAlertPolicy.Kind.Paused)"BYBUS 巡航已自动暂停" else "BYBUS 巡航异常"
+            val title=if(alert.kind==CruiseAlertPolicy.Kind.Paused)"归途巴士 巡航已自动暂停" else "归途巴士 巡航异常"
             manager.notify(ID,Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification_bus).setContentTitle(title).setContentText(alert.reason)
                 .setStyle(Notification.BigTextStyle().bigText(alert.reason)).setContentIntent(open)

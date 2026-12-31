@@ -12,7 +12,7 @@ internal object CruiseTeamSubstitution {
                 add(names + "未持有指定人格，将改用初始人格。")
             }
             if (egos > 0) add("缺少 " + egos + " 件 E.G.O，将使用初始装备或留空。")
-            add("只调整游戏内阵容，BYBUS 保留原配置。")
+            add("只调整游戏内阵容，归途巴士 保留原配置。")
         }.joinToString("\n")
     }
 

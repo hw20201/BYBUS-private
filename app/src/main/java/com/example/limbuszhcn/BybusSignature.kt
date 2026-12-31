@@ -24,18 +24,14 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 import kotlinx.coroutines.flow.first
 import kotlin.math.sin
 
-/** Original lettering drawn on a 356 × 92 grid. Both Bs share a master.
- * The tail of the Y and the ticket's registration star are part of the mark. */
 private object TicketLetters {
-    private fun outline(d:String)=requireNotNull(PathParser.createPathFromPathData(d))
-        .apply {fillType=Path.FillType.EVEN_ODD}
-    private val bowl=outline("M1 3 H34 C51 3 60 9 60 20 C60 29 52 35 42 36 C55 37 64 43 64 53 C64 66 52 73 34 73 H0 L1 70 L9 67 L9 9 L0 6 Z M24 8 V34 H30 C39 34 44 29 44 20 C44 12 39 8 31 8 Z M24 39 V67 Q27 68 33 68 C43 68 48 63 48 54 C48 43 42 39 31 39 Z")
-    private val fork=outline("M0 3 H32 V6 L26 8 L43 36 L58 10 L51 6 V3 H73 V6 L65 9 L46 42 V62 Q46 76 61 79 C90 85 130 73 180 84 L179 86 C138 81 104 93 56 88 Q29 86 29 66 V44 L7 8 L0 6 Z")
-    private val arch=outline("M0 3 H33 V6 L25 8 V46 C25 60 31 66 43 66 C57 66 63 57 63 44 V11 L54 6 V3 H77 V6 L69 11 V44 C69 64 59 75 38 75 C19 75 8 65 8 46 V8 L0 6 Z")
-    private val curve=outline("M52 1 L52 23 H49 C45 12 39 6 29 6 C21 6 16 10 16 16 C16 22 21 25 34 30 C51 37 57 43 57 54 C57 67 46 75 28 75 C16 75 12 71 8 71 L3 75 H1 V50 H4 C10 65 17 70 29 70 C38 70 43 65 43 59 C43 52 38 49 24 43 C9 37 3 31 3 21 C3 9 13 1 29 1 C38 1 44 5 46 5 L50 1 Z")
-    val star=outline("M0 -13 Q1 -2 12 0 Q1 2 0 13 Q-1 2 -12 0 Q-1 -2 0 -13Z")
-    val forms=arrayOf(bowl,fork,bowl,arch,curve)
-    val left=floatArrayOf(0f,58f,126f,190f,263f)
+    private val lettering=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize=75f
+        typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+    }
+    val star=requireNotNull(PathParser.createPathFromPathData("M0 -13 Q1 -2 12 0 Q1 2 0 13 Q-1 2 -12 0 Q-1 -2 0 -13Z"))
+    val forms="归途巴士".map { character->Path().also { lettering.getTextPath(character.toString(),0,1,0f,72f,it) } }.toTypedArray()
+    val left=floatArrayOf(0f,79f,158f,237f)
 }
 
 @Composable internal fun BybusSignature(modifier:Modifier,still:Boolean=false,waitForTicket:Boolean=false,
@@ -66,7 +62,7 @@ private object TicketLetters {
             motion.animateTo(1f,tween(1140,easing=LinearEasing))
         }
     }
-    Canvas(modifier.semantics{contentDescription="BYBUS"}.clickable(
+    Canvas(modifier.semantics{contentDescription="归途巴士"}.clickable(
         interactionSource=source,indication=null,enabled=!still,
         onClickLabel="重播字标动效",role=Role.Button){replay++;onReplay()}
         .graphicsLayer{scaleX=scale.value;scaleY=scale.value}.drawWithCache {
@@ -83,7 +79,6 @@ private object TicketLetters {
                 canvas.save()
                 canvas.translate(9.5f*ratio,(size.height-92f*ratio)*.5f+1f*ratio)
                 canvas.scale(ratio,ratio)
-                canvas.skew(-.12278f,0f)
                 val sweep=((t-.19f)/.68f).coerceIn(0f,1f)
                 for(i in master.forms.indices) {
                     val progress=CraftEase.transform(((t-i*.043f)/.38f).coerceIn(0f,1f))

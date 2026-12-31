@@ -501,7 +501,7 @@ class CruiseService : Service() {
                                         CruiseTeamSession.bound(state,bound)
                                     }
                                     if(state.optBoolean("teamSyncOnly"))state.put("status","done").put("label",
-                                        if(state.optBoolean("keptImportedName"))"编队已同步，未匹配的名称保留在 BYBUS 备注中" else "编队已同步到游戏")
+                                        if(state.optBoolean("keptImportedName"))"编队已同步，未匹配的名称保留在 归途巴士 备注中" else "编队已同步到游戏")
                                     null
                                 } else CruiseTeamTransfer.next(state,frame,now,profiles,library::reserve,library::bind,selectedProfileId)
                             } else if(state.optBoolean("syncOnly")) {
@@ -965,7 +965,7 @@ class CruiseService : Service() {
             if(review!=null) {
                 require(plan===review.plan && policy==review.policy && soloBattle==null)
                 require(Build.VERSION.SDK_INT<33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) { "请在系统设置允许 BYBUS 发送通知后再开始" }
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) { "请在系统设置允许 归途巴士 发送通知后再开始" }
                 review.validate(CruisePresetSelection.load(context),profile,current)
             }
             if(overlayStart!=null) {

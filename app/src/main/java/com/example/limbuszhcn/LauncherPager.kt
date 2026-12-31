@@ -171,7 +171,7 @@ internal fun ColumnScope.LauncherPager(
                     Box(Modifier.size(30.dp).spot("mark").craftPress(PressKind.Icon).clip(CircleShape)
                         .clickable(remember {androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,
                             role=Role.Button,onClickLabel="重播开屏动画",onClick={rail.wake();fx.preview()})
-                        .semantics{contentDescription="BYBUS 标志"}) {
+                        .semantics{contentDescription="归途巴士 标志"}) {
                         LauncherGlyph(Glyph.Mark,C.Accent,Modifier.fillMaxSize().graphicsLayer {
                             alpha=fx.revealMark()
                         })

@@ -30,7 +30,7 @@ internal object CruiseOverlayNotice {
 
     fun hiddenHint(notificationAvailable:Boolean)=if(notificationAvailable)
         "悬浮窗已关闭，可在系统通知中点击「打开悬浮窗」恢复"
-        else "悬浮窗已关闭；系统通知未开启，请在 BYBUS 巡航显示设置中重新打开"
+        else "悬浮窗已关闭；系统通知未开启，请在 归途巴士 巡航显示设置中重新打开"
 
     fun hintHidden(context:Context,channel:String) {
         val available=runCatching {
@@ -42,7 +42,7 @@ internal object CruiseOverlayNotice {
         toast(context,hiddenHint(available))
     }
 
-    fun hintPermission(context:Context)=toast(context,"请在系统设置允许 BYBUS 显示在其他应用上层")
+    fun hintPermission(context:Context)=toast(context,"请在系统设置允许 归途巴士 显示在其他应用上层")
     fun hintReturnToGame(context:Context)=toast(context,"悬浮窗已开启，返回游戏即可看到")
 
     private fun toast(context:Context,message:String) {

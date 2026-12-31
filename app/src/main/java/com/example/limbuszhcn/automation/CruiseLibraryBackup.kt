@@ -92,7 +92,7 @@ internal object CruiseLibraryBackup {
     fun decode(store:AutomationStore,bytes:ByteArray):Snapshot {
         val offset=HEADER.length+65
         require(bytes.size in offset+1..MAX+offset && String(bytes,0,HEADER.length,Charsets.UTF_8)==HEADER){
-            "请选择由 BYBUS「本地备份」导出的 .bybus 文件"
+            "请选择由「本地备份」导出的 .bybus 文件"
         }
         val body=bytes.copyOfRange(offset,bytes.size)
         require(String(bytes,HEADER.length,65,Charsets.UTF_8)==digest(body)+"\n"){"备份文件不完整或已经损坏"}

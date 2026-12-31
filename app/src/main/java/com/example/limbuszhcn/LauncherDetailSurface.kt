@@ -102,7 +102,8 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 Crossfade(page, animationSpec = tween(180), modifier = Modifier.weight(1f).padding(end = 12.dp), label = "detail title") { active ->
                     ControlText(when (active) {
                         NetworkPartner.PAGE -> NetworkPartner.NAME
-                        "portal" -> "BYBUS 账号"; "feedback" -> "问题反馈"
+                        "portal" -> "上游 BYBUS 账号"; "feedback" -> "问题反馈"
+                        "game-font" -> "游戏字体"
                         "maintenance" -> "维护与关于"; "accounts" -> "账号与后台"; "game-accounts" -> "游戏账号"; "mods" -> "Mod 与音乐"
                         "tools" -> "设置与工具"; "status" -> "运行状态"; "error" -> "准备未完成"
                         "project" -> "翻译项目"; "coverage" -> "汉化覆盖"; "updates" -> "游戏更新"; "app-update" -> "应用更新"

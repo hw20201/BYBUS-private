@@ -96,7 +96,7 @@ private fun Context.restoreTeams(store:AutomationStore,backup:CruiseLibraryBacku
                 }
                 Text(if(count>0)"将替换本机 $count 支队伍、任务配置和领航规则。建议先导出当前备份。" else
                     "将还原队伍、任务配置和领航规则。",style=MaterialTheme.typography.bodyMedium)
-                Text("仅还原 BYBUS 配置。游戏编队会在同步时重新核对，不会自动开始任务。",style=MaterialTheme.typography.bodySmall,color=C.Muted)
+                Text("仅还原 归途巴士 配置。游戏编队会在同步时重新核对，不会自动开始任务。",style=MaterialTheme.typography.bodySmall,color=C.Muted)
             }
         },confirmButton={Button(enabled=enabled,onClick={
             preview=null

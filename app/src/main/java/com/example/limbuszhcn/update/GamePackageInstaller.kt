@@ -121,7 +121,7 @@ internal class GamePackageInstaller(private val context: Context) {
             require(independent && base.version == offer.code && base.versionName == offer.name &&
                 base.version > (installed ?: 0L)) { "实际安装包与更新版本不符，请重新检查" }
         }
-        progress("检查 BYBUS 兼容性")
+        progress("检查 归途巴士 兼容性")
         val splits = records.filter { it != base }.map { it.path }
         val archive = requireNotNull(context.packageManager.getPackageArchiveInfo(
             base.path.toString(), LimbusNativeProfile.SIGNATURE_FLAGS)) { "无法读取已验证的安装包信息" }
@@ -138,7 +138,7 @@ internal class GamePackageInstaller(private val context: Context) {
 
     fun commit(prepared: PreparedGameUpdate) {
         check(!prepared.review.independent) { "独立副本不可提交给系统安装器" }
-        require(context.packageManager.canRequestPackageInstalls()) { "请先允许 BYBUS 安装应用" }
+        require(context.packageManager.canRequestPackageInstalls()) { "请先允许 归途巴士 安装应用" }
         require(!hasSession() && prepared.installedIdentity == installedIdentity()) { "游戏状态已变化，请重新选择安装包" }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(PlayListing.PACKAGE)
