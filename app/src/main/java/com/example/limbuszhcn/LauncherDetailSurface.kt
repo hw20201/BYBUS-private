@@ -101,7 +101,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 if (onBack != null) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation = 180f)
                 Crossfade(page, animationSpec = tween(180), modifier = Modifier.weight(1f).padding(end = 12.dp), label = "detail title") { active ->
                     ControlText(when (active) {
-                        NetworkPartner.PAGE -> "网络加速"
+                        NetworkPartner.PAGE -> NetworkPartner.NAME
                         "portal" -> "BYBUS 账号"; "feedback" -> "问题反馈"
                         "maintenance" -> "维护与关于"; "accounts" -> "账号与后台"; "game-accounts" -> "游戏账号"; "mods" -> "Mod 与音乐"
                         "tools" -> "设置与工具"; "status" -> "运行状态"; "error" -> "准备未完成"

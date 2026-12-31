@@ -46,7 +46,7 @@ internal fun AppUpdatesPane(state: AppUpdateState, onCheck: () -> Unit, onOpenPa
             }
         }
         if (!state.publicChannel) {
-            Text("本地开发版不接收公开稳定版更新。", color = C.Muted,
+            Text("归途巴士私有测试版不接收上游安装包更新。请从私有仓库下载同签名版本覆盖安装，勿先卸载。", color = C.Muted,
                 style = MaterialTheme.typography.bodyMedium)
             return@Column
         }

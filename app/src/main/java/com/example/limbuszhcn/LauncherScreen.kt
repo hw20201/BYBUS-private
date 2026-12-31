@@ -293,7 +293,7 @@ internal fun LauncherScreen(
             } }
             val body: @Composable (String) -> Unit = { active ->
                 if (active == NetworkPartner.PAGE) {
-                    PartnerPage(onOpenLink)
+                    PartnerPage()
                 } else if (active == "mods") {
                     com.example.limbuszhcn.mods.ModsEntry()
                 } else if (active == "coverage") {
@@ -377,10 +377,10 @@ internal fun LauncherScreen(
                     migrationAllowed=!state.busy && !state.probing && !state.canResumeGame && homeGame==null &&
                         !state.gameInstallPending && !state.ai.hasPendingTask, onMigrated=onRefresh, settings = {
                     val press=remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(Modifier.size(36.dp).spot("tools").guideTarget("设置与工具").craftPress(PressKind.Icon,source=press)
+                    Box(Modifier.size(48.dp).spot("tools").guideTarget("设置与工具").craftPress(PressKind.Icon,source=press)
                         .clickable(interactionSource=press,indication=null,role=Role.Button){open("tools")}.semantics {
                             contentDescription="设置与工具"
-                            if(appUpdateState.updateAvailable)stateDescription="有 BYBUS 新版本"
+                            if(appUpdateState.updateAvailable)stateDescription="有归途巴士新版本"
                         },contentAlignment=Alignment.Center) {
                         LauncherGlyph(Glyph.Settings,C.Accent,Modifier.size(19.dp))
                         if(appUpdateState.updateAvailable)UpdateDot(Modifier.align(Alignment.TopEnd).padding(5.dp))

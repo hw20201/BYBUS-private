@@ -10,12 +10,14 @@ import java.net.UnknownHostException
 import java.util.concurrent.CancellationException
 import javax.net.ssl.SSLException
 
-/** A single, user-opened destination. Never put the URL or any partner text in
- * failure logs, download requests, account data, or the game's network stack. */
 internal object NetworkPartner {
     const val PAGE = "network-partner"
-    const val NAME = "外星仔加速器"
-    const val URL = "https://www.et001.com/"
+    const val NAME = "网络连接帮助"
+    val steps = listOf(
+        NetworkHelpStep("检查网络", "确认设备可以联网，必要时切换 Wi-Fi 或移动网络后重试。"),
+        NetworkHelpStep("等待后重试", "服务器维护、网络拥堵或下载超时可能暂时影响连接，稍后返回原页面重试。"),
+        NetworkHelpStep("保留故障记录", "多次失败时，在「维护与关于」导出诊断，反馈时附上发生时间和操作步骤。")
+    )
 
     // An interrupted process, a detached display, a rejected request or a
     // failed integrity check must keep its own recovery path.
@@ -41,7 +43,9 @@ internal object NetworkPartner {
 }
 
 internal enum class PartnerTip(val text: String) {
-    Download("下载慢或失败？外星仔已支持 BYBUS 加速。"),
-    Connection("网络不稳定时，可试试外星仔的 BYBUS 加速。"),
-    Manual("用外星仔加速 BYBUS")
+    Download("下载缓慢或失败？查看网络排查步骤。"),
+    Connection("连接不稳定？查看网络连接帮助。"),
+    Manual("网络连接帮助")
 }
+
+internal data class NetworkHelpStep(val title: String, val detail: String)

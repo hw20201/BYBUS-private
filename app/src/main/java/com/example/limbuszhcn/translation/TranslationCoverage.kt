@@ -82,7 +82,7 @@ internal object TranslationCoverage {
                     onEntry(CoverageEntry(missing + review, kind, category, key, field.text, translated, field.recordId, field.pointer))
                 } else if (if (kind == CoverageKind.Review) fileReview <= 2 else fileMissing <= 2) {
                     examples += CoverageSample(preview(field.text), kind == CoverageKind.Review,
-                        translated?.let(::preview), if (kind == CoverageKind.Missing) reason else "译文中仍含日文或韩文")
+                        translated?.let(::preview), if (kind == CoverageKind.Missing) reason else "译文中仍含日文、韩文或整段英文")
                 }
             }
             if (fileMissing + fileReview > 0) details += CoverageFile(key, category, fileMissing, fileReview, examples)

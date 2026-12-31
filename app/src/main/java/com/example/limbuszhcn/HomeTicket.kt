@@ -197,7 +197,7 @@ internal fun HomeTicket(state:LauncherUiState, tracking:ProjectTrackingState, pi
                 val statusWidth=(maxWidth - 172.dp).coerceAtLeast(66.dp)
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end=8.dp)) {
-                        PartnerSignature(112.dp,30.dp,Modifier.fillMaxWidth(),still=game!=null||preparing,waitForTicket=true)
+                        PartnerSignature(112.dp,30.dp,Modifier.fillMaxWidth())
                     }
                     Row(Modifier.widthIn(max=statusWidth).craftPress(PressKind.Chip,shape=CircleShape).background(mark.copy(.09f)).clickable(role=Role.Button,onClick=status)
                         .padding(horizontal=9.dp,vertical=3.5.dp),verticalAlignment=Alignment.CenterVertically) {

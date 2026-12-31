@@ -12,6 +12,7 @@
 #include "LimbusModFonts.h"
 #include "LimbusTermTrie.h"
 #include "LimbusMappedIndex.h"
+#include "LimbusPresentationLookup.h"
 #include "LimbusLegacyKeywords.h"
 #include "LimbusTerminationTrace.h"
 #include "LimbusNetworkTrace.h"
@@ -923,7 +924,8 @@ void *translate_managed_string(void *managed_text, const std::string &stable_id 
         }
         if (line_height_normalized && match != g_index.end()) {
             translated = apply_dante_line_height(std::string(match->second));
-        } else if (!translate_embedded_terms(source, &translated)) {
+        } else if (!limbus_rich_text::translate_presentation_text(source, g_index, &translated) &&
+                   !translate_embedded_terms(source, &translated)) {
             return managed_text;
         }
     }

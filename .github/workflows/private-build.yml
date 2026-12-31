@@ -1,0 +1,103 @@
+name: Guitu private Android build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guitu-private-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'hw20201/BYBUS-private' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure JDK and SDK
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager --channel=3 'platforms;android-35' 'build-tools;35.0.0' 'ndk;30.0.14904198'
+      - name: Fetch pinned build assets
+        run: python3 scripts/fetch-build-assets.py
+      - name: Restore dedicated signing identity
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          mkdir -p signing
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          fields = {key: os.environ[key] for key in ('KEYSTORE_BASE64', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD')}
+          assert all(fields.values()), 'Dedicated signing secrets are required'
+          assert all('\n' not in value and '\r' not in value for value in fields.values())
+          Path('signing/guitu-release.jks').write_bytes(base64.b64decode(fields['KEYSTORE_BASE64'], validate=True))
+          properties = 'storeFile=guitu-release.jks\n' + ''.join(
+              f'{name}={fields[key]}\n' for name, key in (
+                  ('storePassword', 'STORE_PASSWORD'), ('keyAlias', 'KEY_ALIAS'), ('keyPassword', 'KEY_PASSWORD')))
+          Path('signing/keystore.properties').write_text(properties)
+          PY
+      - name: Native localization regression
+        run: |
+          mkdir -p dist/evidence
+          python3 scripts/extract-runtime-test.py "$RUNNER_TEMP/guitu-native"
+          g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" scripts/native-managed-tests.cpp -o "$RUNNER_TEMP/guitu-native/managed"
+          "$RUNNER_TEMP/guitu-native/managed" | tee dist/evidence/native-tests.txt
+      - name: JVM localization and neutral UI regression
+        run: |
+          bash gradlew :app:testDebugUnitTest \
+            --tests '*NetworkPartnerTest' --tests '*TranslationIndexCompilerTest' \
+            --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' \
+            :app:compileDebugAndroidTestKotlin \
+            -PuiInstrumentation=true --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process
+      - name: Assemble signed release
+        run: |
+          bash gradlew :app:assembleRelease --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process
+      - name: Package and record evidence
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > dist/evidence/apksigner.txt
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > dist/evidence/badging.txt
+          git rev-parse HEAD > dist/evidence/commit.txt
+          python3 scripts/prepare-release.py --apk "$APK" --output dist/release \
+            --aapt "$BUILD_TOOLS/aapt" | tee dist/evidence/release-receipt.json
+          PYTHONPATH=scripts python3 - <<'PY'
+          from pathlib import Path
+          from release_notes import section
+          notes = Path('dist/release/release-notes.md')
+          source = Path('docs/release-notes.md').read_text()
+          notes.write_text(notes.read_text().replace('github.com/gravere/BYBUS/releases/',
+              'github.com/hw20201/BYBUS-private/releases/') + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
+          PY
+      - name: Upload build evidence and APK
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: guitu-private-${{ github.run_number }}
+          path: |
+            dist/release/
+            dist/evidence/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove signing material
+        if: always()
+        run: rm -rf signing

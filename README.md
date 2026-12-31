@@ -2,7 +2,7 @@
   <a href="docs/assets/bybus-icon.png"><img src="docs/assets/bybus-icon.png" width="88" height="88" alt="BYBUS 应用图标"></a>
 </p>
 
-<h1 align="center">BYBUS</h1>
+<h1 align="center">归途巴士</h1>
 
 <p align="center">
   在 Android 手机或平板上用中文玩《边狱巴士》，免 Root<br>
@@ -10,20 +10,14 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://bybus.org/">BYBUS 官网</a></strong>　·　
-  <strong><a href="https://github.com/gravere/BYBUS/releases/latest/download/BYBUS-Android.apk">下载最新版 BYBUS</a></strong>　·　
-  <a href="https://pan.quark.cn/s/f977810e52ce">夸克备用下载</a>　·　
-  <a href="https://github.com/gravere/BYBUS/releases/latest">更新内容</a>　·　
-  <a href="#问题反馈">问题反馈</a>
+  <strong><a href="https://github.com/hw20201/BYBUS-private/releases">私有测试版下载</a></strong>　·　
+  <a href="docs/release-notes.md">本次变更</a>　·　
+  <a href="docs/building.md">构建与签名</a>
 </p>
 
-<p align="center">
-  <a href="https://www.et001.com/mobile"><img src="app/src/main/res/drawable-nodpi/partner_et.png" width="20" height="20" alt=""></a> <a href="https://www.et001.com/mobile">外星仔加速器</a>现已支持 BYBUS。如遇游戏资源下载缓慢或连接超时，可<a href="docs/network-partner.md">查看手机端加速指南</a>。
-</p>
+本项目是基于 [BYBUS](https://github.com/gravere/BYBUS) 的非官方 Android 汉化工具私有分支，参考 [LimbusLocalizer](https://github.com/KONGT1AO/Limbus-Company-Localization-Sandbox) 的文本呈现处理思路。名称「归途」意为让文字回到熟悉的语言；与游戏官方、原汉化组及 BYBUS 上游均无隶属关系。沿用原项目许可证和第三方署名，不要求保留商业推广。
 
-<p align="center">
-  如果 BYBUS 帮到你了，手头宽裕的话也可以去 <a href="https://ifdian.net/a/bybus">爱发电</a> 支持一下，纯粹自愿，不发电也完全一样用
-</p>
+本分支移除启动器内商业加速器推广、广告图片及赞助入口；网络提示仅提供[中立排查步骤](docs/network-partner.md)。
 
 <p align="center">
   <a href="https://www.bilibili.com/video/BV1Ej2KzUELM/"><img src="docs/assets/bybus-1.5-cover.jpg" width="620" alt="BYBUS 1.5 宣传片，竖屏玩游戏，下方管巡航"></a><br>
@@ -33,9 +27,11 @@
 
 ## 开始使用
 
-**从旧版升级**　直接覆盖安装，保留账号、游戏资源、队伍和设置。不要先卸载或清除数据。用「跟随系统」的老用户无需重新导入游戏。
+**安装与更新**　本分支保留包名 `io.github.gravere.bybus`，但使用专属固定签名。首次不能覆盖上游签名版，请先备份重要数据、确认游戏账号已绑定再迁移。之后仅用本仓库同签名版本覆盖安装，勿先卸载或清除数据。私有版禁用上游 APK 自动更新，仓库下载需登录获授权的 GitHub 账号。
 
-**第一次使用**　需要 [Android 8.0 及以上的 64 位 ARM 设备](docs/android-runtime-portability.md)。安装 [BYBUS](https://github.com/gravere/BYBUS/releases/latest/download/BYBUS-Android.apk) 后，点右上角打开「设置与工具」，按下面选一种方式。
+**第一次使用**　需要 [Android 8.0 及以上的 64 位 ARM 设备](docs/android-runtime-portability.md)。安装[归途巴士私有测试版](https://github.com/hw20201/BYBUS-private/releases)后，点右上角打开「设置与工具」，按下面选一种方式。
+
+**本轮汉化范围**　改善整串外层富文本标签导致的人格名、按钮和字幕索引漏匹配，并将整段英文纳入漏翻复核。实际译文仍来自你导入的汉化包；没有译文的条目不会凭空补写。当前未完成真机游戏内视觉验收，不代表全部内容已汉化。以下保留上游功能说明，其中 BYBUS 指原项目或兼容模块。
 
 | 你的情况 | 怎么开始 | 以后在哪更新游戏 |
 | --- | --- | --- |

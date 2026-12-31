@@ -1,6 +1,8 @@
 package com.example.limbuszhcn
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -45,7 +47,7 @@ class NetworkPartnerDeviceTest {
         ui.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,scale)){
                 LimbusZhCNTheme(darkTheme=night) {
-                    LauncherScreen(state,ProjectTrackingState(),AppUpdateState(453),visible=true,
+                    LauncherScreen(state,ProjectTrackingState(),AppUpdateState(455,publicChannel=false),visible=true,
                         onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
                         onLaunch={games++},onRefresh={},onUpdate={},onCheckGameUpdate={},
                         onSelectGameSource={},onOpenGamePage={},onOpenInstallSource={},onImportGame={},onInstallGame={},
@@ -57,7 +59,6 @@ class NetworkPartnerDeviceTest {
         settle(4600)
     }
     private fun settle(ms:Long=1160L) {ui.mainClock.advanceTimeBy(ms);ui.waitForIdle()}
-    private fun badge()=ui.onNodeWithTag("partner-badge")
     private fun capture(name:String) {
         settle(1600)
         val image=ui.onRoot().captureToImage().asAndroidBitmap()
@@ -66,36 +67,14 @@ class NetworkPartnerDeviceTest {
         File(dir,"$screen-$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
     }
     private fun openDetails(child:Boolean=false) {
-        badge().performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(48.dp)
-            .assertHeightIsAtLeast(48.dp).performTouchInput {click()}
+        ui.onNodeWithTag("partner-tip-Manual").performScrollTo().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).performClick()
         settle()
         ui.onNodeWithTag("partner-page").assertIsDisplayed()
         if(child)ui.onNodeWithContentDescription("返回上一页").assertIsDisplayed()
     }
 
-    private fun checkLockup(horizontal:Boolean) {
-        val axis=if(horizontal)"partner-horizontal" else "partner-vertical"
-        ui.onNodeWithTag(axis,true).assertIsDisplayed()
-        val word=ui.onNodeWithTag("partner-word",true).fetchSemanticsNode().boundsInRoot
-        val emblem=ui.onNodeWithTag("partner-logo",true).fetchSemanticsNode().boundsInRoot
-        val caption=ui.onNodeWithTag("partner-caption",true).fetchSemanticsNode().boundsInRoot
-        assertTrue(caption.height>0 && emblem.height>0)
-        if(horizontal){
-            assertTrue("tablet caption is centered below its icon", kotlin.math.abs(emblem.center.x-caption.center.x)<2f)
-            assertTrue(caption.top>=emblem.bottom-1)
-            assertTrue(word.right<minOf(emblem.left,caption.left))
-            assertTrue(word.center.y in emblem.top..caption.bottom)
-        } else {
-            assertTrue(word.bottom<minOf(emblem.top,caption.top))
-            assertTrue("phone caption sits to the right",emblem.right<caption.left)
-            assertTrue(kotlin.math.abs(emblem.center.y-caption.center.y)<2f)
-            assertTrue(kotlin.math.abs(word.center.x-(emblem.left+caption.right)/2)<2f)
-            val rail=ui.onNodeWithTag(axis,true).fetchSemanticsNode().boundsInRoot
-            assertTrue("phone layout saves a full text row",rail.height<=emblem.height*2.85f)
-        }
-    }
-
-    @Test fun partnerLayoutTracksTheWindowAndKeepsCaptionAttached() {
+    @Test fun helpFitsPhoneTabletAndLargeTextWithoutPromotion() {
         var tablet by mutableStateOf(false)
         ui.setContent {
             val conf=androidx.compose.ui.platform.LocalConfiguration.current
@@ -103,44 +82,46 @@ class NetworkPartnerDeviceTest {
             val density=LocalDensity.current
             CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides simulated,
-                LocalDensity provides Density(if(tablet)density.density*.62f else density.density,1f)
+                LocalDensity provides Density(if(tablet)density.density*.62f else density.density,1.35f)
             ) {
                 LimbusZhCNTheme(false) {
-                    Box(Modifier.width(if(tablet)512.dp else 288.dp)){PartnerPage{}}
+                    Box(Modifier.width(if(tablet)512.dp else 288.dp)
+                        .heightIn(max=420.dp).verticalScroll(rememberScrollState())){PartnerPage()}
                 }
             }
         }
         settle(2200)
-        checkLockup(false)
+        ui.onNodeWithText("先检查连接，再重试").assertIsDisplayed()
         ui.onNodeWithText("合作推广").assertDoesNotExist()
-        ui.onNodeWithText("外星仔是一款免费",substring=true).assertIsDisplayed()
+        ui.onNodeWithTag("partner-site").assertDoesNotExist()
+        NetworkPartner.steps.forEach { ui.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
         ui.runOnIdle {tablet=true}
         settle(1600)
-        checkLockup(true)
+        NetworkPartner.steps.forEach { ui.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
         ui.runOnIdle {tablet=false}
         settle(1600)
-        checkLockup(false)
+        ui.onNodeWithText("先检查连接，再重试").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun ticketTitleAndPartnerAreSeparate() {
+    @Test fun ticketHasNeutralBrandAndNoPromotion() {
         launch()
         capture("ticket")
         assertTrue(clicks.isEmpty())
-        val word=ui.onNodeWithContentDescription("BYBUS")
-        val a=word.fetchSemanticsNode().boundsInRoot
-        val b=badge().fetchSemanticsNode().boundsInRoot
-        assertTrue(a.right<=b.left+1f)
-        word.performTouchInput {click()}
-        settle()
+        ui.onNodeWithTag("launcher-signature").assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithText("归途巴士",useUnmergedTree=true).assertExists()
+        ui.onNodeWithText("非官方汉化工具",useUnmergedTree=true).assertExists()
+        ui.onNodeWithTag("partner-badge").assertDoesNotExist()
         ui.onNodeWithTag("partner-page").assertDoesNotExist()
-        openDetails()
+        ui.onNodeWithText("使用说明").performClick()
+        settle()
+        openDetails(true)
         capture("detail")
         assertTrue(clicks.isEmpty())
-        ui.onNodeWithTag("partner-site").performScrollTo().performClick()
-        ui.runOnIdle {assertEquals(listOf("https://www.et001.com/"),clicks)}
+        ui.onNodeWithTag("partner-site").assertDoesNotExist()
         ui.onNodeWithContentDescription("关闭面板").performClick()
         settle()
-        badge().assertIsDisplayed()
+        ui.onNodeWithTag("launcher-signature").assertIsDisplayed()
         assertEquals(0,games)
     }
 
@@ -163,11 +144,9 @@ class NetworkPartnerDeviceTest {
         ui.onNodeWithText("应用更新").performScrollTo().performClick()
         settle()
         capture("app-update")
-        ui.onNodeWithTag("partner-tip-Download").assertExists()
-        openDetails(true)
-        ui.onNodeWithContentDescription("返回上一页").performClick()
-        settle()
-        ui.onNodeWithContentDescription("检查应用更新").assertIsDisplayed()
+        ui.onNodeWithTag("partner-tip-Download").assertDoesNotExist()
+        ui.onNodeWithContentDescription("检查应用更新").assertDoesNotExist()
+        ui.onNodeWithText("请从私有仓库下载同签名版本",substring=true).assertIsDisplayed()
         assertTrue(clicks.isEmpty())
     }
 
@@ -186,9 +165,11 @@ class NetworkPartnerDeviceTest {
     @Test fun titleInDarkAndLargerText() {
         launch(night=true,scale=1.35f)
         capture("night")
-        openDetails()
+        ui.onNodeWithText("使用说明").performClick()
+        settle()
+        openDetails(true)
         capture("night-detail")
-        ui.onNodeWithTag("partner-site").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("partner-site").assertDoesNotExist()
         assertTrue(clicks.isEmpty())
     }
 

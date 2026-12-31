@@ -16,7 +16,8 @@ import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicLong
 
 internal object AppUpdateChannel {
-    fun usesPublicReleases(versionName: String): Boolean = !versionName.trim().endsWith("-local", ignoreCase = true)
+    fun usesPublicReleases(versionName: String, publicDistribution: Boolean = com.example.limbuszhcn.BuildConfig.PUBLIC_APP_UPDATES): Boolean =
+        publicDistribution && !versionName.trim().endsWith("-local", ignoreCase = true)
 }
 
 internal data class AppUpdateState(val installedCode: Long, val busy: Boolean = false,

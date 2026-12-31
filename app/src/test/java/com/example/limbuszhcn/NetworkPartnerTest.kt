@@ -46,18 +46,18 @@ class NetworkPartnerTest {
     }
 
     @Test fun copyIsProductScopedAndTheGuideIsSearchable() {
-        val url=URI(NetworkPartner.URL)
-        assertEquals("https",url.scheme)
-        assertEquals("www.et001.com",url.host)
-        assertNull(url.rawQuery)
-        assertNull(url.rawUserInfo)
         assertEquals(NetworkPartner.PAGE,GuideRoutes.panels[NetworkPartner.PAGE])
         assertEquals(NetworkPartner.NAME,GuideBook.find(NetworkPartner.PAGE).title)
-        assertTrue(GuideBook.search("外星仔",false,false).any{it.key==NetworkPartner.PAGE})
+        assertTrue(GuideBook.search("网络连接",false,false).any{it.key==NetworkPartner.PAGE})
+        assertEquals(3,NetworkPartner.steps.size)
+        assertTrue(NetworkPartner.steps.all { it.title.isNotBlank() && it.detail.isNotBlank() })
+        val helpCopy = NetworkPartner.steps.joinToString { it.title + it.detail } +
+            PartnerTip.entries.joinToString { it.text }
+        for (promotion in listOf("外星仔", "et001", "加速器", "https://")) {
+            assertFalse(helpCopy.contains(promotion,ignoreCase=true))
+        }
         PartnerTip.entries.forEach {
-            assertTrue(it.text.contains("BYBUS"))
-            assertTrue(it.text.contains("外星仔"))
-            assertFalse(it.text.contains("GitHub",ignoreCase=true))
+            assertTrue(it.text.contains("网络"))
         }
     }
 }

@@ -48,7 +48,7 @@ internal object GuideRoutes {
         "status","error"->listOf("游戏与汉化","重新检测","游戏更新与安装")
         "updates"->listOf("运行方式","独立副本","更新渠道")
         "app-update"->listOf("检查应用更新","当前版本")
-        "network-partner"->listOf("联动标识","外星仔加速器","网络加速")
+        "network-partner"->listOf("网络连接帮助","连接检查","反馈前准备")
         "migration"->listOf("数据迁移","迁入","迁出")
         "background"->listOf("后台运行","电池优化")
         "music","fonts","mods"->listOf("背景音乐","Mod","导入","Mod 与音乐","启用 Mod")

@@ -1,4 +1,10 @@
-# 构建 BYBUS
+# 构建归途巴士
+
+本私有分支使用 `.github/workflows/private-build.yml` 在 Linux x86_64、JDK 17 环境构建。手动触发后运行汉化及界面回归、构建签名 release，并上传 APK、验签结果与测试报告。不会自动发布。
+
+固定签名保存在本机受限的 `signing/` 目录并通过仓库 Secrets 注入 CI：`ANDROID_KEYSTORE_BASE64`、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。这些值不得提交、写入日志或附到 Release。丢失原密钥将无法覆盖升级。仅备份 APK 或证书指纹不能恢复私钥。
+
+CI 产物的内部文件名保留 `BYBUS-Android.apk` 以兼容现有工具；应用名称为归途巴士。私有版关闭上游 APK 更新，下载同签名测试版后手动覆盖安装。
 
 ## 环境
 
@@ -16,8 +22,8 @@ VirtualApp 源码已随仓库保存，无需初始化子模块。当前发行目
 ## 获取源码与依赖
 
 ```sh
-git clone https://github.com/gravere/BYBUS.git
-cd BYBUS
+git clone https://github.com/hw20201/BYBUS-private.git
+cd BYBUS-private
 python scripts/fetch-build-assets.py
 ```
 
@@ -83,7 +89,7 @@ c++ -std=c++17 -I/path/to/temp scripts/native-legacy-font-tests.cpp -o /path/to/
 
 ## 签名与发行文件
 
-在本地 `signing/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，然后运行 `:app:assembleRelease`。覆盖升级必须沿用 BYBUS 的原签名。
+在本地 `signing/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，然后运行 `:app:assembleRelease`。本分支覆盖升级必须沿用归途巴士的固定签名，不能使用上游 BYBUS 签名或临时调试签名。
 
 正式构建不要传入 `android.injected.build.abi` 等设备调试参数。它们可能让签名后的 APK 带上 `android:testOnly`，导致系统安装器报错 -15。请用系统安装器或 `adb install -r BYBUS-Android.apk` 验收最终文件，勿加允许安装测试包的 `-t`。发布脚本会检查 APK 内的清单，拦截仅供测试或允许调试的构建。
 

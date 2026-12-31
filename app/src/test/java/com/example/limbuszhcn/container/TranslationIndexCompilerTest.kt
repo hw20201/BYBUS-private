@@ -14,6 +14,32 @@ import kotlin.io.path.inputStream
 import kotlin.io.path.readText
 
 class TranslationIndexCompilerTest {
+    @Test fun englishIdentityBottomButtonsAndLobbySpeechPairByStableId() {
+        val resources = listOf(
+            Triple("en/EN_Personalities.json",
+                """{"dataList":[{"id":101,"name":"Test Operator","title":"Test Unit"}]}""",
+                """{"dataList":[{"id":101,"name":"测试人格","title":"测试单位"}]}"""),
+            Triple("en/EN_MainUIText.json",
+                """{"dataList":[{"id":"bottom_test","content":"Test Menu"},{"id":"bottom_back","content":"Return"}]}""",
+                """{"dataList":[{"id":"bottom_back","content":"返回"},{"id":"bottom_test","content":"测试菜单"}]}"""),
+            Triple("en/EN_PersonalityVoiceDlg.json",
+                """{"dataList":[{"id":"test_greeting","dlg":"Good morning, manager.","voice":"test_clip"}]}""",
+                """{"dataList":[{"id":"test_greeting","dlg":"早上好，管理者。","voice":"保持元数据"}]}""")
+        )
+        val index = TranslationIndexCompiler().apply {
+            resources.forEach { (path, source, translated) ->
+                val paired = TranslationJsonPairer.pair(path, source, translated)
+                assertTrue(path, paired.sufficientlyPaired)
+                paired.records.forEach(::add)
+            }
+        }.compile("test", "archive")
+        assertEquals("测试人格", index.uniqueEntries["Test Operator"])
+        assertEquals("测试单位", index.uniqueEntries["Test Unit"])
+        assertEquals("测试菜单", index.uniqueEntries["Test Menu"])
+        assertEquals("返回", index.uniqueEntries["Return"])
+        assertEquals("早上好，管理者。", index.uniqueEntries["Good morning, manager."])
+        assertNull(index.uniqueEntries["test_clip"])
+    }
 
     @Test fun mirrorConfirmationKeepsOkAndPurchaseLabelsDistinct() {
         val base = """{"dataList":[{"id":"mainui_ok","content":"Confirm"},{"id":"mainui_buy","content":"Confirm"},{"id":"mainui_mirror_entrance_quit","content":"Quit exploring the dungeon?"}]}"""

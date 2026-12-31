@@ -3,6 +3,7 @@
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusFontProof.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusTextProvenance.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusMappedIndex.h"
+#include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusPresentationLookup.h"
 #include "../third_party/virtualapp-upstream/lib/src/main/jni/Foundation/LimbusLegacyKeywords.h"
 #include <atomic>
 #include <cassert>
@@ -238,6 +239,32 @@ void *format_ruby(void *, void *value, const void *) {
 }
 
 int main() {
+    g_index["Test Operator"] = "测试人格";
+    g_index["Confirm"] = "确认";
+    assert(text(translate_managed_string(new_managed_string("<color=#ffaa00>Test Operator</color>"))) == "<color=#ffaa00>测试人格</color>");
+    assert(text(translate_managed_string(new_managed_string("<b>Confirm</b>"))) == "<b>确认</b>");
+    assert(text(translate_managed_string(new_managed_string("<COLOR=#fff><B>Test Operator</b></COLOR>"))) == "<COLOR=#fff><B>测试人格</b></COLOR>");
+    assert(text(translate_managed_string(new_managed_string("<b><b>Confirm</b></b>"))) == "<b><b>确认</b></b>");
+    assert(text(translate_managed_string(new_managed_string("<b>Confirm</b><b>Confirm</b>"))) == "<b>Confirm</b><b>Confirm</b>");
+    assert(text(translate_managed_string(new_managed_string("<b>Confirm</i>"))) == "<b>Confirm</i>");
+    g_index["<b>Confirm</b>"] = "专用确认";
+    assert(text(translate_managed_string(new_managed_string("<b>Confirm</b>"))) == "专用确认");
+    assert(text(translate_managed_string(new_managed_string("<color=#fff><b>Confirm</b></color>"))) == "<color=#fff>专用确认</color>");
+    g_index.erase("<b>Confirm</b>");
+    font_ready = false;
+    assert(text(translate_managed_string(new_managed_string("<b>Confirm</b>"))) == "<b>Confirm</b>");
+    font_ready = true;
+    std::string nested_button = "Confirm";
+    for (size_t layer = 0; layer < 16; ++layer) nested_button = "<b>" + nested_button + "</b>";
+    std::string nested_translation = "确认";
+    for (size_t layer = 0; layer < 16; ++layer) nested_translation = "<b>" + nested_translation + "</b>";
+    assert(text(translate_managed_string(new_managed_string(nested_button))) == nested_translation);
+    const std::string excessive_nesting = "<b>" + nested_button + "</b>";
+    assert(text(translate_managed_string(new_managed_string(excessive_nesting))) == excessive_nesting);
+    assert(text(translate_managed_string(new_managed_string("<link=button>Confirm</link>"))) == "<link=button>Confirm</link>");
+    assert(text(translate_managed_string(new_managed_string("<unknown>Confirm</unknown>"))) == "<unknown>Confirm</unknown>");
+    assert(text(translate_managed_string(new_managed_string("<b>Con firm</b>"))) == "<b>Con firm</b>");
+    g_index.clear();
     // Multiple gift abilities are formatted independently, then joined by the
     // game. The complete parts must retain identity across this final step.
     const std::string ability1 = "使目标获得<sprite name=\"Burn\"><link=\"Burn\">烧伤</link>。";

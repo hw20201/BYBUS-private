@@ -78,9 +78,16 @@ internal object TranslationFields {
     private fun unusedMarker(text: String) = listOf("[未使用]", "[미사용]", "[Unused]", "[UNUSED]",
         "사용 안하는 텍스트", "사용하지않는스킬(번역x)").any { text.trimStart().startsWith(it) }
     private val MARKUP = Regex("<[^>]*>|\\[[A-Za-z][A-Za-z0-9_]*\\]|\\{[^{}]*\\}")
+    private val ENGLISH_WORD = Regex("[A-Za-z][A-Za-z.]*")
+    private val RETAINED_ABBREVIATIONS = setOf("HP", "SP", "EGO", "E.G.O", "ATK", "DEF", "DMG", "EXP", "LV")
     fun hasResidualLanguage(text: String): Boolean {
         // These spellings are deliberately retained in released Chinese association names.
         val visible = MARKUP.replace(text, "").replace("し协会", "").replace("하나协会", "")
-        return visible.any { it in '\u3041'..'\u3096' || it in '\u30A1'..'\u30FA' || it in '\uAC00'..'\uD7AF' }
+        if (visible.any { it in '\u3041'..'\u3096' || it in '\u30A1'..'\u30FA' || it in '\uAC00'..'\uD7AF' }) return true
+        if (visible.any { it in '\u3400'..'\u9FFF' }) return false
+        return ENGLISH_WORD.findAll(visible).any { match ->
+            val word = match.value.trimEnd('.')
+            word.count(Char::isLetter) >= 2 && word !in RETAINED_ABBREVIATIONS
+        }
     }
 }
