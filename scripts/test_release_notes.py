@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+import re
 import unittest
 
 from release_notes import public_release_sections, render_release_notes, update_summary
@@ -9,6 +11,18 @@ class ReleaseNotesTest(unittest.TestCase):
         source = (Path(__file__).resolve().parent.parent / 'docs/release-notes.md').read_text(encoding='utf-8')
         result = render_release_notes({"versionName": "v1.6.1", "versionCode": 456}, source)
         self.assertIn("[下载完整安装包](", result)
+
+    def test_current_release_history_matches_maintained_notes(self):
+        root = Path(__file__).resolve().parent.parent
+        gradle = (root / 'app/build.gradle.kts').read_text(encoding='utf-8')
+        version_code = int(re.search(r'versionCode\s*=\s*(\d+)', gradle)[1])
+        version_name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)[1]
+        history = json.loads((root / 'docs/update-history.json').read_text(encoding='utf-8'))
+        entries = [entry for entry in history['versions'] if entry['versionCode'] == version_code]
+        source = (root / 'docs/release-notes.md').read_text(encoding='utf-8')
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]['versionName'], version_name)
+        self.assertEqual(entries[0]['notes'], update_summary(source))
 
     def test_github_groups_changes_but_manifest_retains_labels(self):
         source = "## 更新内容\n- [修复] 技能说明换行。\n- [新增] 饰品锁定。\n- [修复] 目录缺项。"
