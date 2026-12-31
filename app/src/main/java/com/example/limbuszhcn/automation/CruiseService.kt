@@ -856,7 +856,8 @@ class CruiseService : Service() {
         // Preserve the intent to run when Android destroys the service. A sticky restart
         // first reconciles the real screen and all pending receipts; it never replays them.
         synchronized(lock) {
-            snapshot(this)?.takeIf { it.optString("status") in setOf("running", "recovering", "waiting") }?.let {
+            snapshot(this)?.takeIf { BuildConfig.CRUISE_AVAILABLE && CruiseSettings(this).enabled &&
+                it.optString("status") in setOf("running", "recovering", "waiting") }?.let {
                 it.put("status", "recovering").put("takeoverRequested",true).put("label", "运行服务已中断，等待恢复")
                 data.write("cruise.json", it); invalidate(this)
                 getSystemService(NotificationManager::class.java).notify(ID, notice(this, it))

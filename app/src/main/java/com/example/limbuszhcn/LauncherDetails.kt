@@ -40,11 +40,6 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
                     }
                     SheetAction(Glyph.Translation, "汉化中心", navigation = true, onClick = onTranslation)
                 }
-                DetailActionSection("上游社区") {
-                    SheetAction(Glyph.Account,"上游 BYBUS 账号",navigation=true){onSection("portal")}
-                    DetailActionDivider()
-                    SheetAction(Glyph.Edit,"问题反馈",navigation=true){onSection("feedback")}
-                }
                 DetailActionSection("游戏与账号") {
                     SheetAction(Glyph.Gamepad, "游戏更新与副本", navigation = true, onClick = onGameStore)
                     DetailActionDivider()

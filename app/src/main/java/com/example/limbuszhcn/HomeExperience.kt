@@ -57,23 +57,23 @@ internal class HomeFx(private val prefs: SharedPreferences, val close: () -> Uni
     fun revealMark()=landing?.mark(elapsed) ?: if(paperAtRest)1f else 0f
     var locked by mutableStateOf(false)
     private var profile=prefs.getString("ticket_profile",null)?:"original"
-    var cruise by mutableStateOf(prefs.getBoolean("ticket_cruise:$profile",false))
+    var cruise by mutableStateOf(BuildConfig.CRUISE_AVAILABLE && prefs.getBoolean("ticket_cruise:$profile",false))
         private set
     fun useProfile(id:String?) {
         if(id.isNullOrBlank() || id==profile)return
         profile=id
         prefs.edit().putString("ticket_profile",id).apply()
-        cruise=prefs.getBoolean("ticket_cruise:$id",false)
+        cruise=BuildConfig.CRUISE_AVAILABLE && prefs.getBoolean("ticket_cruise:$id",false)
     }
     fun chooseCruise(value:Boolean) {
-        cruise=value
-        prefs.edit().putBoolean("ticket_cruise:$profile",value).apply()
+        cruise=BuildConfig.CRUISE_AVAILABLE && value
+        prefs.edit().putBoolean("ticket_cruise:$profile",cruise).apply()
     }
-    var portrait by mutableStateOf(prefs.getBoolean("portrait",false))
+    var portrait by mutableStateOf(false)
         private set
     fun choosePortrait(on:Boolean) {
-        portrait=on
-        prefs.edit().putBoolean("portrait",on).apply()
+        portrait=false
+        prefs.edit().remove("portrait").apply()
     }
     var replay by mutableIntStateOf(0)
     // A tap changes replay synchronously. Do not reuse the previous finished

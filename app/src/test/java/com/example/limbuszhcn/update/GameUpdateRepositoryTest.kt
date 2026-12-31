@@ -58,9 +58,12 @@ class GameUpdateRepositoryTest {
         assertArrayEquals(saved, Files.readAllBytes(cache))
         assertTrue(failure.availableFor("1.114.0"))
         assertFalse(failure.availableFor("1.115.0")) // Re-read after Play update.
+        assertFalse(failure.hasVerifiedUpdate("1.114.0", now))
         assertEquals(success, GameUpdateRepository(cache, clock = { now }).cached())
         fail = false
-        assertNull(repo.refresh(force = true).issue)
+        val retried = repo.refresh(force = true)
+        assertNull(retried.issue)
+        assertTrue(retried.hasVerifiedUpdate("1.114.0", now))
         assertEquals(3, requests) // Manual retry must not reuse the failure's local cooldown.
     }
 
@@ -112,6 +115,70 @@ class GameUpdateRepositoryTest {
         assertEquals("1.114.0", old.latestVersion)
         assertNotNull(old.issue)
         assertEquals(2_000_000L, old.checkedAt)
+    }
+
+    @Test fun primaryActionRequiresAFreshVerifiedGameUpdate() {
+        val now = 2_000_000L
+        fun catalog(channel: GameUpdateState) = GameUpdateCatalog(mapOf(GameUpdateSource.GooglePlay to channel))
+        val verified = GameUpdateState("1.115.0", now)
+        assertTrue(catalog(verified).hasVerifiedUpdate("1.114.0", now))
+        assertTrue(catalog(verified.copy(loading = true)).hasVerifiedUpdate("1.114.0", now))
+        assertFalse(catalog(verified).hasVerifiedUpdate("1.115.0", now))
+        assertFalse(catalog(verified).hasVerifiedUpdate("1.116.0", now))
+        assertFalse(catalog(verified).hasVerifiedUpdate(null, now))
+        assertFalse(catalog(verified).hasVerifiedUpdate("471", now))
+        assertFalse(catalog(verified.copy(issue = "offline")).hasVerifiedUpdate("1.114.0", now))
+        assertTrue(catalog(verified).hasVerifiedUpdate("1.114.0", now + GameUpdateState.FRESHNESS_MS - 1))
+        assertFalse(catalog(verified).hasVerifiedUpdate("1.114.0", now + GameUpdateState.FRESHNESS_MS))
+        assertFalse(catalog(verified.copy(checkedAt = now + 1)).hasVerifiedUpdate("1.114.0", now))
+        assertFalse(catalog(verified.copy(checkedAt = 0)).hasVerifiedUpdate("1.114.0", now))
+    }
+
+    @Test fun verifiedChannelsRemainIndependentWhenAnotherChannelFailsOrExpires() {
+        val now = 2_000_000L
+        val current = GameUpdateState("1.114.0", now)
+        val newer = GameUpdateState("1.115.0", now)
+        val failed = newer.copy(issue = "offline")
+        val expired = newer.copy(checkedAt = now - GameUpdateState.FRESHNESS_MS)
+        for (unverified in listOf(failed, expired)) {
+            val catalog = GameUpdateCatalog(mapOf(
+                GameUpdateSource.GooglePlay to current, GameUpdateSource.Uptodown to unverified))
+            assertFalse(catalog.hasVerifiedUpdate("1.114.0", now))
+            assertEquals(setOf(GameUpdateSource.Uptodown), catalog.newerSources("1.114.0"))
+            assertTrue(catalog.copy(channels = catalog.channels +
+                (GameUpdateSource.GooglePlay to newer)).hasVerifiedUpdate("1.114.0", now))
+        }
+        assertFalse(GameUpdateCatalog(emptyMap()).hasVerifiedUpdate("1.114.0", now))
+    }
+
+    @Test fun restoredVerifiedCacheStopsChangingThePrimaryActionAtItsExpiry() {
+        val cache = Files.createTempDirectory("game-primary-cache-test").resolve("version.properties")
+        var now = 2_000_000L
+        GameUpdateRepository(cache, { listing() }, { now }).refresh()
+        val restored = GameUpdateRepository(cache, clock = { now }).cached()
+        assertTrue(restored.hasVerifiedUpdate("1.114.0", now))
+        now += GameUpdateState.FRESHNESS_MS
+        assertFalse(restored.hasVerifiedUpdate("1.114.0", now))
+        assertFalse(GameUpdateRepository(cache, clock = { now }).cached().hasVerifiedUpdate("1.114.0", now))
+    }
+
+    @Test fun automaticChecksRefreshAfterCooldownWithoutRepeatingForegroundRequests() {
+        val cache = Files.createTempDirectory("game-auto-update-test").resolve("version.properties")
+        var now = 2_000_000L
+        var requests = 0
+        var version = "1.114.0"
+        val repo = GameUpdateRepository(cache, {
+            requests++
+            listing(version)
+        }, { now }, { now })
+        assertFalse(GameUpdateCatalog(mapOf(GameUpdateSource.GooglePlay to repo.refresh())).hasVerifiedUpdate("1.114.0", now))
+        version = "1.115.0"
+        now += 60_000
+        repo.refresh()
+        assertEquals(1, requests)
+        now += GameUpdateState.FRESHNESS_MS
+        assertTrue(GameUpdateCatalog(mapOf(GameUpdateSource.GooglePlay to repo.refresh())).hasVerifiedUpdate("1.114.0", now))
+        assertEquals(2, requests)
     }
 
     @Test fun installerAttributionDoesNotInventGooglePlayForUnknownOrLocalInstalls() {

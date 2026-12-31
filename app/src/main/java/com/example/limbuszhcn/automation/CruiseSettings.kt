@@ -24,11 +24,12 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 internal class CruiseSettings(private val context: Context) {
     val preferences = context.applicationContext.getSharedPreferences("cruise", Context.MODE_PRIVATE)
     var enabled: Boolean
-        get() = preferences.getBoolean("enabled", false)
+        get() = BuildConfig.CRUISE_AVAILABLE && preferences.getBoolean("enabled", false)
         set(value) {
-            CruiseRuntimeGate.write(context, value)
-            preferences.edit().putBoolean("enabled", value).apply()
-            if(value) CruiseService.keepEnabled(context) else {
+            val allowed = BuildConfig.CRUISE_AVAILABLE && value
+            CruiseRuntimeGate.write(context, allowed)
+            preferences.edit().putBoolean("enabled", allowed).apply()
+            if(allowed) CruiseService.keepEnabled(context) else {
                 val prefs=context.applicationContext.getSharedPreferences("home_experience",Context.MODE_PRIVATE)
                 val clear=prefs.edit()
                 prefs.all.keys.filter{it.startsWith("ticket_cruise:")}.forEach{clear.remove(it)}

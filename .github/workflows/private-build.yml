@@ -79,6 +79,7 @@ jobs:
             --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' --tests '*GameFontSettingsTest' --tests '*ExtensionGateTest' \
             --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
             --tests '*LiveTranslationTest' --tests '*RuntimeLaunchStatusTest' \
+            --tests '*GameUpdateRepositoryTest' --tests '*LauncherPagesTest' \
             :app:compileDebugAndroidTestKotlin \
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \

@@ -3,16 +3,7 @@ package com.example.limbuszhcn
 import com.example.limbuszhcn.update.GameOffer
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import com.example.limbuszhcn.ui.theme.PressKind
-import com.example.limbuszhcn.ui.theme.craftPress
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,12 +13,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalAccessibilityManager
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.limbuszhcn.tracking.ProjectTrackingState
 import com.example.limbuszhcn.tracking.ProjectSource
 import com.example.limbuszhcn.update.GameUpdateSource
@@ -131,11 +118,15 @@ internal fun LauncherScreen(
         }
     }
     fun open(page: String) {
+        if (page in setOf("portal", "feedback", "game-orientation")) return
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         parentSheets = emptyList()
         sheet = page
     }
-    fun openChild(page: String) { sheet?.let { parentSheets = parentSheets + it }; sheet = page }
+    fun openChild(page: String) {
+        if (page in setOf("portal", "feedback", "game-orientation")) return
+        sheet?.let { parentSheets = parentSheets + it }; sheet = page
+    }
     fun openPartner() {
         if (sheet == NetworkPartner.PAGE) return
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -175,6 +166,13 @@ internal fun LauncherScreen(
             }}
     )){HomeFx(homePrefs,::close).apply{if(visits!=null)first= !visits.seen(FirstVisits.HOME)}}
     var reviewLesson by rememberSaveable{mutableStateOf<String?>(null)}
+    LaunchedEffect(Unit) {
+        if (sheet in setOf("portal", "feedback", "game-orientation")) close()
+        parentSheets = parentSheets.filterNot { it in setOf("portal", "feedback", "game-orientation") }
+        fx.tour = -1
+        fx.first = false
+        reviewLesson = null
+    }
     LaunchedEffect(reviewLesson){
         fx.teachingTabs=reviewLesson=="quick"
         fx.teachingTicket=reviewLesson=="game" || reviewLesson=="floating"
@@ -182,20 +180,11 @@ internal fun LauncherScreen(
     val review:(GuideEntry)->Boolean={entry->
         val key=entry.key
         when {
-            key=="home" -> {fx.teach();true}
-            key in setOf("quick","game","floating") -> {
-                close();reviewLesson=key;true
-            }
+            key in setOf("home","quick","game","floating") -> false
             key in GuideRoutes.panels -> {
                 val target=GuideRoutes.panels.getValue(key)
                 if(target!=sheet)openChild(target)
                 reviewLesson=key;true
-            }
-            BuildConfig.CRUISE_AVAILABLE && entry.group in setOf("战斗领航","巡航与编队","镜像迷宫") -> {
-                val route=GuideRoutes.workspace(entry)
-                context.startActivity(android.content.Intent(context,com.example.limbuszhcn.automation.AutomationActivity::class.java)
-                    .putExtra("tab",route).putExtra("lesson",key))
-                true
             }
             else->false
         }
@@ -240,8 +229,6 @@ internal fun LauncherScreen(
         else currentFailure ?: previewFailure
     val guideAllowed=warning==null && homeGame==null && sheet==null && !state.busy && !fx.locked && !state.rootImportOffer && state.importReview==null &&
         state.aiCancelPrompt==null && state.aiUpstreamOffer==null && confirmation==null && !confirmZeroSource
-    HomeAnimations(fx,visible,guideAllowed)
-    TicketReadiness(fx,visible,homeGame)
     if(guideAllowed && visible && fx.tour>=0 && visits!=null){
         SideEffect { visits.mark(FirstVisits.HOME); fx.first=false }
     }
@@ -273,11 +260,6 @@ internal fun LauncherScreen(
             val usableWidth=(maxWidth-homeInsets.calculateLeftPadding(direction)-homeInsets.calculateRightPadding(direction)).value.coerceAtLeast(1f)
             val usableHeight=(maxHeight-homeInsets.calculateTopPadding()-homeInsets.calculateBottomPadding()).value.coerceAtLeast(1f)
             val layout=LauncherLayout.calculate(usableWidth,usableHeight,LocalDensity.current.fontScale)
-            val workspace=WorkspaceGeometry.forWindow(usableWidth,usableHeight,LocalDensity.current.fontScale)
-            val homeScroll = rememberScrollState()
-            val playerDensity = LocalDensity.current
-            val ticketWidth=((minOf(maxOf(layout.contentMaxWidth,workspace.width),usableWidth)-2*layout.margin).coerceAtLeast(1f)*playerDensity.density)
-            val railFrame=Modifier.widthIn(max=layout.contentMaxWidth.dp).fillMaxWidth().padding(horizontal=layout.margin.dp)
             val footer: @Composable (String) -> Unit = { active -> when (active) {
                 "app-update" -> if (appUpdateState.publicChannel) AppUpdateControls(appUpdateState, state, onDownloadAppUpdate, onInstallAppUpdate, onCancelAppUpdate, layout.detailPadding.dp)
                 "translation" -> TranslationUpdateControls(state, {
@@ -302,14 +284,10 @@ internal fun LauncherScreen(
                         readCount = translationActions.coverageCount, onSelected = { request ->
                             requestedAiScope = null; requestedAiEntries = null; requestedCoverage = request; openChild("ai-translation")
                         })
-                } else if (active == "game-orientation") {
-                    GameOrientationPane()
                 } else if (active == "desktop-icon") {
                     DesktopIconPane()
                 } else if (active == "game-font") {
                     GameFontPane()
-                } else if (active == "portal" || active == "feedback") {
-                    PortalPane(active=="feedback", state, ::openChild, onOpenLink)
                 } else if (active == "repair") {
                     RepairPane(state, { confirmation = ConfirmedOperation.Repair }, onExport)
                 } else if (active == "clear-data") {
@@ -365,82 +343,26 @@ internal fun LauncherScreen(
                         onMigration = onMigration, onRepair = { openChild("repair") },
                         onClearData = { openChild("clear-data") },
                         onDesktopIcon = { openChild("desktop-icon") },
-                        onGameOrientation = { openChild("game-orientation") },
                         onExport = { close(); onExport() }, onSettings = { close(); onSettings() },
                         onGoogleSettings = { openChild("google"); onCheckGooglePayment() },
                         onRefresh = { if (active != "status") close(); onRefresh() }, onAbout = { openChild("about") })
                 }
             }
-            Column(Modifier.fillMaxSize().align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(C.Accent.copy(.035f),Color.Transparent,Color.Transparent)))
-                .padding(homeInsets)
-                .then(if (sheet != null || fx.tour>=0) Modifier.clearAndSetSemantics { } else Modifier),horizontalAlignment=Alignment.CenterHorizontally) {
-                LauncherPager(homeScroll, sheet != null || warning!=null || reviewLesson!=null || fx.tour>=0, { open("tools") }, { open("about") }, game=homeGame,account=state.accounts?.active,geometry=workspace,railFrame=railFrame,
-                    migrationAllowed=!state.busy && !state.probing && !state.canResumeGame && homeGame==null &&
-                        !state.gameInstallPending && !state.ai.hasPendingTask, onMigrated=onRefresh, settings = {
-                    val press=remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(Modifier.size(48.dp).spot("tools").guideTarget("设置与工具").craftPress(PressKind.Icon,source=press)
-                        .clickable(interactionSource=press,indication=null,role=Role.Button){open("tools")}.semantics {
-                            contentDescription="设置与工具"
-                            if(appUpdateState.updateAvailable)stateDescription="有归途巴士新版本"
-                        },contentAlignment=Alignment.Center) {
-                        LauncherGlyph(Glyph.Settings,C.Accent,Modifier.size(19.dp))
-                        if(appUpdateState.updateAvailable)UpdateDot(Modifier.align(Alignment.TopEnd).padding(5.dp))
-                    }
-                }, home = {
-                    val bodyHeight = maxHeight
-                    val run: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier,horizontalAlignment=Alignment.CenterHorizontally) {
-                            PrimaryAction(presented,startTicket,onRefresh,
-                                onDetails={ if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status") },
-                                animated=visible && fx.home && sheet==null,attached=homeGame?.firstFrameReady==true && !homeGame.returning,holding=launchWhenReady.preparing || (holding && homeGame?.returning!=true),
-                                onUpdates={ open("updates");onCheckGameUpdate() })
-                        }
-                    }
-                    if(homeGame!=null) {
-                        key(homeGame) {
-                            CompositionLocalProvider(LocalDensity provides playerDensity) {
-                                Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
-                                    Box(Modifier.widthIn(max=workspace.width.dp).fillMaxSize().padding(horizontal=workspace.margin.dp)) {
-                                        val controls=remember(playerDensity,workspace.scale) {
-                                            androidx.compose.ui.unit.Density(playerDensity.density*workspace.scale,playerDensity.fontScale)
-                                        }
-                                        CompositionLocalProvider(LocalDensity provides controls) {
-                                            homeGame.Player(sheet==null && fx.home)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (homeGame?.entered!=true) {
-                        val bodyPixels=with(LocalDensity.current){bodyHeight.toPx()}
-                        val paperDensity=if(workspace.ticketScale>1f) androidx.compose.ui.unit.Density(
-                            playerDensity.density*workspace.ticketScale,playerDensity.fontScale) else LocalDensity.current
-                        CompositionLocalProvider(LocalDensity provides paperDensity) {
-                            val paperWidth=with(LocalDensity.current){ticketWidth.toDp()}
-                            val split=PassModel.tablet(androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp) && paperWidth>=606.dp
-                            Column(Modifier.align(Alignment.TopCenter).widthIn(max=paperWidth).fillMaxSize().verticalScroll(homeScroll).heightIn(min=with(LocalDensity.current){bodyPixels.toDp()}),
-                                horizontalAlignment=Alignment.CenterHorizontally,
-                                verticalArrangement=if(split)Arrangement.Center else Arrangement.Top) {
-                                Box(Modifier.widthIn(max=if(split)940.dp else if(layout.centeredDetails)468.dp else 340.dp).fillMaxWidth()) {
-                                    HomeTicket(presented,projectState,homeProjectSourceId,onHomeProjectSource,
-                                        status={open("status")},project={open("project")},sources={open("translation")},
-                                        ai={id->open("translation");openAiEntries(id)},refresh=onRefreshProject,
-                                        ready=state.launchReady(),split=split,game=homeGame,reviewing=launchWhenReady.covering,primary=run)
-                                }
-                            }
-                        }
-                        if(homeGame!=null)Box(Modifier.matchParentSize().pointerInput(homeGame) {
-                            awaitPointerEventScope {
-                                while(true)awaitPointerEvent().changes.forEach { it.consume() }
-                            }
-                        })
-                    }
-                }, pageBody = body, footer = footer)
-            }
-            if(visible && homeGame==null && sheet==null && warning==null && reviewLesson==null)
-                IntroSkipTarget(fx)
+            NeumorphicHome(
+                state = presented,
+                appUpdateAvailable = appUpdateState.updateAvailable,
+                modifier = Modifier.fillMaxSize().padding(homeInsets)
+                    .then(if (sheet != null || warning != null) Modifier.clearAndSetSemantics { } else Modifier),
+                onTranslation = { open("translation") },
+                onFont = { open("game-font") },
+                onUpdates = { open("updates"); onCheckGameUpdate() },
+                onAccounts = { open("accounts") },
+                onMigration = onMigration,
+                onSettings = { open("tools") },
+                onStatus = { if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status") },
+                onLaunch = startTicket,
+                onRefresh = onRefresh
+            )
             sheet?.let { page ->
                 LauncherDetailSurface(layout, page, onDismiss = ::close,
                     compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
@@ -461,7 +383,6 @@ internal fun LauncherScreen(
                         }
                     }, footer = footer, content = body)
             }
-            if(guideAllowed && visible) GuidedHome(fx)
             reviewLesson?.let{lesson->
                 if(visible) {
                     val prep=GuideRoutes.beforeLaunch(lesson)
@@ -489,7 +410,7 @@ internal fun LauncherScreen(
             }
         },repair={
             open("repair")
-        },feedback={open("feedback")})
+        },feedback={open("repair")})
     }
     state.importReview?.takeIf { !state.busy }?.let { review ->
         ImportCoverageDialog(review) { choice ->

@@ -31,6 +31,8 @@ internal data class GameUpdateCatalog(
 ) {
     val loading: Boolean get() = channels.values.any { it.loading }
     fun newerSources(installed: String?) = channels.filterValues { it.availableFor(installed) }.keys
+    fun hasVerifiedUpdate(installed: String?, now: Long = System.currentTimeMillis()): Boolean =
+        channels.values.any { it.hasVerifiedUpdate(installed, now) }
     val label: String get() = when {
         loading -> "检查中"
         channels.values.all { it.checkedAt > 0 && it.issue == null } -> "已检查"
@@ -46,8 +48,15 @@ internal data class GameUpdateState(
     val loading: Boolean = false,
     val issue: String? = null
 ) {
+    companion object {
+        const val FRESHNESS_MS = 15 * 60_000L
+    }
+
     fun availableFor(installed: String?): Boolean =
         GameVersion.compare(latestVersion, installed)?.let { it > 0 } == true
+
+    fun hasVerifiedUpdate(installed: String?, now: Long = System.currentTimeMillis()): Boolean =
+        issue == null && checkedAt > 0 && now - checkedAt in 0 until FRESHNESS_MS && availableFor(installed)
 
     val label: String get() = when {
         loading -> "检查中"
@@ -177,7 +186,7 @@ internal class GameUpdateRepository(
             val version = p.getProperty("version")
             val time = p.getProperty("checkedAt").toLong()
             require(GameVersion.valid(version) && time in 1..clock())
-            GameUpdateState(version, time, issue = if (clock() - time >= 15 * 60_000) "保存的渠道记录，等待刷新" else null)
+            GameUpdateState(version, time, issue = if (clock() - time >= GameUpdateState.FRESHNESS_MS) "保存的渠道记录，等待刷新" else null)
         }.getOrElse { GameUpdateState() }
         return saved.also { current = it }
     }
@@ -188,7 +197,7 @@ internal class GameUpdateRepository(
         val sinceAttempt = lastAttempt?.let { elapsed() - it }
         if (!force && sinceAttempt != null && sinceAttempt in 0 until 15_000) return previous
         if (!force && previous.issue == null && previous.checkedAt > 0 &&
-            clock() - previous.checkedAt in 0 until 15 * 60_000) return previous
+            clock() - previous.checkedAt in 0 until GameUpdateState.FRESHNESS_MS) return previous
         lastAttempt = elapsed()
         val result = try {
             GameUpdateState(source.parse(fetch?.invoke() ?: GameListingHttp.fetch(source)), clock())

@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LauncherFeatureMigration.disableRetiredFeatures(this)
         homeAxis=savedInstanceState?.getInt("home_display_axis") ?: resources.configuration.orientation
         if(tablet)requestedOrientation=normalOrientation
         cruiseToolsOpened = savedInstanceState?.getBoolean("cruise_tools_opened",false) == true
