@@ -1,12 +1,12 @@
 # 构建归途巴士
 
-本私有分支使用 `.github/workflows/private-build.yml` 在 Linux x86_64、JDK 17 环境构建。手动触发后运行汉化及界面回归、构建签名 release，将 APK、验签结果与测试报告暂存到私有草稿 Release，人工核对后才发布。Actions artifact 仅作可选备份，配额耗尽不影响草稿附件。工作流拒绝覆盖已发布版本或其他提交的草稿。
+本衍生分支使用 `.github/workflows/private-build.yml` 在 Linux x86_64、JDK 17 环境构建。仓库已公开，签名构建仍仅允许在本仓库手动触发，不向外部拉取请求提供签名密钥。触发后运行汉化及界面回归、构建签名 release，将 APK、验签结果与测试报告暂存到草稿 Release，人工核对后才公开发布。Actions artifact 仅作可选备份，配额耗尽不影响草稿附件。工作流拒绝覆盖已发布版本或其他提交的草稿。
 
 固定签名保存在本机受限的 `signing/` 目录并通过仓库 Secrets 注入 CI：`ANDROID_KEYSTORE_BASE64`、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。这些值不得提交、写入日志或附到 Release。丢失原密钥将无法覆盖升级。仅备份 APK 或证书指纹不能恢复私钥。
 
 归途巴士证书 SHA-256 为 `d80a06d634a879b7346b33068be034cfa8eb0e6d925809e612abda2a7cdc4d45`。CI 在打包时核对该公开指纹，拒绝错误签名；私钥仍仅在受限备份和 Secrets 中保存。
 
-CI 产物的内部文件名保留 `BYBUS-Android.apk` 以兼容现有工具；应用名称为归途巴士。私有版关闭上游 APK 更新，下载同签名测试版后手动覆盖安装。
+CI 产物的内部文件名保留 `BYBUS-Android.apk` 以兼容现有工具；应用名称为归途巴士。本分支关闭上游异签名 APK 更新，下载同签名测试版后手动覆盖安装。
 
 ## 环境
 
