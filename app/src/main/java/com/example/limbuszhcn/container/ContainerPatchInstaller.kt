@@ -139,14 +139,35 @@ class ContainerPatchInstaller(
             }
         }
         onProgress("加载汉化资源")
+        val localizeRoot = storage.rootPath().replace('\\', '/').trimEnd('/')
+        val resourceLookups = HashMap<String, Map<String, String?>>()
+        fun existingSource(expected: String, locale: String): String {
+            if (storage.exists(expected)) return expected
+            val lookup = resourceLookups.getOrPut(locale) {
+                val resources = storage.textResources(requireNotNull(com.example.limbuszhcn.gamefs.GameTextLanguage.fromCode(locale)))
+                require(resources.size <= 5000) { "游戏文本文件数量超出限制" }
+                val names = HashMap<String, String?>()
+                for (key in resources) {
+                    if (key.length > 1024 || !key.startsWith("$locale/") ||
+                        key.any { it.code < 32 || it == '\\' || it == ':' } ||
+                        key.split('/').any { it.isEmpty() || it == "." || it == ".." } ||
+                        key.count { it == '/' } > 32 ||
+                        !key.substringAfterLast('/').startsWith(locale.uppercase(java.util.Locale.ROOT) + "_") ||
+                        !key.endsWith(".json")) continue
+                    val folded = "$localizeRoot/$key".lowercase(java.util.Locale.ROOT)
+                    names[folded] = if (names.containsKey(folded)) null else "$localizeRoot/$key"
+                }
+                names
+            }
+            return lookup[expected.lowercase(java.util.Locale.ROOT)] ?: expected
+        }
         val originalPaths = HashMap<String,String>()
         fun sourceFor(target:String) = originalPaths.getOrPut(target) {
-            japaneseSourceFor(storage.resolvePatchTarget(target))
+            existingSource(japaneseSourceFor(storage.resolvePatchTarget(target)), "jp")
         }
         val store = TranslationIndexStore(indexRoot())
         val active = measureStartup("active_index_validation") { store.activeManifest(digests::sha256) }
         val buildCache = TranslationBuildCache(indexRoot().resolve("build-receipt.properties"))
-        val localizeRoot = storage.rootPath().replace('\\', '/').trimEnd('/')
         val inputs = manifest.entries.filterNot { com.example.limbuszhcn.translation.NoticeTexts.isResource(it.targetPath) }.mapNotNull { entry ->
             val source = patchDirectory.resolve(entry.cachePath).toAbsolutePath().normalize()
             if (!source.isRegularFile() || !source.name.endsWith(".json", ignoreCase = true)) null
@@ -157,7 +178,7 @@ class ContainerPatchInstaller(
             val relative = japanesePath.removePrefix("$localizeRoot/jp/")
             val directory = relative.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
             val name = relative.substringAfterLast('/').removePrefix("JP_")
-            return "$localizeRoot/$locale/$directory${locale.uppercase(java.util.Locale.ROOT)}_$name"
+            return existingSource("$localizeRoot/$locale/$directory${locale.uppercase(java.util.Locale.ROOT)}_$name", locale)
         }
         val localizedInputs = inputs.flatMap { input -> SOURCE_TEXT_LOCALES.map { locale ->
             TranslationBuildCache.Input(input.translation, localizedSource(input.originalPath, locale))

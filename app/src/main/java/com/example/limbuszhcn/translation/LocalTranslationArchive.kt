@@ -124,9 +124,11 @@ internal class LocalTranslationArchive(private val cache: Path) {
         }
         fun mapResource(path: String): String? {
             if (!path.endsWith(".json", true)) return null
-            val prefixes = listOf("LimbusCompany_Data/Lang/LLC_zh-CN/", "LLC_zh-CN/", "Localize/jp/", "Localize/en/", "Localize/kr/", "jp/", "en/", "kr/", "files/en/")
+            val prefixes = listOf("LimbusCompany_Data/Lang/LLC_zh-CN/", "LLC_zh-CN/", "GEMINI_zh-CN/", "Localize/jp/", "Localize/en/", "Localize/kr/", "jp/", "en/", "kr/", "files/en/")
             val prefix = prefixes.firstOrNull { path.startsWith(it) }
-                ?: "/LLC_zh-CN/".let { marker -> path.indexOf(marker).takeIf { it > 0 }?.let { path.take(it + marker.length) } }
+                ?: listOf("/LLC_zh-CN/", "/GEMINI_zh-CN/").firstNotNullOfOrNull { marker ->
+                    path.indexOf(marker).takeIf { it > 0 }?.let { path.take(it + marker.length) }
+                }
             val relative = prefix?.let { path.removePrefix(it) } ?: path
             if (relative.startsWith("Info/") || relative.substringAfterLast('/') in setOf("manifest.json", "bybus-pack.json", "version.json")) return null
             // Flat resources and the game's known nested resource directories are supported.

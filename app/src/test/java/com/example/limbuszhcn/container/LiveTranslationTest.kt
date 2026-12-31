@@ -308,6 +308,36 @@ class LiveTranslationTest {
         assertNull(runtime.translate("JP_Unknown", source))
     }
 
+    @Test fun voiceTableCaseFallbackIsUniqueScopedAndPreservesUnmatchedLines() {
+        val released = """{"dataList":[{"id":1,"dlg":"堂吉诃德播报"}]}"""
+        val original = """{"dataList":[{"id":1,"dlg":"Hello","voice":"DonQuixote_LCB_10301"},{"id":99,"dlg":"New line"}]}"""
+        val runtime = prepare(listOf("PersonalityVoiceDlg/JP_Voice_Donquixote_LCB_10301.json"), released).open()!!
+        for (resource in listOf("JP_Voice_DonQuixote_LCB_10301",
+            "Localize/en/PersonalityVoiceDlg/EN_Voice_DonQuixote_LCB_10301.json",
+            "Localize/Temp/LocalizeTemp_kr/LocalizeTemp_kr/PersonalityVoiceDlg/KR_Voice_DonQuixote_LCB_10301.json")) {
+            val rows = JSONObject(requireNotNull(runtime.translate(resource, original))).getJSONArray("dataList")
+            assertEquals("堂吉诃德播报", rows.getJSONObject(0).getString("dlg"))
+            assertEquals("DonQuixote_LCB_10301", rows.getJSONObject(0).getString("voice"))
+            assertEquals("New line", rows.getJSONObject(1).getString("dlg"))
+        }
+        assertNull(runtime.translate("jp/unrelated/JP_Voice_DonQuixote_LCB_10301.json", original))
+    }
+
+    @Test fun caseFallbackNeverChoosesAmongThreeConflictsAndExactNamesStillWin() {
+        val names = listOf("a/JP_Voice_Donquixote.json", "a/JP_Voice_DonQuixote.json", "a/JP_Voice_DONQUIXOTE.json")
+        val runtime = prepare(names, texts = names.mapIndexed { index, name ->
+            name to translated.replace("开始", "译文$index")
+        }.toMap()).open()!!
+        assertNull(runtime.translate("JP_Voice_DonQUixote", source))
+        assertNull(runtime.translate("jp/a/JP_Voice_DonQUixote.json", source))
+        val exact = JSONObject(requireNotNull(runtime.translate("jp/a/JP_Voice_DonQuixote.json", source)))
+        assertEquals("译文1", exact.getJSONArray("dataList").getJSONObject(1).getString("content"))
+        assertNotNull(runtime.translate("JP_Voice_DonQuixote", source))
+        val ambiguous = prepare(listOf("a/JP_Voice_DonQuixote.json", "b/JP_Voice_DonQuixote.json", "c/JP_Voice_Donquixote.json")).open()!!
+        assertNull(ambiguous.translate("JP_Voice_DonQuixote", source))
+        assertNull(ambiguous.translate("JP_Voice_DONQUIXOTE", source))
+    }
+
     @Test fun rpgRouteFilesResolveIdenticalLineKeysBeforeModelRegistration() {
         fun line(text: String, speaker: String = "？？？") = """{"dataList":[{"key":"D1011","texts":[{"index":0,"text":"$text","speaker":"$speaker"}]}]}"""
         val first = "RPGSystem/JP_rpg-loc-dialogue-floor-1.json"

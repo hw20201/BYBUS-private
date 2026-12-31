@@ -55,6 +55,43 @@ class MultilingualTranslationTest {
         assertEquals("破裂计数", compiled.contextualEntries[TranslationIndexCompiler.contextKey("@skill:1", "name", "Rupture Count")])
     }
 
+    @Test fun voiceSourceCaseFallbackPairsEachLocaleAndRetainsActualJapaneseKey() {
+        val root = temporary.root.toPath()
+        val cache = root.resolve("cache")
+        val patch = cache.resolve("patch-cache/200")
+        val localize = root.resolve("Localize")
+        fun table(value: String) = """{"dataList":[{"id":1,"dlg":"$value"}]}"""
+        write(patch.resolve("Voice.json"), table("堂吉诃德播报"))
+        write(localize.resolve("jp/PersonalityVoiceDlg/JP_Voice_DonQuixote.json"), table("こんにちは"))
+        write(localize.resolve("en/PersonalityVoiceDlg/EN_Voice_DONQUIXOTE.json"), table("Hello"))
+        write(localize.resolve("kr/PersonalityVoiceDlg/KR_Voice_DonQUixote.json"), table("안녕하세요"))
+        val manifest = verifiedFixtureManifest(patch, PatchManifest("200", 200, "archive", 1, 1,
+            listOf(PatchFileEntry("Voice.json", "Voice.json", "en/PersonalityVoiceDlg/EN_Voice_Donquixote.json", 1, "hash"))))
+        val result = ContainerPatchInstaller(cache, ContainerWorkspaceStorage(localize)).activateRedirect(patch, manifest)
+        assertTrue(result.indexActivated)
+        assertEquals(3, result.sourceRecordCount)
+        assertEquals("jp/PersonalityVoiceDlg/JP_Voice_DonQuixote.json", LiveTranslationStore(cache).read()!!.entries.single().key)
+    }
+
+    @Test fun sourceCaseLookupRejectsAmbiguityButKeepsExactPriority() {
+        for (exact in listOf(false, true)) {
+            val root = temporary.newFolder().toPath()
+            val cache = root.resolve("cache")
+            val patch = cache.resolve("patch-cache/200")
+            val localize = root.resolve("Localize")
+            fun table(value: String) = """{"dataList":[{"id":1,"content":"$value"}]}"""
+            write(patch.resolve("Voice.json"), table("中文"))
+            for (name in listOf("DonQuixote", "DONQUIXOTE", "DonQUixote")) {
+                write(localize.resolve("jp/JP_Voice_$name.json"), table("Original $name"))
+            }
+            if (exact) write(localize.resolve("jp/JP_Voice_Donquixote.json"), table("Exact original"))
+            val manifest = verifiedFixtureManifest(patch, PatchManifest("200", 200, "archive", 1, 1,
+                listOf(PatchFileEntry("Voice.json", "Voice.json", "en/EN_Voice_Donquixote.json", 1, "hash"))))
+            val result = ContainerPatchInstaller(cache, ContainerWorkspaceStorage(localize)).activateRedirect(patch, manifest)
+            assertEquals(if (exact) 1 else 0, result.sourceRecordCount)
+        }
+    }
+
     @Test fun englishOnlyInstallationAndKoreanResourceChangesUseFullIndex() {
         val root = temporary.root.toPath()
         val cache = root.resolve("cache")

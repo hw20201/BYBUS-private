@@ -270,6 +270,16 @@ internal class LiveResourceTranslator(private val cache: Path, snapshot: LiveTra
         }
         names
     }
+    private val foldedEntries by lazy { uniqueFoldedEntries { it.key } }
+    private val foldedNames by lazy { uniqueFoldedEntries { it.key.substringAfterLast('/').removeSuffix(".json") } }
+    private fun uniqueFoldedEntries(key: (LiveTranslationStore.Entry) -> String): Map<String, LiveTranslationStore.Entry?> {
+        val names = HashMap<String, LiveTranslationStore.Entry?>()
+        for (entry in entries.values) {
+            val folded = key(entry).lowercase(java.util.Locale.ROOT)
+            names[folded] = if (names.containsKey(folded)) null else entry
+        }
+        return names
+    }
     private data class Cached(val sourceHash: String, val merged: String?, val bytes: Int)
     private val results = LinkedHashMap<String, Cached>(16, .75f, true)
     private val skillMerges = FreshSkillMerges()
@@ -310,7 +320,7 @@ internal class LiveResourceTranslator(private val cache: Path, snapshot: LiveTra
         require(digest(data) == entry.hash) { "运行时汉化文件校验失败" }
         val released = data.toString(Charsets.UTF_8)
         val locale = resource.substringAfterLast('/').substringBefore('_').lowercase(java.util.Locale.ROOT)
-        val partitionFallback = requestedName != entry.key.substringAfterLast('/')
+        val partitionFallback = !requestedName.equals(entry.key.substringAfterLast('/'), ignoreCase = true)
         val sourcePath = "Localize/${LiveKeywordSources.localized(entry.key, locale)}"
         if (partitionFallback) {
             // Some official season files are retained as partitions while the
@@ -358,7 +368,14 @@ internal class LiveResourceTranslator(private val cache: Path, snapshot: LiveTra
         // The release index uses JP keys. Read the actual language's table and join by record ID.
         val releasedName = "JP_$table"
         val familyName = releasedName.replace(SEASON_PARTITION, "")
-        if ('/' !in resource) return uniqueNames[releasedName] ?: uniqueNames[familyName].takeIf { familyName != releasedName }
+        if ('/' !in resource) {
+            if (uniqueNames.containsKey(releasedName)) return uniqueNames[releasedName]
+            val folded = releasedName.lowercase(java.util.Locale.ROOT)
+            if (foldedNames.containsKey(folded)) return foldedNames[folded]
+            if (familyName == releasedName) return null
+            if (uniqueNames.containsKey(familyName)) return uniqueNames[familyName]
+            return foldedNames[familyName.lowercase(java.util.Locale.ROOT)]
+        }
         val relative = when {
             resource.startsWith("Localize/") -> resource.removePrefix("Localize/")
             "/Localize/" in resource -> resource.substringAfterLast("/Localize/")
@@ -377,7 +394,13 @@ internal class LiveResourceTranslator(private val cache: Path, snapshot: LiveTra
         if (tablePath.isBlank() || tablePath.split('/').any { it.isEmpty() }) return null
         val subdirectory = tablePath.substringBeforeLast('/', "")
         val directory = if (subdirectory.isEmpty()) "jp/" else "jp/$subdirectory/"
-        return entries["$directory$releasedName.json"] ?: entries["$directory$familyName.json"].takeIf { familyName != releasedName }
+        val exact = "$directory$releasedName.json"
+        entries[exact]?.let { return it }
+        val folded = exact.lowercase(java.util.Locale.ROOT)
+        if (foldedEntries.containsKey(folded)) return foldedEntries[folded]
+        if (familyName == releasedName) return null
+        val family = "$directory$familyName.json"
+        return entries[family] ?: foldedEntries[family.lowercase(java.util.Locale.ROOT)]
     }
 
     private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).toLowerHex()

@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 60
     env:
       GRADLE_OPTS: -Dorg.gradle.daemon=false
+      EXPECTED_SIGNER_SHA256: d80a06d634a879b7346b33068be034cfa8eb0e6d925809e612abda2a7cdc4d45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -70,6 +71,8 @@ jobs:
           bash gradlew :app:testDebugUnitTest \
             --tests '*NetworkPartnerTest' --tests '*TranslationIndexCompilerTest' \
             --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' \
+            --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
+            --tests '*LiveTranslationTest' \
             :app:compileDebugAndroidTestKotlin \
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
@@ -84,6 +87,7 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           APK=app/build/outputs/apk/release/app-release.apk
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > dist/evidence/apksigner.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $EXPECTED_SIGNER_SHA256" dist/evidence/apksigner.txt
           "$BUILD_TOOLS/aapt" dump badging "$APK" > dist/evidence/badging.txt
           git rev-parse HEAD > dist/evidence/commit.txt
           python3 scripts/prepare-release.py --apk "$APK" --output dist/release \

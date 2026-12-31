@@ -29,6 +29,22 @@ class TranslationSourcesTest {
     }.toByteArray()
     private fun text(value: String) = """{"dataList":[{"id":1,"content":"$value"}]}"""
 
+    @Test fun geminiRootImportsVoiceTablesWithoutRelaxingArchiveSafety() {
+        val sources = TranslationSources(cache)
+        val name = "PersonalityVoiceDlg/Voice_Donquixote_LCB_10301.json"
+        val source = sources.import(zip("GEMINI_zh-CN/$name" to text("堂吉诃德播报"),
+            "GEMINI_zh-CN/Info/version.json" to "{}", "unrelated/Other.json" to text("忽略")).inputStream(), "语音.zip")
+        val prepared = sources.prepare(source)
+        assertEquals("en/PersonalityVoiceDlg/EN_Voice_Donquixote_LCB_10301.json", prepared.manifest.entries.single().targetPath)
+        val wrapped = sources.import(zip("repo-main/GEMINI_zh-CN/$name" to text("堂吉诃德播报")).inputStream(), "下载.zip")
+        assertEquals(prepared.manifest.entries.single().targetPath, sources.prepare(wrapped).manifest.entries.single().targetPath)
+        assertNull(LocalTranslationArchive.mapResource("unrelated/GEMINI_zh-CN-copy/$name"))
+        assertNull(LocalTranslationArchive.mapResource("GEMINI_zh-CN/Info/version.json"))
+        assertTrue(runCatching { LocalTranslationArchive.safePath("GEMINI_zh-CN/../MainUIText.json") }.isFailure)
+        assertTrue(runCatching { sources.import(zip("GEMINI_zh-CN/MainUIText.json" to text("一"),
+            "LLC_zh-CN/MAINUITEXT.json" to text("二")).inputStream(), "重复.zip") }.isFailure)
+    }
+
     @Test fun switchingBetweenCheckedPackagesRestoresCountsAndTimestampsWithoutReadingGameTextAgain() {
         val localize = temp.root.toPath().resolve("Localize")
         val jp = Files.createDirectories(localize.resolve("jp"))
