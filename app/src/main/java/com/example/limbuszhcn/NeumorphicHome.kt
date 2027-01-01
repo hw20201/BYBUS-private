@@ -192,8 +192,8 @@ private fun NeumorphicFeatures(
 private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolean, layout: HomeLayout, modifier: Modifier) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
+    // Keep capsule contrast stable when a busy state temporarily blocks its action.
     Box(modifier.graphicsLayer {
-        alpha = if (feature.enabled) 1f else .45f
         scaleX = if (pressed) .97f else 1f
         scaleY = scaleX
     }.softRelief(surface, dark, (layout.cardHeight / 2).dp).clip(RoundedCornerShape((layout.cardHeight / 2).dp))
