@@ -45,7 +45,11 @@ private fun MigrationViewport(embedded: Boolean, modifier: Modifier,
         PanelScrollRegion(modifier, scrollState = scroll,
             viewportModifier = Modifier.testTag("migration-scroll-viewport"),
             background = if (embedded) C.Panel else C.Background,
-            contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(
+                start = if (embedded) 16.dp else 0.dp,
+                top = 10.dp,
+                end = if (embedded) 16.dp else 0.dp,
+                bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }

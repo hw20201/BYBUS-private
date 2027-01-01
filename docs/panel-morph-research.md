@@ -67,3 +67,10 @@ build.463 的上沿模糊把越界采样固定到首行，少量字形像素会�
 - 上端重新加入引擎高斯模糊：与底栏共用同一遍 `maskedBlur`，蒙版是底栏圆角蒙版加上从顶部到底部的纵向 `LinearGradient`（随 `topProgress` 渐入），模糊半径 8 dp，随渐隐一起淡出。Android 13+ 的 AGSL 仍只对底栏做边缘折射与增饱和。
 - 减少顶部留白：`PanelScrollRegion` 去掉上侧 8 dp 外留白、默认 `contentPadding` 顶部改为 0；详情页内容 Column 顶部内边距由 24 dp 减为 12 dp（迁移页仍使用自己的 10 dp）。`glassFadeInHeight` 保持 8 dp，确保内容到达视口上沿之前渐隐已完全生效。
 - 回归更新：`PanelMorphTest.floatingHeaderFollowsFlowCatCurve` 改为 8 dp 平顶加 48 dp 八段曲线；`headerFadesInFromOnePixelAndClearsAtTheOrigin` 在 2/10/20/24/32/40/48/60 dp 采样；新增 `topBlurDissolvesContentBeforeTheBodyStarts`，验证上端模糊向下减弱、56 dp 之后内容恢复清晰且不再被模糊。
+
+## build.469 数据迁移卡片的左右阴影
+
+- 用户真机反馈：数据迁移页向上滑动时，页内小面板左右两侧的阴影消失。
+- 原因：`PanelScrollRegion` 的滚动层开启 `RenderEffect`（上端渐隐模糊，滚动时生效），RenderEffect 会把图层内容裁到自身边界。数据迁移页的内容此前直接贴满滚动层宽度，卡片左右阴影位于图层边界之外，滚动时被裁掉；其他详情页内容自带 24dp（窄屏 16dp）左右内边距，阴影留在图层内，不受影响。
+- 修复：`LauncherDetailSurface` 的数据迁移分支在外侧保留 `detailPadding - 16dp` 的水平留白，`MigrationScreen` 的 `MigrationViewport` 在 embedded 模式下给内容加 16dp 左右 `contentPadding`。卡片位置保持不变（仍距面板 24dp，窄屏 16dp），滚动层左右各多出 16dp 供阴影显示；同时把迁移页内容距标题的顶部留白降到与其他详情页一致的 12dp。
+- 新增设备回归 `migrationCardsKeepSideRoomForTheirShadowsInsideTheScrollLayer`，断言卡片左右各距滚动层边界至少 12dp。

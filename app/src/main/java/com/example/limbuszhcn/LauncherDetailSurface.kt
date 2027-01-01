@@ -155,10 +155,14 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                         val viewport = Modifier.fillMaxSize().background(C.Panel)
                             .then(if(active=="portal" || active=="feedback") Modifier.imePadding() else Modifier)
                         if (active == "migration") {
-                            // Migration owns its scrolling; give it the actual remaining viewport.
+                            // Migration owns its scrolling; give it the actual remaining
+                            // viewport. The scroll layer keeps a 16dp side gutter so the
+                            // cards' lateral shadows stay inside the filtered layer.
+                            val gutter = (layout.detailPadding - 16f).coerceAtLeast(0f).dp
                             Column(viewport) {
                                 if (compact) navigation(active)
-                                Box(Modifier.weight(1f).fillMaxWidth().padding(layout.detailPadding.dp)
+                                Box(Modifier.weight(1f).fillMaxWidth()
+                                    .padding(start = gutter, end = gutter, top = 2.dp, bottom = layout.detailPadding.dp)
                                     .testTag("migration-detail-viewport")) { content(active) }
                             }
                         } else {

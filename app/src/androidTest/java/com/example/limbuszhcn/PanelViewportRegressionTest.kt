@@ -286,6 +286,19 @@ class PanelViewportRegressionTest {
         assertTrue("Remove the entire footer reservation", last.getBoundsInRoot().bottom > before + 48.dp)
     }
 
+    @Test fun migrationCardsKeepSideRoomForTheirShadowsInsideTheScrollLayer() {
+        showCompactPanel("migration") {
+            MigrationScreen(MigrationState(), onBack = {}, onRefresh = {}, onMigrate = {},
+                onSelectFile = {}, onOpenLegacy = {}, onFinish = {}, quick = true, embedded = true)
+        }
+        val viewport = compose.onNodeWithTag(MigrationViewport).getBoundsInRoot()
+        val card = compose.onNodeWithTag("migration-full-game-card").getBoundsInRoot()
+        assertTrue("Card must leave shadow room on the left: ${card.left - viewport.left}",
+            card.left >= viewport.left + 12.dp)
+        assertTrue("Card must leave shadow room on the right: ${viewport.right - card.right}",
+            card.right <= viewport.right - 12.dp)
+    }
+
     @Test
     fun floatingPanelSitsInsideTheHostWithMarginsOnEverySide() {
         showCompactPanel("migration") { Text("浮空面板") }
