@@ -42,6 +42,15 @@ internal object PanelMorph {
 
     fun sourceContentScale(progress: Float): Float = .88f + .12f * sourceContentAlpha(progress)
 
+    /**
+     * The capsule's soft relief is visible at the capsule endpoint and fades
+     * as the shell grows; the panel's elevation shadow fades in afterwards.
+     * Both ends therefore hand over without a shadow appearing or vanishing.
+     */
+    fun reliefAlpha(progress: Float): Float = 1f - smoothStep(.10f, .55f, progress)
+
+    fun panelElevation(progress: Float): Float = smoothStep(.30f, 1f, progress)
+
     private fun smoothStep(start: Float, end: Float, value: Float): Float {
         val fraction = ((value - start) / (end - start)).coerceIn(0f, 1f)
         return fraction * fraction * (3f - 2f * fraction)

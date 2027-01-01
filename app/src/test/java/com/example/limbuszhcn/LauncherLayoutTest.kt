@@ -33,4 +33,15 @@ class LauncherLayoutTest {
             }
         }
     }
+
+    @Test fun floatingPanelKeepsASixteenDpGutterOnPhones() {
+        for (width in listOf(320f, 360f, 393f)) {
+            val layout = LauncherLayout.calculate(width, 800f, 1f)
+            assertTrue("$width", !layout.centeredDetails)
+            assertEquals(width - 32f, layout.panelWidth, .001f)
+        }
+        // Tablets keep their bounded dialog width instead of spanning the window.
+        assertEquals(560f, LauncherLayout.calculate(1280f, 800f, 1f).panelWidth, .001f)
+        assertEquals(680f, LauncherLayout.calculate(1280f, 800f, 1.5f).panelWidth, .001f)
+    }
 }

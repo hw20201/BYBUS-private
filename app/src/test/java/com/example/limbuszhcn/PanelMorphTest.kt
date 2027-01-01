@@ -143,4 +143,47 @@ class PanelMorphTest {
         assertEquals(0f, PanelMorph.sourceContentAlpha(2f), .001f)
         assertEquals(.88f, PanelMorph.sourceContentScale(2f), .001f)
     }
+
+    @Test
+    fun capsuleReliefHandsOverToPanelElevationWithoutGaps() {
+        assertEquals(1f, PanelMorph.reliefAlpha(0f), .001f)
+        assertEquals(0f, PanelMorph.reliefAlpha(1f), .001f)
+        assertEquals(0f, PanelMorph.panelElevation(0f), .001f)
+        assertEquals(1f, PanelMorph.panelElevation(1f), .001f)
+        var priorRelief = 1f
+        var priorElevation = 0f
+        for (step in 0..100) {
+            val p = step / 100f
+            val relief = PanelMorph.reliefAlpha(p)
+            val elevation = PanelMorph.panelElevation(p)
+            assertTrue(relief <= priorRelief)
+            assertTrue(elevation >= priorElevation)
+            assertTrue(relief in 0f..1f && elevation in 0f..1f)
+            // At every frame at least one of the two shadows is carrying the shell.
+            assertTrue("Shadow gap at $p", relief > 0f || elevation > 0f)
+            priorRelief = relief
+            priorElevation = elevation
+        }
+    }
+
+    @Test
+    fun floatingHeaderFollowsFlowCatCurve() {
+        val stops = floatingHeaderStops()
+        assertEquals(10, stops.size)
+        assertEquals(0f, stops.first().first, .0001f)
+        assertEquals(.9f, stops.first().second, .0001f)
+        assertEquals(.5f, stops[1].first, .0001f)
+        assertEquals(.9f, stops[1].second, .0001f)
+        assertEquals(1f, stops.last().first, .0001f)
+        assertEquals(0f, stops.last().second, .0001f)
+        var prior = 1f
+        for ((_, alpha) in stops) {
+            assertTrue(alpha <= prior)
+            prior = alpha
+        }
+        // Eight equal fade intervals after the flat half, matching Prism UI.
+        for (i in 2 until stops.size) {
+            assertEquals(stops[i - 1].first + 1f / 16f, stops[i].first, .0001f)
+        }
+    }
 }

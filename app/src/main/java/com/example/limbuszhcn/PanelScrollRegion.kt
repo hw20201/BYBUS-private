@@ -66,10 +66,10 @@ internal fun PanelScrollRegion(
         val topProgress by remember(scrollState, ramp) {
             derivedStateOf { (scrollState.value / ramp).coerceIn(0f, 1f) }
         }
-        val effect = rememberPanelEffect(viewport, measuredFooter, topProgress)
+        val effect = rememberPanelEffect(viewport, measuredFooter)
         Column(Modifier.fillMaxSize().then(viewportModifier).onSizeChanged { viewport = it }
             .drawWithCache {
-                val top = minOf(16.dp.toPx(), size.height * .2f)
+                val top = minOf(glassTopHeight.toPx(), size.height * .2f)
                 val header = if (top > 0f) floatingHeaderBrush(background, top) else null
                 val bottom = minOf(12.dp.toPx(), size.height / 2f)
                 val start = size.height - bottom
@@ -103,14 +103,21 @@ internal fun PanelScrollRegion(
 }
 
 // FlowCat's Prism UI FloatingHeader keeps the first half at 90% opacity,
-// then samples Flutter Curves.easeInOut at eight intervals. Draw it above
-// the filtered layer so the scrim itself is never refracted.
-private fun floatingHeaderBrush(background: Color, height: Float): Brush {
+// then samples Flutter Curves.easeInOut at eight intervals. The scrim spans
+// the whole top ramp, so content fades into the header instead of turning
+// into a blurred band. Draw it above the filtered layer so it stays crisp.
+internal fun floatingHeaderStops(): List<Pair<Float, Float>> {
     val easing = CubicBezierEasing(.42f, 0f, .58f, 1f)
-    val stops = Array(10) { index ->
+    return List(10) { index ->
         val t = (index - 1).coerceAtLeast(0) / 8f
         val position = if (index == 0) 0f else .5f + .5f * t
-        position to background.copy(alpha = .9f * (1f - easing.transform(t)))
+        position to .9f * (1f - easing.transform(t))
     }
+}
+
+private fun floatingHeaderBrush(background: Color, height: Float): Brush {
+    val stops = floatingHeaderStops()
+        .map { (position, alpha) -> position to background.copy(alpha = alpha) }
+        .toTypedArray()
     return Brush.verticalGradient(*stops, endY = height)
 }

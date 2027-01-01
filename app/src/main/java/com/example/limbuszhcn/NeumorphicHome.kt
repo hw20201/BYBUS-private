@@ -22,11 +22,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -239,19 +236,7 @@ private fun Modifier.morphSourceVisibility(transition: PanelMorphTransition?): M
 
 private fun Modifier.softRelief(surface: Color, dark: Boolean, radius: Dp): Modifier = drawWithCache {
     val corner = radius.toPx()
-    val blur = 10.dp.toPx()
-    val offset = 5.dp.toPx()
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = surface.toArgb() }
-    val highlight = if (dark) Color(0xFF415047).copy(alpha = .65f) else Color.White.copy(alpha = .95f)
-    val shade = if (dark) Color.Black.copy(alpha = .55f) else Color(0xFFABB9AE).copy(alpha = .65f)
     onDrawBehind {
-        drawIntoCanvas { canvas ->
-            paint.setShadowLayer(blur, -offset, -offset, highlight.toArgb())
-            canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint)
-            paint.setShadowLayer(blur, offset, offset, shade.toArgb())
-            canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint)
-            paint.clearShadowLayer()
-            canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint)
-        }
+        drawSoftRelief(Rect(0f, 0f, size.width, size.height), corner, surface, dark)
     }
 }

@@ -285,28 +285,36 @@ class PanelViewportRegressionTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = 33)
-    fun holdingThePanelInADragKeepsTheHeaderBlur() {
+    fun floatingPanelSitsInsideTheHostWithMarginsOnEverySide() {
+        showCompactPanel("migration") { Text("浮空面板") }
+        val host = compose.onNodeWithTag(PanelHost).getBoundsInRoot()
+        val shell = compose.onNodeWithTag(MorphShell).getBoundsInRoot()
+        assertTrue("Left margin: ${shell.left - host.left}", shell.left > host.left + 8.dp)
+        assertTrue("Right margin: ${host.right - shell.right}", shell.right < host.right - 8.dp)
+        assertTrue("Top margin: ${shell.top - host.top}", shell.top > host.top + 8.dp)
+        assertTrue("Bottom margin: ${host.bottom - shell.bottom}", shell.bottom < host.bottom - 8.dp)
+    }
+
+    @Test
+    fun holdingThePanelInADragKeepsTheHeaderFade() {
         showCompactPanel("tools") {
-            Canvas(Modifier.fillMaxWidth().height(900.dp)) {
-                drawRect(Color.White)
-                drawRect(Color.Black, size = Size(size.width / 2, size.height))
-            }
+            Canvas(Modifier.fillMaxWidth().height(900.dp)) { drawRect(Color.Black) }
         }
         val viewport = compose.onNodeWithTag(DetailViewport)
         val density = compose.density
-        val y = with(density) { 12.dp.roundToPx() }
-        fun assertBlur(name: String) {
+        val top = with(density) { 8.dp.roundToPx() }
+        val body = with(density) { 48.dp.roundToPx() }
+        fun assertFade(name: String) {
             val pixels = viewport.screenshot(name)
-            val middle = pixels.width / 2
-            // Both pixels are in the black half. Only the near one can sample
-            // white across the divider. The header scrim covers both equally.
-            val bleed = pixels[middle - 2, y].red - pixels[middle / 2, y].red
-            assertTrue("Expected active blur across the divider, got $bleed", bleed > .05f)
+            val x = pixels.width / 2
+            val fade = pixels[x, top].red
+            val clear = pixels[x, body].red
+            assertTrue("Expected the top fade over black content, got $fade vs $clear", fade > clear + .08f)
+            assertTrue("Expected clear content below the fade, got $clear", clear < .05f)
         }
-        // Clear the panel's content padding, then check the same header during a held drag.
+        // Clear the panel's content padding, then check the same fade during a held drag.
         scrollBy(DetailViewport, with(density) { 100.dp.toPx() })
-        assertBlur("header-rest")
+        assertFade("header-rest")
         val initial = viewport.getBoundsInRoot()
         val handle = compose.onNodeWithContentDescription("下拉关闭面板")
         handle.performTouchInput {
@@ -315,7 +323,7 @@ class PanelViewportRegressionTest {
         }
         compose.waitForIdle()
         assertTrue("Panel must actually move", viewport.getBoundsInRoot().top > initial.top)
-        assertBlur("header-drag")
+        assertFade("header-drag")
         handle.performTouchInput { up() }
     }
 
@@ -345,11 +353,13 @@ class PanelViewportRegressionTest {
         scrollBy(DetailViewport, full / 2)
         val pixels = viewport.screenshot("fade-full")
         assertEquals(.90f, pixels.sample(2), .03f)
-        // A linear fade has the same midpoint but different shoulders.
-        assertEquals(.78f, pixels.sample(10), .05f)
-        assertEquals(.45f, pixels.sample(12), .05f)
-        assertEquals(.12f, pixels.sample(14), .05f)
-        assertTrue(pixels.sample(20) < .01f)
+        // FlowCat's FloatingHeader: the first half stays at 90%, then eight
+        // easeInOut steps. A linear fade would differ at every shoulder.
+        assertEquals(.90f, pixels.sample(10), .03f)
+        assertEquals(.78f, pixels.sample(20), .05f)
+        assertEquals(.45f, pixels.sample(24), .05f)
+        assertEquals(.12f, pixels.sample(28), .05f)
+        assertTrue(pixels.sample(36) < .01f)
         scrollToEdge(DetailViewport, end = false)
         assertTrue(viewport.screenshot("fade-return").sample(2) < .01f)
     }
@@ -396,11 +406,10 @@ class PanelViewportRegressionTest {
     @Test
     @SdkSuppress(minSdkVersion = 33)
     fun glassDoesNotStretchTheFirstRowOrFoldEitherButtonRim() {
-        var progress by mutableStateOf(1f)
         compose.setContent {
             val effect = with(LocalDensity.current) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = progress)
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()))
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("row-probe").graphicsLayer {
                 renderEffect = effect
@@ -432,52 +441,45 @@ class PanelViewportRegressionTest {
             1.0 - pixels[75 * pixels.width / 300, y].red
         } * 300 / pixels.height
         assertTrue("Refracted 1dp rule has the ink of a ${ink}dp rule", ink in .5..2.1)
-        val edge = value(150, 2)
+        // The top of the viewport is no longer filtered: only the floating button is.
+        assertEquals(2 / 24f, value(150, 2), .03f)
+        // Both button rims bend inward; rows progress toward the middle.
         val upper = value(150, 238)
         val lower = value(150, 289)
-        assertTrue("Inward bend at all three edges: $edge, $upper, $lower",
-            edge > .22f && kotlin.math.abs(edge - upper) < .08f && kotlin.math.abs(edge - lower) < .08f)
-        for ((near, far) in listOf(1 to 7, 237 to 243, 290 to 284)) {
+        assertTrue("Inward bend at both button edges: $upper, $lower", upper > .2f && lower > .2f)
+        for ((near, far) in listOf(237 to 243, 290 to 284)) {
             val delta = value(150, far) - value(150, near)
             assertTrue("Rows must progress inward from $near to $far: $delta", delta > .09f)
         }
-        compose.runOnIdle { progress = with(compose.density) { 1f / 32.dp.toPx() } }
-        val first = compose.onNodeWithTag("row-probe").screenshot("rows-first-pixel")
-        val firstEdge = first[first.width / 2, 2 * first.height / 300].red
-        assertTrue("One pixel must not trigger the full bend: $firstEdge vs $edge", firstEdge < .14f)
-        assertEquals("The button must stay independent of header progress", upper,
-            first[first.width / 2, 238 * first.height / 300].red, .02f)
     }
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
-    fun glassBendsAStripeAndProgressivelySoftensTheTopEdge() {
+    fun glassBlursAndRefractsOnlyInsideTheFloatingButton() {
         compose.setContent {
             val density = LocalDensity.current
             val effect = with(density) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = 1f)
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()))
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("glass-probe").graphicsLayer {
                 renderEffect = effect
             }) {
                 drawRect(Color.White)
                 drawRect(Color.Black, size = Size(size.width / 2, 100.dp.toPx()))
-                // The pill starts at y=236dp. Its top bevel should lift this stripe into white space.
-                drawRect(Color.Black, Offset(0f, 245.dp.toPx()), Size(size.width, 7.dp.toPx()))
+                // A black block deep inside the pill: both the frosted backdrop
+                // and the bent sample at the rim stay dark.
+                drawRect(Color.Black, Offset(0f, 240.dp.toPx()), Size(size.width, 40.dp.toPx()))
             }
         }
         val pixels = compose.onNodeWithTag("glass-probe").screenshot("glass-contrast")
         fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
-        fun bleed(y: Int) = (144..149).map { value(it, y) }.average()
-        val top = bleed(2)
-        val middle = bleed(16)
-        val clear = bleed(40)
-        assertTrue("Blur must decrease toward body: $top, $middle, $clear",
-            top > middle && middle > clear && clear < .02)
+        // Above the floating bar nothing is filtered: the black half keeps a hard edge.
+        assertEquals(0f, value(149, 2), .02f)
+        assertTrue("Content above the bar must stay sharp: ${value(151, 2)}", value(151, 2) > .98f)
         val rim = value(180, 240)
         val outside = value(298, 240)
-        assertTrue("Lens should bend the black stripe inward at the rim: $rim vs $outside",
+        assertTrue("Lens should bend the black block inward at the rim: $rim vs $outside",
             rim < .4f && outside > .9f)
     }
 

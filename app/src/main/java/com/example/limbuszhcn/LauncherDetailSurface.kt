@@ -145,7 +145,6 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 ActionIconButton(Glyph.Close, "关闭面板", requestDismiss)
                 }
             }
-            HorizontalDivider(Modifier.padding(horizontal = layout.detailPadding.dp), color = C.Line.copy(alpha = .55f))
             if (!compact) navigation(page)
             // A child page starts at its top; returning restores its parent's scroll and disclosure state.
             Crossfade(page, animationSpec = tween(180), modifier = Modifier.weight(1f).fillMaxWidth()
@@ -191,13 +190,16 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         val direction = LocalLayoutDirection.current
         // Draw in the host window from the first frame, including the status-bar backdrop.
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The panel floats clear of every edge of the safe area so it grows
+            // out of its capsule instead of appearing from the bottom edge.
+            val floatingMargin = 16.dp
             val measuredContentHeight = minOf(panelHeight, (maxHeight - safeTop - safeBottom -
-                if (layout.centeredDetails) 32.dp else 0.dp).coerceAtLeast(0.dp))
+                floatingMargin * 2).coerceAtLeast(0.dp))
             val closingContentHeight = remember(closing) { measuredContentHeight }
             val contentHeight = if (closing) closingContentHeight else measuredContentHeight
-            val centerShift = if (layout.centeredDetails) (safeTop - safeBottom) / 2 else 0.dp
-            val surfaceHeight = contentHeight + if (layout.centeredDetails) 0.dp else safeBottom
-            val travel = (DetailPanelDragPolicy.travel(maxHeight.value, surfaceHeight.value, layout.centeredDetails) - centerShift.value) * density
+            val centerShift = (safeTop - safeBottom) / 2
+            val surfaceHeight = contentHeight
+            val travel = (DetailPanelDragPolicy.travel(maxHeight.value, surfaceHeight.value, true) - centerShift.value) * density
             val drag = remember(contentHeight, density, travel) {
                 DetailPanelDrag(scope, travel)
             }
@@ -216,12 +218,11 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 detectTapGestures { requestDismiss() }
             }))
             val availableWidth = (maxWidth - systemPadding.calculateStartPadding(direction) -
-                systemPadding.calculateEndPadding(direction) - 48.dp).coerceAtLeast(0.dp)
-            val targetWidth = if (layout.centeredDetails) minOf(layout.panelWidth.dp, availableWidth) else maxWidth
-            val targetLeft = if (layout.centeredDetails) (maxWidth - targetWidth) / 2 +
-                (systemPadding.calculateLeftPadding(direction) - systemPadding.calculateRightPadding(direction)) / 2 else 0.dp
-            val targetTop = if (layout.centeredDetails) (maxHeight - surfaceHeight) / 2 + centerShift
-                else maxHeight - surfaceHeight
+                systemPadding.calculateEndPadding(direction) - 32.dp).coerceAtLeast(0.dp)
+            val targetWidth = minOf(layout.panelWidth.dp, availableWidth)
+            val targetLeft = (maxWidth - targetWidth) / 2 +
+                (systemPadding.calculateLeftPadding(direction) - systemPadding.calculateRightPadding(direction)) / 2
+            val targetTop = (maxHeight - surfaceHeight) / 2 + centerShift
             val latestDestination = PanelMorphBounds(targetLeft.value * density, targetTop.value * density,
                 targetWidth.value * density, surfaceHeight.value * density)
             val closingDestination = remember(closing) { latestDestination }
@@ -249,9 +250,8 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 modifier = Modifier.testTag("detail-morph-shell").then(input),
                 // A tap during rebound must still arrive at the exact home position.
                 dragOffset = { drag.offset * presentation.value.coerceIn(0f, 1f) }) {
-                val padding = if (layout.centeredDetails) Modifier else Modifier.padding(systemPadding)
                 CompositionLocalProvider(LocalContentColor provides C.Ink) {
-                    Column(Modifier.fillMaxSize().then(padding).consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
+                    Column(Modifier.fillMaxSize().consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
                 }
             }
         }

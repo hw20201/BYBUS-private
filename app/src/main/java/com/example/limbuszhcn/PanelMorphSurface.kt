@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -50,8 +51,9 @@ internal fun PanelMorphSurface(
     val density = LocalDensity.current.density
     val homeColor = C.Background
     val panelColor = C.Panel
+    val dark = homeColor.luminance() < .5f
     val borderColor = C.Line
-    val launchHighlight = if (homeColor.luminance() < .5f) Color(0xFF35463B) else Color(0xFFF5F8F4)
+    val launchHighlight = if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4)
     val sourceContent = transition.source
     val frame = { PanelMorph.frame(source, destination, transition.presentation.value, 28f * density) }
     val width = destination.width.roundToInt().coerceAtLeast(1)
@@ -64,7 +66,22 @@ internal fun PanelMorphSurface(
         scaleY = zoom * height / bounds.height.coerceAtLeast(1f)
         alpha = if (capsule) PanelMorph.sourceContentAlpha(p) else PanelMorph.contentAlpha(p)
     }
-    Layout(modifier = Modifier.graphicsLayer {
+    Layout(modifier = Modifier.drawWithContent {
+        // The relief lives outside the scaled, clipped shell so its blur stays
+        // circular; it matches the home capsule exactly at the endpoint.
+        val p = transition.presentation.value.coerceIn(0f, 1f)
+        if (transition.ownsSource) {
+            val relief = PanelMorph.reliefAlpha(p)
+            if (relief > 0f) {
+                val current = frame()
+                val bounds = current.bounds
+                drawSoftRelief(Rect(bounds.left, bounds.top + dragOffset(),
+                    bounds.left + bounds.width, bounds.top + bounds.height + dragOffset()),
+                    current.cornerRadius, homeColor, dark, relief)
+            }
+        }
+        drawContent()
+    }.graphicsLayer {
         val current = frame()
         val bounds = current.bounds
         scaleX = bounds.width.coerceAtLeast(1f) / width
@@ -74,7 +91,7 @@ internal fun PanelMorphSurface(
         shape = ShellShape(CornerRadius(current.cornerRadius / scaleX, current.cornerRadius / scaleY))
         clip = true
         alpha = if (transition.ownsSource) 1f else 0f
-        shadowElevation = 6f * density * transition.presentation.value.coerceIn(0f, 1f)
+        shadowElevation = 6f * density * PanelMorph.panelElevation(transition.presentation.value)
     }.then(modifier).drawWithContent {
         val p = transition.presentation.value.coerceIn(0f, 1f)
         val fill = lerp(homeColor, panelColor, p)

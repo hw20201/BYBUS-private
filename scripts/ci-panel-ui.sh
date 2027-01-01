@@ -86,6 +86,6 @@ fi
 if [ "$result" -ne 0 ]; then exit "$result"; fi
 for frame in migration-import translation-start translation-end translation-retry app-update \
              header-rest header-drag fade-start fade-first-pixel fade-half fade-full fade-return \
-             button-stripe button-clear rows-full rows-first-pixel glass-contrast; do
+             button-stripe button-clear rows-full glass-contrast; do
   test -s "$screenshots/$frame.png" || { echo "Missing panel screenshot: $frame"; exit 1; }
 done
