@@ -197,7 +197,13 @@ class PanelViewportRegressionTest {
         val progressBefore = compose.runOnIdle { transition.presentation.value }
         assertTrue("Fixture must interrupt a running entry animation", progressBefore > 0f && progressBefore < 1f)
         val shellBefore = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        compose.onNodeWithTag(PanelHost).performTouchInput { click(Offset(4f, 4f)) }
+        // click() adds a move event one frame later, advancing even a paused Compose clock.
+        val timeBefore = compose.mainClock.currentTime
+        compose.onNodeWithTag(PanelHost).performTouchInput {
+            down(Offset(4f, 4f))
+            up()
+        }
+        assertEquals(timeBefore, compose.mainClock.currentTime)
         val progressAfter = compose.runOnIdle { transition.presentation.value }
         val shellAfter = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals("Dismiss must reverse from the current progress", progressBefore, progressAfter, .001f)
@@ -286,7 +292,22 @@ class PanelViewportRegressionTest {
         val layouts = mutableListOf<TextLayoutResult>()
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
-        assertFalse("Text must not truncate its own layout", layout.hasVisualOverflow)
+        // Compose 1.6 rebuilds the semantics MultiParagraph with the maximum
+        // constraint width. Compare the actual lines with the measured text node.
+        val label = layout.layoutInput.text.text
+        val sizing = "$label in $viewport: ${layout.size}, paragraph width ${layout.multiParagraph.width}"
+        assertTrue(sizing, layout.lineCount > 0)
+        assertEquals(sizing, label.length, layout.getLineEnd(layout.lineCount - 1))
+        repeat(layout.lineCount) { line ->
+            val left = layout.getLineLeft(line)
+            val right = layout.getLineRight(line)
+            val top = layout.getLineTop(line)
+            val bottom = layout.getLineBottom(line)
+            val details = "$sizing line $line spans ($left, $top) to ($right, $bottom)"
+            assertFalse(details, layout.isLineEllipsized(line))
+            assertTrue(details, left >= -1f && right <= layout.size.width + 1f)
+            assertTrue(details, top >= -1f && bottom <= layout.size.height + 1f)
+        }
         val visible = text.fetchSemanticsNode().boundsInRoot
         val whole = text.getUnclippedBoundsInRoot()
         val wholeWidth = with(compose.density) { whole.width.toPx() }
