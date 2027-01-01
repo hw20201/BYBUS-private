@@ -207,6 +207,48 @@ class PanelViewportRegressionTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
+    fun glassDoesNotStretchTheFirstRowOrFoldEitherButtonRim() {
+        compose.setContent {
+            val effect = with(LocalDensity.current) {
+                rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), blurTop = true)
+            }
+            Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("row-probe").graphicsLayer {
+                renderEffect = effect
+            }) {
+                drawRect(Color.White)
+                drawRect(Color.Black, size = Size(100.dp.toPx(), 1.dp.toPx()))
+                // Identical inward ramps at the scroll edge and both edges of the button.
+                // Reusing a row stretches its colour into a band, reversing rows folds the ramp.
+                repeat(24) { row ->
+                    val gray = row / 24f
+                    for (y in listOf(row, 236 + row, 291 - row)) {
+                        // Share pixel boundaries so antialiasing cannot leave white seams.
+                        val top = y.dp.roundToPx().toFloat()
+                        val bottom = (y + 1).dp.roundToPx().toFloat()
+                        drawRect(Color(gray, gray, gray), Offset(100.dp.toPx(), top),
+                            Size(200.dp.toPx(), bottom - top))
+                    }
+                }
+            }
+        }
+        val pixels = compose.onNodeWithTag("row-probe").captureToImage().toPixelMap()
+        fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
+        val firstRow = value(50, 2)
+        assertTrue("The first row must not streak down the viewport: $firstRow", firstRow > .88f)
+        val edge = value(150, 2)
+        val upper = value(150, 238)
+        val lower = value(150, 289)
+        assertTrue("Inward bend at all three edges: $edge, $upper, $lower",
+            edge > .22f && kotlin.math.abs(edge - upper) < .08f && kotlin.math.abs(edge - lower) < .08f)
+        for ((near, far) in listOf(1 to 7, 237 to 243, 290 to 284)) {
+            val delta = value(150, far) - value(150, near)
+            assertTrue("Rows must progress inward from $near to $far: $delta", delta > .09f)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
     fun glassBendsAStripeAndProgressivelySoftensTheTopEdge() {
         compose.setContent {
             val density = LocalDensity.current

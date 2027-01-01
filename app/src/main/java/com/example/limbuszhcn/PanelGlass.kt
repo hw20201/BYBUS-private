@@ -96,98 +96,87 @@ private fun maskedBlur(height: Int, footer: Int, top: Float, radius: Float): Ren
     colors.add(if (footer > 0) android.graphics.Color.BLACK else 0)
     val mask = LinearGradient(0f, 0f, 0f, height.toFloat(), colors.toIntArray(),
         stops.toFloatArray(), Shader.TileMode.CLAMP)
-    val blurred = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+    val blurred = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.MIRROR)
     val soft = RenderEffect.createBlendModeEffect(blurred, RenderEffect.createShaderEffect(mask), BlendMode.DST_IN)
     return RenderEffect.createBlendModeEffect(RenderEffect.createOffsetEffect(0f, 0f), soft, BlendMode.SRC_OVER)
 }
 
 @RequiresApi(33)
 private class PanelLens {
-    private val sharp by lazy { RuntimeShader(LENS_SHADER) }
-    private val soft by lazy { RuntimeShader(LENS_SHADER) }
-    private val horizontal by lazy { RuntimeShader(TOP_SHADER) }
-    private val vertical by lazy { RuntimeShader(TOP_SHADER) }
+    private val shader = RuntimeShader(PANEL_SHADER)
 
     fun effect(view: IntSize, footer: IntSize, inset: Int, top: Float, scale: Float, radius: Float): RenderEffect {
-        fun RuntimeShader.lens(frost: Boolean): RenderEffect {
-            setFloatUniform("center", view.width * .5f, view.height - inset - footer.height * .5f)
-            setFloatUniform("extent", footer.width * .5f, footer.height * .5f)
-            setFloatUniform("corner", radius)
-            setFloatUniform("px", scale)
-            setFloatUniform("frost", if (frost) 1f else 0f)
-            return RenderEffect.createRuntimeShaderEffect(this, "page")
-        }
-        fun RuntimeShader.edge(dx: Float, dy: Float): RenderEffect {
-            setFloatUniform("viewport", view.width.toFloat(), view.height.toFloat())
-            setFloatUniform("edgeHeight", top)
-            setFloatUniform("axis", dx, dy)
-            return RenderEffect.createRuntimeShaderEffect(this, "page")
-        }
-        val upper = if (top > 0f) RenderEffect.createChainEffect(
-            vertical.edge(0f, scale), horizontal.edge(scale, 0f)) else null
-        if (footer.height == 0) return checkNotNull(upper)
-
-        // Only the interior samples the hardware blur. Keep the original layer
-        // available to refract sharp edges without magnifying a blurred copy.
-        val blur = RenderEffect.createBlurEffect(5f * scale, 5f * scale, Shader.TileMode.CLAMP)
-        val inside = RenderEffect.createChainEffect(soft.lens(true), blur)
-        val lens = RenderEffect.createBlendModeEffect(sharp.lens(false), inside, BlendMode.SRC_OVER)
-        return if (upper == null) lens else RenderEffect.createChainEffect(upper, lens)
+        shader.setFloatUniform("viewport", view.width.toFloat(), view.height.toFloat())
+        shader.setFloatUniform("edgeHeight", top)
+        shader.setFloatUniform("center", view.width * .5f, view.height - inset - footer.height * .5f)
+        shader.setFloatUniform("extent", footer.width * .5f, footer.height * .5f)
+        shader.setFloatUniform("corner", radius)
+        shader.setFloatUniform("px", scale)
+        return RenderEffect.createRuntimeShaderEffect(shader, "page")
     }
 }
 
-private const val LENS_SHADER = """
+// Sample the original viewport in one pass. A clamped texture repeats a single
+// row across the blur footprint, which turns letters at the cut into streaks.
+private const val PANEL_SHADER = """
 uniform shader page;
+uniform float2 viewport;
+uniform float edgeHeight;
 uniform float2 center;
 uniform float2 extent;
 uniform float corner;
 uniform float px;
-uniform float frost;
 
-half4 main(float2 p) {
-    float2 v = p - center;
-    if (abs(v.y) >= extent.y || abs(v.x) >= extent.x) {
-        if (frost > 0.5) return half4(0.0);
-        return page.eval(p);
-    }
-    float radius = min(corner, min(extent.x, extent.y));
-    float2 axis = extent - radius;
-    float2 ray = v - clamp(v, -axis, axis);
-    float depth = radius - length(ray);
-    if (frost > 0.5) {
-        return page.eval(p) * smoothstep(5.0 * px, 12.0 * px, depth);
-    }
-    if (depth <= 0.0 || depth >= 16.0 * px) return page.eval(p);
-    float2 normal = ray / max(length(ray), 0.001);
-    float bevel = 1.0 - smoothstep(0.0, min(radius, 16.0 * px), depth);
-    float2 bent = p - normal * (bevel * bevel * 11.0 * px);
-    float2 split = normal * (bevel * 0.45 * px);
-    half4 color = page.eval(bent);
-    color.r = page.eval(bent - split).r;
-    color.b = page.eval(bent + split).b;
-    return color;
+half4 mirrored(float2 p) {
+    float2 last = viewport - 0.5;
+    float2 q = 0.5 + abs(p - 0.5);
+    return page.eval(last - abs(last - q));
 }
-"""
 
-// Separable Gaussian weights [1, 6, 15, 20, 15, 6, 1]. Both passes taper
-// toward the reading area, with clamped samples at the top and side edges.
-private const val TOP_SHADER = """
-uniform shader page;
-uniform float2 viewport;
-uniform float edgeHeight;
-uniform float2 axis;
-
-half4 samplePage(float2 p) {
-    return page.eval(clamp(p, float2(0.5), viewport - 0.5));
+// Four rotations keep the centre of the blur at the refracted position.
+half4 ring(float2 p, float2 d) {
+    float2 r = float2(-d.y, d.x);
+    return mirrored(p + d) + mirrored(p - d) + mirrored(p + r) + mirrored(p - r);
 }
 
 half4 main(float2 p) {
-    if (p.y >= edgeHeight) return page.eval(p);
-    float2 d = axis * (2.7 * (1.0 - smoothstep(0.0, edgeHeight, p.y)));
-    half4 sum = page.eval(p) * 20.0;
-    sum += (samplePage(p - d) + samplePage(p + d)) * 15.0;
-    sum += (samplePage(p - d * 2.0) + samplePage(p + d * 2.0)) * 6.0;
-    sum += samplePage(p - d * 3.0) + samplePage(p + d * 3.0);
-    return sum / 64.0;
+    float2 inward;
+    float depth, radius, frost;
+    if (p.y < edgeHeight) {
+        inward = float2(0.0, 1.0);
+        depth = p.y;
+        radius = edgeHeight;
+        frost = 1.0 - smoothstep(0.0, edgeHeight, depth);
+    } else {
+        float2 v = p - center;
+        if (abs(v.y) >= extent.y || abs(v.x) >= extent.x) return page.eval(p);
+        radius = min(corner, min(extent.x, extent.y));
+        float2 axis = extent - radius;
+        float2 ray = v - clamp(v, -axis, axis);
+        float dist = length(ray);
+        depth = radius - dist;
+        if (depth <= 0.0) return page.eval(p);
+        inward = -ray / max(dist, 0.001);
+        frost = smoothstep(4.0 * px, 26.0 * px, depth);
+    }
+
+    // Each transition spans at least 'width'. Max smoothstep slope is 1.5,
+    // so bend and spread each change by at most 0.473px per pixel. Even the
+    // farthest sample advances inward instead of folding back over a row.
+    float width = min(22.0 * px, radius);
+    float bend = 0.315 * width * (1.0 - smoothstep(0.0, width, depth));
+    float2 q = p + inward * bend;
+    float spread = min(0.315 * width, min(viewport.x, viewport.y) - 1.0) * frost;
+    if (spread < 0.5) return page.eval(q);
+
+    // Stagger the rings to soften both axes without copying whole rows or columns.
+    half4 sum = page.eval(q);
+    sum += ring(q, spread * float2(0.17, 0.06));
+    sum += ring(q, spread * float2(-0.12, 0.31));
+    sum += ring(q, spread * float2(0.32, 0.30));
+    sum += ring(q, spread * float2(0.55, -0.10));
+    sum += ring(q, spread * float2(0.23, 0.67));
+    sum += ring(q, spread * float2(0.77, -0.55));
+    return sum / 25.0;
 }
 """
