@@ -45,6 +45,8 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
                     DetailActionDivider()
                     SheetAction(Glyph.Rotate, "画面与性能", navigation = true, onClick = onGameOrientation)
                     DetailActionDivider()
+                    SheetAction(Glyph.Battery, "体力满通知", navigation = true) { onSection("stamina") }
+                    DetailActionDivider()
                     SheetAction(Glyph.Account, "账号与后台", navigation = true) { onSection("accounts") }
                 }
                 DetailActionSection("扩展与维护") {
@@ -59,6 +61,7 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
                     SheetAction(Glyph.Repair, "维护与关于", showUpdate = appUpdateAvailable, navigation = true) { onSection("maintenance") }
                 }
             }
+            "stamina" -> StaminaReminderPane()
             "accounts" -> DetailActionSection("账号与权限") {
                 SheetAction(Glyph.Team,"切换游戏账号",enabled,subtitle=state.accounts?.let {account->
                     account.all.firstOrNull {it.id==account.active}?.let {"当前 · "+it.name}

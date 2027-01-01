@@ -9,6 +9,7 @@
 #include "LimbusSkinPng.h"
 #include "LimbusCaptureBudget.h"
 #include "LimbusCruiseOutputs.h"
+#include "LimbusStamina.h"
 #include <time.h>
 #include "LimbusModRuntime.h"
 #include "LimbusTranslationRuntime.h"
@@ -40,6 +41,7 @@ using Method = const void *;
 using Clock = std::chrono::steady_clock;
 int64_t millis() { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count(); }
 std::atomic<bool> available{false};
+StaminaSamples stamina;
 std::atomic<bool> background_muted{false};
 CruiseMixer<bool> fmod_mixer;
 CruiseMixer<float> unity_mixer;
@@ -1503,6 +1505,12 @@ void render(Method method) {
     const bool mute=background_muted.load();
     const int64_t now=millis();
     apply_frame_limit(now,mute);
+    try {
+        stamina.poll(now,[](int32_t &current,int32_t &maximum) {
+            void *info=get_ref(initialized_user_data(),"get_UserInfo","UserInfoData");
+            return get_int(info,"get_Stamina",current)&&get_int(info,"GetMaxStamina",maximum);
+        });
+    } catch(...) { /* Optional reads must not interrupt rendering. */ }
     const bool changed=refresh_extensions.exchange(false);
     if(changed) {
         if(limbus_mods::active()) {
@@ -1617,6 +1625,15 @@ void request_frame_limit(int limit) {
     {std::lock_guard<std::mutex> guard(initialization_lock);symbols=deferred_symbols;}
     if(symbols.ready())initialize(symbols);
 }
+int64_t read_stamina(bool enabled) {
+    const auto result=stamina.request(enabled,millis());
+    if(result.start) {
+        limbus_runtime::Symbols symbols;
+        {std::lock_guard<std::mutex> guard(initialization_lock);symbols=deferred_symbols;}
+        if(symbols.ready())initialize(symbols);
+    }
+    return result.value;
+}
 void background_audio(bool muted) {background_muted.store(muted&&available.load());}
 void battle_feature_flags(int flags,const std::vector<int32_t> &rules) {
     {std::lock_guard<std::mutex> lock(ego_rules_lock);ego_requested_rules=rules.size()<=48?rules:std::vector<int32_t>{};}
@@ -1652,9 +1669,9 @@ std::string snapshot() {std::lock_guard<std::mutex> guard(result_lock);return re
 void initialize(const limbus_runtime::Symbols &symbols) {
     std::lock_guard<std::mutex> guard(initialization_lock);
     deferred_symbols=symbols;
-    if((!available.load()&&requested_fps.load()==0&&!limbus_mods::active())||initialized)return;
-    // Late enable runs on the Android resume thread. Attach only this call, without
-    // resolving game metadata at all while cruise is disabled.
+    if(initialized||(!available.load()&&requested_fps.load()==0&&!limbus_mods::active()&&!stamina.active(millis())))return;
+    // Late enable can run on the resume thread or the reminder worker.
+    // Only attach for the duration of this initialization.
     struct ThreadScope {
         void *thread=nullptr;
         void (*detach)(void *)=nullptr;

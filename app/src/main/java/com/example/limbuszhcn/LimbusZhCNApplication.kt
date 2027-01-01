@@ -8,6 +8,7 @@ import android.app.Application
 import com.example.limbuszhcn.mods.ModLaunchGate
 import com.example.limbuszhcn.mods.ExtensionGate
 import com.example.limbuszhcn.mods.GameMusicSlot
+import com.example.limbuszhcn.stamina.StaminaMonitor
 import android.content.Context
 import android.os.Build
 import android.os.Process
@@ -190,6 +191,7 @@ class LimbusZhCNApplication : Application() {
         }
 
         override fun onLimbusApplicationCreated(application: Application) {
+            StaminaMonitor.start(application, VirtualCore.get().context, hostPackageName)
             SystemStartupDiagnostics.checkpoint(VirtualCore.get().context, SystemStartupDiagnostics.Phase.GAME_BOUND)
             GameMemoryDiagnostics.start(VirtualCore.get().context, application)
         }

@@ -75,16 +75,17 @@ bash gradlew :app:connectedDebugAndroidTest -PuiInstrumentation=true \
   --max-workers=2 -Dorg.gradle.jvmargs='-Xmx3g -Dfile.encoding=UTF-8' \
   -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt" || result=$?
 
-# Preserve the failing frame as well as the successful ones. Copy only our
-# synthetic panel fixtures from Gradle's device-specific output directory.
+# Preserve synthetic panel fixtures and evidence of system alarm delivery.
 screenshots="$evidence/screenshots"
 mkdir -p "$screenshots"
 output=app/build/outputs/connected_android_test_additional_output
 if [ -d "$output" ]; then
-  find "$output" -type f -path '*/panel-screenshots/*.png' -exec cp -t "$screenshots" {} +
+  find "$output" -type f \( -path '*/panel-screenshots/*.png' -o -path '*/panel-screenshots/stamina-delivery.txt' \) \
+    -exec cp -t "$screenshots" {} +
 fi
 if [ "$result" -ne 0 ]; then exit "$result"; fi
-for frame in migration-import translation-start translation-end translation-retry app-update \
+grep -Fx 'alarm' "$screenshots/stamina-delivery.txt"
+for frame in migration-import translation-start translation-end translation-retry app-update stamina-reminder \
              header-rest header-drag fade-start fade-first-pixel fade-half fade-full fade-return \
              button-stripe button-clear rows-full glass-contrast glass-face top-blur; do
   test -s "$screenshots/$frame.png" || { echo "Missing panel screenshot: $frame"; exit 1; }

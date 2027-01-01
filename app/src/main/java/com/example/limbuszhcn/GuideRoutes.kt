@@ -23,7 +23,7 @@ internal object GuideRoutes {
 
     val panels=buildMap {
         for(id in listOf("tools","accounts","game-accounts","google","status","error","updates","game-orientation",
-            "desktop-icon","maintenance","portal","feedback","resource-preparation","app-update","repair","clear-data",
+            "stamina","desktop-icon","maintenance","portal","feedback","resource-preparation","app-update","repair","clear-data",
             "about","network-partner","translation","project","coverage","ai-translation","ai-entries","ai-base-update","mods"))put(id,id)
         put("background","accounts")
         put("migration","maintenance")
@@ -48,6 +48,7 @@ internal object GuideRoutes {
         "status","error"->listOf("游戏与汉化","重新检测","游戏更新与安装")
         "updates"->listOf("运行方式","独立副本","更新渠道")
         "app-update"->listOf("检查应用更新","当前版本")
+        "stamina"->listOf("开启提醒","预计回满","手动校准","取消本次提醒")
         "network-partner"->listOf("网络连接帮助","连接检查","反馈前准备")
         "migration"->listOf("数据迁移","迁入","迁出")
         "background"->listOf("后台运行","电池优化")
@@ -123,6 +124,7 @@ internal object GuideRoutes {
         "portal","feedback"->"登录后，账号页会显示反馈入口和记录。"
         "game-accounts"->"在账号列表中选择一个未使用的档案。"
         "app-update"->"有可用版本时，这里会出现下载按钮。"
+        "stamina"->"设置与工具 → 体力满通知"
         "migration"->"维护与关于 → 数据迁移"
         "background"->"账号与后台 → 后台运行"
         "local-source"->"汉化中心 → 来源 → 导入汉化包"

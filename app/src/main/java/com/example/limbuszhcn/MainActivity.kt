@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.limbuszhcn.automation.CruiseLaunch
+import com.example.limbuszhcn.stamina.StaminaReminders
 import com.example.limbuszhcn.container.AndroidContainerRuntimeFactory
 import com.example.limbuszhcn.container.AndroidInstalledGameImporter
 import com.example.limbuszhcn.container.ContainerPatchInstaller
@@ -269,6 +270,11 @@ class MainActivity : ComponentActivity() {
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Force-stop clears alarms. Reconcile when the user next launches the app.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { StaminaReminders.restore(applicationContext) }
+                .onFailure { Log.w("Stamina", "Unable to restore reminder", it) }
+        }
         LauncherFeatureMigration.disableRetiredFeatures(this)
         homeAxis=savedInstanceState?.getInt("home_display_axis") ?: resources.configuration.orientation
         if(tablet)requestedOrientation=normalOrientation

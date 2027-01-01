@@ -1,6 +1,20 @@
 package com.example.limbuszhcn
 
+import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +41,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -35,6 +50,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.*
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,11 +58,15 @@ import com.example.limbuszhcn.container.ContainerStatus
 import com.example.limbuszhcn.migration.MigrationScreen
 import com.example.limbuszhcn.migration.MigrationState
 import com.example.limbuszhcn.selfupdate.AppUpdateState
+import com.example.limbuszhcn.stamina.StaminaProvider
+import com.example.limbuszhcn.stamina.StaminaReminders
 import com.example.limbuszhcn.translation.SourceState
 import com.example.limbuszhcn.translation.TranslationSource
 import com.example.limbuszhcn.translation.TranslationSources
 import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,16 +80,19 @@ import org.junit.runner.RunWith
 class PanelViewportRegressionTest {
     @get:Rule val compose = createComposeRule()
 
+    private fun panelOutput(name: String): File? =
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { output ->
+            val directory = File(output, "panel-screenshots")
+            check(directory.isDirectory || directory.mkdirs())
+            File(directory, name)
+        }
+
     // Save the very frame being asserted. Gradle pulls this directory off the
     // emulator before uninstalling the app. No storage permission is needed.
     private fun SemanticsNodeInteraction.screenshot(name: String): PixelMap {
         val image = captureToImage()
-        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { output ->
-            val directory = File(output, "panel-screenshots")
-            check(directory.isDirectory || directory.mkdirs())
-            File(directory, "$name.png").outputStream().use {
-                check(image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
+        panelOutput("$name.png")?.outputStream()?.use {
+            check(image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         return image.toPixelMap()
     }
@@ -260,6 +283,249 @@ class PanelViewportRegressionTest {
         compose.onNodeWithTag(PanelHost).screenshot("app-update")
         cancel.assertIsDisplayed().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, cancelled) }
+    }
+
+    private fun staminaTestApp(): Context {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext
+        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        compose.waitUntil(5_000) {
+            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
+                app.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+        }
+        return app
+    }
+
+    private fun pendingStaminaAlarm(app: Context, due: Long): PendingIntent? =
+        PendingIntent.getBroadcast(app, 0, StaminaReminders.alarmIntent(app, due),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+
+    private fun assertStaminaChannel(app: Context) {
+        val channel = requireNotNull(app.getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(StaminaReminders.CHANNEL_ID))
+        assertEquals("体力满通知", channel.name.toString())
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 33)
+    fun staminaPermissionDenialLeavesRemindersOffAndOffersSettings() {
+        // Revoking the app's runtime permission would kill the instrumentation
+        // process. Inject a denial for this panel without changing other tests.
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val denied = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun checkSelfPermission(permission: String): Int =
+                if (permission == Manifest.permission.POST_NOTIFICATIONS) PackageManager.PERMISSION_DENIED
+                else super.checkSelfPermission(permission)
+        }
+        var requested: String? = null
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>,
+                    input: I, options: ActivityOptionsCompat?) {
+                    requested = input as? String
+                    dispatchResult(requestCode, Activity.RESULT_CANCELED, null)
+                }
+            }
+        }
+        assertFalse(StaminaReminders.snapshot(app).enabled)
+        try {
+            showCompactPanel("stamina", height = 580.dp) {
+                CompositionLocalProvider(LocalContext provides denied, LocalActivityResultRegistryOwner provides owner) {
+                    StaminaReminderPane()
+                }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("开启提醒").fetchSemanticsNodes().isNotEmpty() }
+            val toggle = compose.onNodeWithText("开启提醒")
+            compose.onNodeWithText("打开通知设置").assertDoesNotExist()
+            toggle.assertIsOff().performClick()
+            compose.runOnIdle { assertEquals(Manifest.permission.POST_NOTIFICATIONS, requested) }
+            compose.onNodeWithText("打开通知设置").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            toggle.assertIsOff()
+            compose.onNodeWithText("手动校准").assertDoesNotExist()
+            assertFalse(StaminaReminders.snapshot(app).enabled)
+        } finally {
+            StaminaReminders.setEnabled(app, false)
+        }
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 33)
+    fun staminaReminderCanBeCalibratedAndCancelledWithoutDisablingIt() {
+        val app = staminaTestApp()
+        val lesson = GuideBook.find(GuideBook.detail("stamina"))
+        assertEquals("stamina", GuideRoutes.panels[lesson.key])
+        assertEquals(lesson.steps.size, GuideDestinations.steps(lesson.key).size)
+        fun awaitText(text: String) = compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().size == 1
+        }
+
+        // The disposable CI installation starts with reminders off.
+        assertFalse(StaminaReminders.snapshot(app).enabled)
+        try {
+            showCompactPanel("stamina", height = 580.dp) { page ->
+                LauncherDetails(page, LauncherUiState(), onGameStore = {}, onAppUpdate = {}, onTranslation = {},
+                    onExport = {}, onSettings = {}, onMigration = {}, onRepair = {}, onClearData = {},
+                    onGoogleSettings = {}, onRefresh = {}, onAbout = {})
+            }
+            awaitText("开启提醒")
+            val toggle = compose.onNodeWithText("开启提醒")
+            toggle.assertIsOff().performClick()
+            awaitText("手动校准")
+            toggle.assertIsOn()
+            assertStaminaChannel(app)
+            compose.onNodeWithText("手动校准").performScrollTo().assertIsEnabled().performClick()
+            val fields = compose.onAllNodes(hasSetTextAction())
+            val save = compose.onNodeWithText("保存")
+            fields.assertCountEquals(3)
+            fields[0].performTextReplacement("120")
+            fields[1].performTextReplacement("120")
+            save.assertIsNotEnabled()
+            fields[0].performTextReplacement("118")
+            fields[2].performTextReplacement("361")
+            save.assertIsNotEnabled()
+            fields[2].performTextReplacement("90")
+            val before = System.currentTimeMillis()
+            save.assertIsEnabled().performClick()
+            awaitText("118 / 120")
+            val scheduled = StaminaReminders.snapshot(app)
+            assertTrue(scheduled.manual)
+            // Two points to go, with 90 seconds left to the first one.
+            val due = requireNotNull(scheduled.dueAtMillis)
+            assertTrue(due in (before + 450_000)..(System.currentTimeMillis() + 450_000))
+            assertTrue(pendingStaminaAlarm(app, due) != null)
+            compose.onNodeWithText("取消本次提醒").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag(PanelHost).screenshot("stamina-reminder")
+            compose.onNodeWithText("取消本次提醒").performClick()
+            awaitText("暂无提醒")
+            toggle.assertIsOn()
+            assertTrue(StaminaReminders.snapshot(app).dueAtMillis == null)
+            assertTrue(pendingStaminaAlarm(app, due) == null)
+            toggle.performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("手动校准").fetchSemanticsNodes().isEmpty() }
+            toggle.assertIsOff()
+            assertFalse(StaminaReminders.snapshot(app).enabled)
+        } finally {
+            StaminaReminders.setEnabled(app, false)
+        }
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 33)
+    fun staminaGameReportsReplaceRestoreAndClearThePendingReminder() {
+        val app = staminaTestApp()
+        fun report(current: Int) {
+            assertTrue(StaminaProvider.report(app, app.packageName, current, 120))
+        }
+        fun snapshot() = StaminaReminders.snapshot(app)
+        assertFalse(snapshot().enabled)
+        try {
+            StaminaReminders.ensureChannel(app)
+            StaminaReminders.setEnabled(app, true)
+            val before = System.currentTimeMillis()
+            report(118)
+            val first = snapshot()
+            assertFalse(first.manual)
+            assertEquals(118, first.current)
+            assertEquals(120, first.maximum)
+            val firstDue = requireNotNull(first.dueAtMillis)
+            assertTrue(firstDue in (before + 720_000)..(System.currentTimeMillis() + 720_000))
+            assertTrue(pendingStaminaAlarm(app, firstDue) != null)
+            report(118)
+            assertEquals(first, snapshot())
+            report(98)
+            val spent = snapshot()
+            val spentDue = requireNotNull(spent.dueAtMillis)
+            assertTrue(spentDue > firstDue)
+            assertTrue(pendingStaminaAlarm(app, firstDue) == null)
+            assertTrue(pendingStaminaAlarm(app, spentDue) != null)
+            StaminaReminders.restore(app)
+            assertEquals(spent, snapshot())
+            report(120)
+            assertTrue(snapshot().dueAtMillis == null)
+            assertTrue(pendingStaminaAlarm(app, spentDue) == null)
+            StaminaReminders.setEnabled(app, false)
+            report(90)
+            assertFalse(snapshot().enabled)
+            assertTrue(snapshot().dueAtMillis == null)
+        } finally {
+            StaminaReminders.setEnabled(app, false)
+        }
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 33)
+    fun staminaAlarmPostsOnceAndIgnoresReplacedCancelledAndDisabledReminders() {
+        val app = staminaTestApp()
+        val manager = app.getSystemService(NotificationManager::class.java)
+        fun notices() = manager.activeNotifications.filter { it.notification.channelId == StaminaReminders.CHANNEL_ID }
+        fun schedule(seconds: Int): Long {
+            assertTrue(StaminaReminders.scheduleManual(app, 119, 120, seconds))
+            return requireNotNull(StaminaReminders.snapshot(app).dueAtMillis)
+        }
+        fun replayExpired(due: Long) {
+            compose.waitUntil(5_000) { System.currentTimeMillis() >= due }
+            // Wait for the manifest receiver (including goAsync) before checking for side effects.
+            val finished = CountDownLatch(1)
+            app.sendOrderedBroadcast(StaminaReminders.alarmIntent(app, due), null, object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = finished.countDown()
+            }, null, 0, null, null)
+            assertTrue("Alarm receiver did not complete", finished.await(5, TimeUnit.SECONDS))
+            assertTrue(notices().isEmpty())
+        }
+
+        assertFalse(StaminaReminders.snapshot(app).enabled)
+        try {
+            StaminaReminders.ensureChannel(app)
+            StaminaReminders.setEnabled(app, true)
+            assertStaminaChannel(app)
+            val replaced = schedule(1)
+            val replacement = schedule(300)
+            assertTrue(pendingStaminaAlarm(app, replaced) == null)
+            assertTrue(pendingStaminaAlarm(app, replacement) != null)
+            replayExpired(replaced)
+            assertEquals(replacement, StaminaReminders.snapshot(app).dueAtMillis)
+
+            val cancelled = schedule(1)
+            StaminaReminders.cancel(app)
+            assertTrue(pendingStaminaAlarm(app, cancelled) == null)
+            replayExpired(cancelled)
+            assertTrue(StaminaReminders.snapshot(app).enabled)
+            assertTrue(StaminaReminders.snapshot(app).dueAtMillis == null)
+
+            // Simulate the loss of system alarms at reboot while keeping app data.
+            val due = schedule(5)
+            val pending = requireNotNull(pendingStaminaAlarm(app, due))
+            app.getSystemService(AlarmManager::class.java).cancel(pending)
+            pending.cancel()
+            assertTrue(pendingStaminaAlarm(app, due) == null)
+            StaminaReminders.restore(app)
+            assertTrue(System.currentTimeMillis() < due)
+            assertTrue(pendingStaminaAlarm(app, due) != null)
+            assertTrue(notices().isEmpty())
+            // Android can batch inexact alarms. Only a real AlarmManager delivery
+            // can satisfy this check on the foreground, awake CI emulator.
+            compose.waitUntil(45_000) { notices().size == 1 && StaminaReminders.snapshot(app).dueAtMillis == null }
+            assertTrue(System.currentTimeMillis() >= due)
+            assertTrue(StaminaReminders.snapshot(app).enabled)
+            val posted = notices().single()
+            assertTrue(posted.postTime >= due)
+            assertTrue(posted.notification.smallIcon != null)
+            val open = requireNotNull(posted.notification.contentIntent)
+            assertTrue(open.isActivity && open.isImmutable)
+            assertEquals(app.packageName, open.creatorPackage)
+            panelOutput("stamina-delivery.txt")?.writeText("alarm\n")
+            manager.cancel(posted.tag, posted.id)
+            compose.waitUntil(5_000) { notices().isEmpty() }
+            replayExpired(due)
+
+            val disabled = schedule(1)
+            StaminaReminders.setEnabled(app, false)
+            assertTrue(pendingStaminaAlarm(app, disabled) == null)
+            replayExpired(disabled)
+            assertFalse(StaminaReminders.snapshot(app).enabled)
+            assertTrue(StaminaReminders.snapshot(app).dueAtMillis == null)
+        } finally {
+            StaminaReminders.setEnabled(app, false)
+            notices().forEach { manager.cancel(it.tag, it.id) }
+        }
     }
 
     @Test fun projectActionStaysFixedAndReleasesItsSpaceWhenRemoved() {

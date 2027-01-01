@@ -9,6 +9,7 @@ namespace limbus_automation {
 void configure(bool available);
 void refresh_mod_resources();
 void request_frame_limit(int limit);
+int64_t read_stamina(bool enabled);
 void background_audio(bool muted);
 void battle_feature_flags(int flags,const std::vector<int32_t> &rules);
 void initialize(const limbus_runtime::Symbols &symbols);

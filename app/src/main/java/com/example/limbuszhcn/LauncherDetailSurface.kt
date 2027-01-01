@@ -132,6 +132,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                         NetworkPartner.PAGE -> NetworkPartner.NAME
                         "portal" -> "上游 BYBUS 账号"; "feedback" -> "问题反馈"
                         "game-font" -> "游戏字体"
+                        "stamina" -> "体力满通知"
                         "migration" -> "数据迁移"
                         "maintenance" -> "维护与关于"; "accounts" -> "账号与后台"; "game-accounts" -> "游戏账号"; "mods" -> "Mod 与音乐"
                         "tools" -> "设置与工具"; "status" -> "运行状态"; "error" -> "准备未完成"

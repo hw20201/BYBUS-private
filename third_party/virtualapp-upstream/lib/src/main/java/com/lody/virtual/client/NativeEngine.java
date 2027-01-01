@@ -679,6 +679,9 @@ public class NativeEngine {
     private static native void nativeConfigureLimbusAutomation(boolean enabled);
     private static native void nativeConfigureLimbusMods(boolean resources, boolean appearances);
     private static native void nativeRequestLimbusFrameLimit(int limit);
+    /** Current stamina in the upper 32 bits, maximum in the lower 32. Zero means unavailable. */
+    @Keep
+    public static native long readLimbusStamina(boolean enabled);
     public static native byte[] unpackLimbusCrunch(byte[] data, int width, int height, int levels, boolean dxt5);
 
     @Keep

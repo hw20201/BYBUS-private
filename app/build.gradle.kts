@@ -111,8 +111,8 @@ android {
         // must also pass ABI, kernel page-size and structural qualification.
         minSdk = 26
         targetSdk = 35
-        versionCode = 469
-        versionName = "v1.8.11"
+        versionCode = 470
+        versionName = "v1.8.12"
         buildConfigField("boolean", "PUBLIC_APP_UPDATES", "false")
         buildConfigField("boolean", "CRUISE_AVAILABLE", "false")
         buildConfigField("boolean", "MODS_AVAILABLE", "true")

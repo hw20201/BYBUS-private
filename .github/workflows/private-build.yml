@@ -67,7 +67,7 @@ jobs:
         run: |
           mkdir -p dist/evidence
           python3 scripts/extract-runtime-test.py "$RUNNER_TEMP/guitu-native"
-          for SUITE in managed rich-text startup-localization ui-conversion font-init font-refresh legacy-font; do
+          for SUITE in managed rich-text startup-localization ui-conversion font-init font-refresh legacy-font stamina; do
             g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" "scripts/native-$SUITE-tests.cpp" -o "$RUNNER_TEMP/guitu-native/$SUITE"
             "$RUNNER_TEMP/guitu-native/$SUITE" | tee -a dist/evidence/native-tests.txt
           done
