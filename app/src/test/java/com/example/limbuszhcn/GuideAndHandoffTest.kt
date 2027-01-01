@@ -33,7 +33,9 @@ class GuideAndHandoffTest {
                 GuideBook.find(GuideBook.workspace(it))
             }
         val lite=GuideBook.search("",false,false).map{it.key}
-        assertFalse(lite.any{it in setOf("cruise","helm","mods","floating","music","fonts")})
+        assertFalse(lite.any{it in setOf("cruise","helm","mods","floating","music")})
+        assertTrue("fonts" in lite)
+        assertEquals("fonts",GuideBook.detail("game-font"))
         assertTrue("反馈" in GuideBook.search("反馈",true,true).first().title)
     }
     @Test fun missedFramesNeverTeleportEitherTicketHalf() {
