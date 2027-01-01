@@ -414,7 +414,7 @@ internal fun LauncherScreen(
                     .then(if ((sheet != null && !panelMorph.closing) || warning != null) Modifier.clearAndSetSemantics { } else Modifier),
                 onTranslation = { open("translation") },
                 onFont = { open("game-font") },
-                onUpdates = { open("updates"); onCheckGameUpdate() },
+                onUpdates = { open("updates") },
                 onAccounts = { open("accounts") },
                 onMigration = { open("migration") },
                 onSettings = { open("tools") },
@@ -424,7 +424,7 @@ internal fun LauncherScreen(
                 },
                 onLaunch = startTicket,
                 onRefresh = onRefresh,
-                onLaunchUpdates = { open("updates"); rootPanelSource = "status"; onCheckGameUpdate() },
+                onLaunchUpdates = { open("updates"); rootPanelSource = "status" },
                 onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->
@@ -473,7 +473,7 @@ internal fun LauncherScreen(
             when(problem.action){
                 StartAction.Retry->{close();startTicket()}
                 StartAction.Check->{open("status");onRefresh()}
-                StartAction.Update,StartAction.Import->{open("updates");onCheckGameUpdate()}
+                StartAction.Update,StartAction.Import->open("updates")
                 StartAction.OriginalText->open("ai-entries")
                 StartAction.Connect,StartAction.Return->homeGame?.retryDisplay(problem.id)
             }

@@ -20,6 +20,25 @@ class SplitDeltaTest {
     private fun delta() = SplitDelta.parse(description(), 57, fresh.size.toLong())
     private fun range(r: LongRange) = ByteArrayInputStream(fresh, r.first.toInt(), (r.last-r.first+1).toInt())
 
+    @Test fun switchingAwayFromTheDeltaBaseInvalidatesTheSelectedDownload() {
+        val base = Files.createTempFile("game-copy", ".apk")
+        try {
+            Files.write(base, old)
+            val part = GamePart("base", "unused", 13, hash(fresh), delta())
+            val full = GameOffer(57, "1.2.3", 13, true, GameMirror.QooApp, listOf(part))
+            val check = GameChannelCheck(full, full).withLocalCopies(56, listOf(base))
+            val patch = requireNotNull(check.updateFor(56, null))
+            assertTrue(patch.incremental)
+            assertNull(check.updateFor(0, patch))
+            assertNull(check.updateFor(55, patch))
+            assertEquals(full, check.updateFor(0, full))
+            val desktop = GameDownloadTarget(false, 56, 56)
+            assertNull(check.updateFor(desktop, patch))
+            assertEquals(full, check.updateFor(desktop, null))
+            assertEquals(patch, check.updateFor(GameDownloadTarget(true, 56, 56), null))
+        } finally { Files.deleteIfExists(base) }
+    }
+
     @Test fun resumesShortRangesAndCopiesMovedBytesWithoutChangingBase() {
         val dir = Files.createTempDirectory("delta-ok")
         val a = Files.write(dir.resolve("old.apk"), old)

@@ -25,13 +25,30 @@ internal data class GameOffer(
     val downloadBytes: Long get() = size - parts.sumOf { it.reusedBytes }
     val incremental: Boolean get() = downloadBytes < size
 }
+
+/** The active desktop package can disappear or change independently of the imported game. */
+internal data class GameDownloadTarget(val independent: Boolean, val installed: Long?, val imported: Long?) {
+    val current: Long get() = maxOf(installed ?: 0L, imported ?: 0L)
+
+    fun accepts(offer: GameOffer): Boolean =
+        offer.arm64 && offer.code > (installed ?: 0L) && offer.code >= (imported ?: 0L) &&
+            offer.parts.all { part ->
+                part.baseFile == null || (independent && installed != null && installed == imported &&
+                    part.delta?.from == installed)
+            }
+}
+
 internal data class GameChannelCheck(
     val latest: GameOffer, val compatible: GameOffer?, val unavailable: List<GameMirror> = emptyList(),
     val offers: List<GameOffer> = listOfNotNull(latest, compatible).distinct()
 ) {
-    // Do not accept a stale selection after the source, mode or installed game changes.
     fun updateFor(current: Long, selected: GameOffer?): GameOffer? =
-        (selected ?: compatible)?.takeIf { it in offers && it.arm64 && it.code > current }
+        updateFor(GameDownloadTarget(true, current, current), selected)
+
+    // Only automatic selection may fall back to another offer.
+    fun updateFor(target: GameDownloadTarget, selected: GameOffer?): GameOffer? =
+        if (selected == null) offers.firstOrNull(target::accepts)
+        else selected.takeIf { it in offers && target.accepts(it) }
 
     /** Only the selected independent snapshot can be a base. A mismatch leaves the full offer intact. */
     fun withLocalCopies(current: Long, paths: List<Path>): GameChannelCheck {

@@ -1047,7 +1047,7 @@ internal fun Throwable.userMessage(): String {
 
 internal fun ContainerStatus.withInstalledVersion(installedVersionCode: Long?): ContainerStatus {
     if (installedVersionCode == null) {
-        return copy(message = "未检测到边狱巴士，请选择更新渠道或完整安装包")
+        return copy(message = "未检测到边狱巴士，请在「更新与副本」下载游戏或导入完整安装包")
     }
     if (!gameImported || importedVersionCode == null) {
         return copy(message = "已检测到边狱巴士 v$installedVersionCode；点击启动后自动导入")

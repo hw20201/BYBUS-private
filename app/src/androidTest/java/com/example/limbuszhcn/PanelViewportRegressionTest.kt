@@ -64,6 +64,9 @@ import com.example.limbuszhcn.translation.SourceState
 import com.example.limbuszhcn.translation.TranslationSource
 import com.example.limbuszhcn.translation.TranslationSources
 import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
+import com.example.limbuszhcn.update.GameChannelCheck
+import com.example.limbuszhcn.update.GameInstallReview
+import com.example.limbuszhcn.update.GameOffer
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -526,6 +529,58 @@ class PanelViewportRegressionTest {
             StaminaReminders.setEnabled(app, false)
             notices().forEach { manager.cancel(it.tag, it.id) }
         }
+    }
+
+    @Test fun firstInstallChecksInLauncherAndRetriesWithoutOpeningAStore() {
+        val offer = GameOffer(517, "1.122.1", 1_561_594_846, true)
+        var state by mutableStateOf(LauncherUiState(container = ContainerStatus(true, false, "")))
+        var checks = 0
+        var requested: GameOffer? = null
+        fun external(): Unit = error("Unexpected store, file picker, or system install")
+        showCompactPanel("updates", height = 580.dp) {
+            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
+                ::external, ::external, onCheckIndependent = {
+                    checks++
+                    state = if (checks == 1) state.copy(onlineIssue = "下载源暂不可用")
+                    else state.copy(onlineIssue = null, onlineGame = GameChannelCheck(offer, offer))
+                }, onDownloadIndependent = { requested = it })
+        }
+        compose.onNodeWithText("下载源暂不可用").assertExists()
+        compose.onNodeWithText("重新检查").performScrollTo().performClick()
+        compose.onNodeWithText("可安装 1.122.1").assertExists()
+        compose.runOnIdle { assertEquals(2, checks); assertTrue(requested == null) }
+        compose.onNodeWithText("完整下载 · ", substring = true).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(offer, requested); assertFalse(state.independent) }
+    }
+
+    @Test fun followingDesktopCanDownloadAndDeclineOrConfirmTheIndependentUpdate() {
+        val offer = GameOffer(517, "1.122.1", 1_561_594_846, true)
+        var state by mutableStateOf(LauncherUiState(installedVersion = 511, installedVersionName = "1.121.1",
+            desktopVersion = 511, desktopName = "1.121.1", canResumeGame = true,
+            container = ContainerStatus(true, true, "", importedVersionCode = 511, importSource = "installed"),
+            onlineGame = GameChannelCheck(offer, offer)))
+        var confirmed = 0
+        fun external(): Unit = error("Unexpected store, file picker, or mode switch")
+        showCompactPanel("updates", height = 580.dp) {
+            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
+                onInstall = { confirmed++ }, onCancel = { state = state.copy(gameInstallReview = null) },
+                onChangeMode = { external() }, onImportPrivate = ::external, onCheckIndependent = ::external,
+                onDownloadIndependent = {
+                    assertEquals(offer, it)
+                    state = state.copy(gameInstallReview = GameInstallReview(it.name, it.code, 3, it.size, true))
+                })
+        }
+        compose.onNodeWithText("1.121.1 → 1.122.1").assertExists()
+        val download = compose.onNodeWithText("完整下载 · ", substring = true)
+        download.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(PanelHost).screenshot("game-direct-update")
+        download.performClick()
+        download.assertDoesNotExist()
+        compose.onNodeWithText("取消导入").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(0, confirmed); assertTrue(state.canResumeGame && !state.independent) }
+        download.performScrollTo().performClick()
+        compose.onNodeWithText("退出游戏并更新独立副本").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, confirmed) }
     }
 
     @Test fun projectActionStaysFixedAndReleasesItsSpaceWhenRemoved() {

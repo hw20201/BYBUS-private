@@ -10,6 +10,29 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class IndependentChannelTest {
+    @Test fun directDownloadSupportsFirstInstallAndFollowingDesktopWithoutCopyingFirst() {
+        val next = GameOffer(517, "1.122.1", 1_561_594_846, true)
+        val report = GameChannelCheck(next, next)
+        for (target in listOf(GameDownloadTarget(false, null, null), GameDownloadTarget(false, 511, null),
+            GameDownloadTarget(false, 511, 511), GameDownloadTarget(true, 511, 511))) {
+            assertEquals(next, report.updateFor(target, null))
+            assertEquals(next, report.updateFor(target, next))
+            assertNull(report.updateFor(target, next.copy(size = 5)))
+            assertFalse(target.accepts(next.copy(arm64 = false)))
+        }
+    }
+
+    @Test fun directDownloadProtectsBothTheActiveVersionAndExistingContainerData() {
+        val next = GameOffer(517, "1.122.1", 1_561_594_846, true)
+        val report = GameChannelCheck(next, next)
+        assertNull(report.updateFor(GameDownloadTarget(false, 517, 511), null))
+        assertNull(report.updateFor(GameDownloadTarget(true, 517, 517), next))
+        assertNull(report.updateFor(GameDownloadTarget(false, null, 520), null))
+        assertNull(report.updateFor(GameDownloadTarget(false, 511, 520), next))
+        // Removing the desktop app leaves its data in the launcher. A matching build can restore it.
+        assertEquals(next, report.updateFor(GameDownloadTarget(false, null, 517), null))
+    }
+
     private fun bundle(abi: String = "config.arm64_v8a", unity: Boolean = true, pkg: String = PlayListing.PACKAGE,
         code: Int = 511, missing: Boolean = false, padding: Int = 0): ByteArray {
         val bytes = ByteArrayOutputStream()

@@ -17,7 +17,8 @@ import java.util.Properties
 import java.util.UUID
 
 internal data class GameInstallReview(val version: String, val code: Long, val apkCount: Int, val bytes: Long, val independent: Boolean = false)
-internal data class PreparedGameUpdate(val apks: List<Path>, val review: GameInstallReview, val installedIdentity: String)
+internal data class PreparedGameUpdate(val apks: List<Path>, val review: GameInstallReview,
+    val installedIdentity: String, val onlineTarget: GameDownloadTarget? = null)
 
 /** Both targets stage verified original files. Only desktop updates may create an Android install session. */
 internal class GamePackageInstaller(private val context: Context) {
@@ -79,10 +80,10 @@ internal class GamePackageInstaller(private val context: Context) {
         }
     }
 
-    fun prepareOnline(offer: GameOffer, current: Long, cancelled: () -> Boolean,
+    fun prepareOnline(offer: GameOffer, target: GameDownloadTarget, cancelled: () -> Boolean,
         download: (Int, Int) -> Unit, progress: (String) -> Unit): PreparedGameUpdate {
-        require(!hasSession() && offer.code > current && offer.arm64) { "当前独立副本无需此更新" }
-        require(offer.parts.all { it.baseFile == null || it.delta?.from == current }) { "旧版已变化，请重新检查" }
+        require(!hasSession()) { "请先完成或取消上一次安装" }
+        require(target.accepts(offer)) { "游戏版本或来源已变化，请重新检查" }
         clearStaging()
         Files.createDirectories(staging)
         try {
@@ -102,7 +103,9 @@ internal class GamePackageInstaller(private val context: Context) {
                 extracted
             }
             active()
-            return verify(parts, true, current, "independent", offer) { active(); progress(it) }.also { active() }
+            val verified = verify(parts, true, target.imported, "independent", offer) { active(); progress(it) }
+            active()
+            return verified.copy(onlineTarget = target)
         } catch (error: Exception) {
             clearStaging()
             throw error
@@ -118,8 +121,9 @@ internal class GamePackageInstaller(private val context: Context) {
         val installed = if (independent) current else runCatching { AndroidInstalledGameImporter.installedVersionCode(context.packageManager) }.getOrNull()
         val base = GameApkSet.validate(records, installed, Build.VERSION.SDK_INT)
         if (offer != null) {
-            require(independent && base.version == offer.code && base.versionName == offer.name &&
-                base.version > (installed ?: 0L)) { "实际安装包与更新版本不符，请重新检查" }
+            require(independent && base.version == offer.code && base.versionName == offer.name) {
+                "实际安装包与更新版本不符，请重新检查"
+            }
         }
         progress("检查 归途巴士 兼容性")
         val splits = records.filter { it != base }.map { it.path }
