@@ -31,6 +31,7 @@ import com.example.limbuszhcn.SourceTabs
 import com.example.limbuszhcn.ActionIconButton
 import com.example.limbuszhcn.IconTile
 import com.example.limbuszhcn.LauncherGlyph
+import com.example.limbuszhcn.LocalMigrationAction
 import com.example.limbuszhcn.PanelScrollRegion
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
@@ -42,6 +43,18 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
     onExport: () -> Unit = {}, onCancelExport: () -> Unit = {},
     onRootImport: () -> Unit = {}, onCancelRootImport: () -> Unit = {},
     onImportGame: () -> Unit = {}, onExportGame: () -> Unit = {}, quick:Boolean = false, embedded:Boolean = false) {
+    val header = LocalMigrationAction.current
+    val refresh: @Composable () -> Unit = {
+        if (!state.done) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
+            enabled = !state.busy, busy = state.busy && state.operation == MigrationOperation.Inspect)
+    }
+    if (embedded && header != null) {
+        val latestRefresh by rememberUpdatedState(refresh)
+        DisposableEffect(header) {
+            header.value = { latestRefresh() }
+            onDispose { header.value = null }
+        }
+    }
     var exporting by rememberSaveable { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides C.Ink) {
         // The enclosing panel owns the outline; another Surface here would
@@ -57,8 +70,7 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                         if (!quick) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation = 180f,
                             modifier = Modifier.clip(CircleShape).background(C.Panel))
                         com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder, "数据迁移", Modifier.weight(1f)) {
-                            if (!state.done) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
-                                enabled = !state.busy, busy = state.busy && state.operation == MigrationOperation.Inspect)
+                            refresh()
                         }
                     }
                 }
@@ -75,18 +87,8 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                         if (state.busy || state.done) {
                             MigrationTransferCard(state, onFinish, onCancelExport, onCancelRootImport)
                         } else {
-                            if (embedded || !state.pending) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(Modifier.weight(1f)) {
-                                        if (state.pending) Text("待迁移数据", style = MaterialTheme.typography.titleMedium)
-                                        else SourceTabs(listOf(false, true), exporting,
-                                            { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
-                                    }
-                                    if (embedded) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
-                                        modifier = Modifier.clip(CircleShape).background(C.Background))
-                                }
-                            }
+                            if (!state.pending) SourceTabs(listOf(false, true), exporting,
+                                { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
                             if (!state.pending) FullGameCard(state, exporting, if (exporting) onExportGame else onImportGame)
                             if (state.failed) MigrationFailure(state)
                             state.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

@@ -77,7 +77,11 @@ internal fun LauncherScreen(
     onTicketReturn:suspend (Boolean)->Boolean={false}
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
-    val panelMorph = remember(sheet != null) { PanelMorphTransition() }
+    var panelSession by rememberSaveable { mutableIntStateOf(0) }
+    val panelMorph = remember(sheet != null, panelSession) { PanelMorphTransition() }
+    fun replaceClosingPanel() {
+        if (panelMorph.closing) panelSession++
+    }
     val homeFeatureBounds = remember { mutableStateMapOf<String, Rect>() }
     // Keep the control identity across child pages and re-read its bounds after a resize.
     var rootPanelSource by rememberSaveable { mutableStateOf<String?>(null) }
@@ -114,6 +118,7 @@ internal fun LauncherScreen(
         if (state.resourcePreparationRequest > 0 && state.resourcePreparationRequest != handledPreparationRequest) {
             handledPreparationRequest = state.resourcePreparationRequest
             parentSheets = emptyList()
+            replaceClosingPanel()
             rootPanelSource = panelSource("resource-preparation")
             sheet = "resource-preparation"
         }
@@ -122,6 +127,7 @@ internal fun LauncherScreen(
         if (state.updatesRequest > 0 && state.updatesRequest != handledUpdatesRequest) {
             handledUpdatesRequest = state.updatesRequest
             parentSheets = emptyList()
+            replaceClosingPanel()
             rootPanelSource = panelSource("updates")
             sheet = "updates"
         }
@@ -132,6 +138,7 @@ internal fun LauncherScreen(
             handledAiTaskRequest = state.aiTaskRequest
             requestedAiScope = null; requestedAiEntries = null; requestedCoverage = null
             parentSheets = emptyList()
+            replaceClosingPanel()
             rootPanelSource = panelSource("ai-translation")
             sheet = "ai-translation"
         }
@@ -140,11 +147,16 @@ internal fun LauncherScreen(
         if (page in setOf("portal", "feedback", "game-orientation")) return
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         parentSheets = emptyList()
+        replaceClosingPanel()
         rootPanelSource = panelSource(page)
         sheet = page
     }
     fun openChild(page: String) {
         if (page in setOf("portal", "feedback", "game-orientation")) return
+        if (panelMorph.closing) {
+            open(page)
+            return
+        }
         sheet?.let { parentSheets = parentSheets + it }; sheet = page
     }
     fun openPartner() {
@@ -224,7 +236,10 @@ internal fun LauncherScreen(
             }
         }
     }
-    val startTicket:()->Unit={if(state.probing)queueLaunch=true else launchWhenReady()}
+    val startTicket: () -> Unit = {
+        if (panelMorph.closing) close()
+        if (state.probing) queueLaunch = true else launchWhenReady()
+    }
     // A running process can precede the first embedded frame. Keep the same button and
     // timeline through that hand-off, but do not hold a failed/normal launch hostage.
     var attaching by remember { mutableStateOf(false) }
@@ -388,7 +403,7 @@ internal fun LauncherScreen(
                 panelMorph = panelMorph,
                 morphSourceKey = morphSourceKey,
                 modifier = Modifier.fillMaxSize().padding(homeInsets)
-                    .then(if (sheet != null || warning != null) Modifier.clearAndSetSemantics { } else Modifier),
+                    .then(if ((sheet != null && !panelMorph.closing) || warning != null) Modifier.clearAndSetSemantics { } else Modifier),
                 onTranslation = { open("translation") },
                 onFont = { open("game-font") },
                 onUpdates = { open("updates"); onCheckGameUpdate() },
@@ -405,26 +420,29 @@ internal fun LauncherScreen(
                 onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->
-                LauncherDetailSurface(layout, page, onDismiss = ::close,
-                    panelMorph = panelMorph,
-                    sourceBounds = morphSourceKey?.let { homeFeatureBounds[it] },
-                    compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
-                        (page == "ai-entries" && state.ai.library.loading && state.ai.library.report == null) ||
-                        (page == "coverage" && state.coverage.loading && state.coverage.report == null) || page == "ai-base-update",
-                    onBack = parentSheets.lastOrNull()?.let { parent -> { sheet = parent; parentSheets = parentSheets.dropLast(1) } },
-                    navigation = { active ->
-                        val sections = listOf("translation", "coverage", "ai-translation", "project")
-                        if (active in sections && parentSheets.lastOrNull() == "tools") {
-                            Box(Modifier.padding(horizontal = layout.detailPadding.dp, vertical = 8.dp)) {
-                                SourceTabs(sections, active, { when (it) {
-                                    "translation" -> "来源"; "coverage" -> "覆盖"; "ai-translation" -> "AI"; else -> "项目"
-                                } }, "汉化中心", { target ->
-                                    requestedAiScope = null; requestedAiEntries = null; requestedCoverage = null
-                                    sheet = target
-                                })
+                val session = panelSession
+                key(session) {
+                    LauncherDetailSurface(layout, page, onDismiss = { if (session == panelSession) close() },
+                        panelMorph = panelMorph,
+                        sourceBounds = morphSourceKey?.let { homeFeatureBounds[it] },
+                        compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
+                            (page == "ai-entries" && state.ai.library.loading && state.ai.library.report == null) ||
+                            (page == "coverage" && state.coverage.loading && state.coverage.report == null) || page == "ai-base-update",
+                        onBack = parentSheets.lastOrNull()?.let { parent -> { sheet = parent; parentSheets = parentSheets.dropLast(1) } },
+                        navigation = { active ->
+                            val sections = listOf("translation", "coverage", "ai-translation", "project")
+                            if (active in sections && parentSheets.lastOrNull() == "tools") {
+                                Box(Modifier.padding(horizontal = layout.detailPadding.dp, vertical = 8.dp)) {
+                                    SourceTabs(sections, active, { when (it) {
+                                        "translation" -> "来源"; "coverage" -> "覆盖"; "ai-translation" -> "AI"; else -> "项目"
+                                    } }, "汉化中心", { target ->
+                                        requestedAiScope = null; requestedAiEntries = null; requestedCoverage = null
+                                        sheet = target
+                                    })
+                                }
                             }
-                        }
-                    }, footer = footer, content = body)
+                        }, footer = footer, content = body)
+                }
             }
             reviewLesson?.let{lesson->
                 if(visible) {

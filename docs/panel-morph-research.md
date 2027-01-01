@@ -8,17 +8,17 @@
 | --- | --- | --- |
 | [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass/tree/28df770f7a7b4e5aec58b3a27e4e242c72739625)，原 kyant0/backdrop | `LiquidButton.kt` 将材质绘制与 `layerBlock` 位移/缩放分开；`LiquidToggle.kt` 用 `graphicsLayer` 移动选中胶囊。README 说明没有现成高层组件。 | 复用绘制阶段和图层变换的组织方式，保持轻量的外壳形变。 |
 | [android/compose-samples：Jetsnack](https://github.com/android/compose-samples/tree/924e1b5587f54f1a8b48c39aee0f30c2f503f97d/Jetsnack) | `Snacks.kt` 与 `SnackDetail.kt` 组合 `sharedBounds`、共享裁切和独立内容渐显；部分内容使用 `scaleToBounds()`。 | 用同一过渡状态协调外壳、源胶囊内容与面板正文，避免两个控件分别出现。 |
-| [Compose 官方共享元素定制说明](https://developer.android.com/develop/ui/compose/animation/shared-elements/customize) | `scaleToBounds` 以目标尺寸测量后变换，`RemeasureToBounds` 会在中间尺寸重新测量；`skipToLookaheadSize` 可避免文字重新排版。 | 正文按目标尺寸测量，外层布局按进度更新尺寸和位置，正文测量约束保持不变。 |
+| [Compose 官方共享元素定制说明](https://developer.android.com/develop/ui/compose/animation/shared-elements/customize) | `scaleToBounds` 以目标尺寸测量后变换，`RemeasureToBounds` 会在中间尺寸重新测量；`skipToLookaheadSize` 可避免文字重新排版。 | 正文按目标尺寸测量，外层图层按进度更新缩放和位置，正文测量约束保持不变。 |
 
-项目使用 Compose BOM `2024.04.01`、Kotlin `2.0.0`、minSdk 26。所核查 AndroidLiquidGlass 提交使用更高版本工具链，现有 Compose 也早于原生共享元素 API；本次不升级整套依赖。没有复制其玻璃着色器或接入实时背景模糊。
+项目使用 Compose BOM `2024.04.01`、Kotlin `2.0.0`、minSdk 26。所核查 AndroidLiquidGlass 提交使用更高版本工具链，现有 Compose 也早于原生共享元素 API；本次不升级整套依赖。玻璃着色器由本项目自行实现。
 
 ## 当前实现
 
 - `PanelMorphSurface` 让一个不透明外壳从胶囊到面板再返回，外壳在到达胶囊端点前保持可见。
 - `PanelMorphTransition.ownsSource` 在过渡准备完成后隐藏整个首页源控件，到达端点后交还，避免两层外壳交接时闪现。
-- `HomeCapsuleContent` 由首页与移动外壳共用，图标、标题和更新标记一致；端点附近使用平滑淡入与缩放。端点填色、圆角及柔和阴影与首页一致。
+- `HomeCapsuleContent` 由首页与移动外壳共用，图标、标题和更新标记一致；端点附近使用平滑淡入与缩放。移动时只用单层硬件阴影。
 - `LaunchedEffect` 直接持有动画任务；快速关闭保留反向前速度。收回期间固定目标布局和拖动起点，避免异步内容高度变化造成跳动。
-- 外壳每帧采用实际宽高和偏移，圆角裁切同时包住触摸、语义和内容。正文固定在目标尺寸，换行位置不随外壳变化。
+- 外壳保持固定测量尺寸，圆角与正文反向补偿图层缩放，正文围绕中心收束，换行位置不变。关闭时移除遮罩手势，移开正文的输入区域并补偿绘制位置。下拉超过阈值时按松手速度继续滑出，未达阈值时回弹。
 - 滚动内容使用独立安全留白和有方向的边缘渐隐，首尾文字可完整滚入可见区。
 
 纯几何/透明度测试和 Compose 逐帧、快速反向及滚动回归随代码维护。静态核对不能代替真实设备的视觉流畅度确认；构建与运行结果以本次 CI 和发布记录为准。
@@ -28,6 +28,6 @@
 对照代理应用的 Prism UI 底栏，关注背景在玻璃下滚动、边缘折射和标签独立绘制。Android 端核对了 [AndroidLiquidGlass 的底栏](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)、[圆角镜片](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/backdrop/src/commonMain/kotlin/com/kyant/backdrop/effects/Lens.kt) 和 [Haze 的渐进模糊](https://github.com/chrisbanes/haze/blob/bb3757251505b1f1c350a1da0dfe9ebc4f3925b0/haze/src/commonMain/kotlin/dev/chrisbanes/haze/HazeProgressive.kt)。复用分层、圆角距离场和分区采样思路，在现有 Compose 版本上自行实现，未引入其他项目的代码或着色器。
 
 - 列表占满可视区，底部操作浮在其上，按实际测量高度留出末行可滚动空间。可视区低于 240 dp 时按钮跟随正文滚动。
-- Android 13 起对可见滚动层应用 AGSL。圆角边缘向内弯折采样，边缘少量色散，中心扩大采样半径。上沿仅在上方还有内容时渐进模糊。标题、按钮文字、点击反馈和首页形变都在滤镜之外。
+- Android 13 起对可见滚动层应用 AGSL。圆角边缘向内弯折采样，边缘少量色散，中心融合硬件模糊结果。上沿仅在上方还有内容时进行水平、垂直两遍渐进模糊。开合和拖动时停用滤镜。标题、按钮文字、点击反馈和首页形变都在滤镜之外。
 - Android 12 在可见滚动层用渐变蒙版混合原图和模糊结果。Android 8 到 11 保留高遮盖率底色。全部路径不截取窗口，也不生成整张长列表位图。
-- Android 35 设备用黑白分界和横条检查真实渲染像素，另测三种高度的按钮点击、末行留白、迁移方向与重新检测同排。真机耗电和帧率仍需实测。
+- Android 35 设备用黑白分界和横条检查真实渲染像素，另测三种高度的按钮点击、末行留白、迁移顶栏固定、收回期间点击穿透与下拉滑出。真机耗电和帧率仍需实测。

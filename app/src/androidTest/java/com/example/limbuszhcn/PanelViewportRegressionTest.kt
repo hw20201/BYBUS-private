@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -58,8 +59,10 @@ class PanelViewportRegressionTest {
         val refresh = compose.onNodeWithContentDescription("重新检测")
         val tabs = compose.onNodeWithContentDescription("迁移方向：迁出").getBoundsInRoot()
         val icon = refresh.getBoundsInRoot()
-        assertTrue("Refresh and direction must share one row", icon.left > tabs.right &&
-            icon.top < tabs.bottom && icon.bottom > tabs.top && icon.width >= 48.dp)
+        val close = compose.onNodeWithContentDescription("关闭面板").getBoundsInRoot()
+        assertTrue("Refresh must share the fixed header and leave the tabs their full row",
+            icon.right <= close.left && icon.top < close.bottom && icon.bottom > close.top &&
+                icon.width >= 48.dp && icon.bottom <= tabs.top)
         refresh.assertIsEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, refreshes) }
         assertFullText(compose.onNodeWithText("完整游戏", useUnmergedTree = true), MigrationViewport)
@@ -68,6 +71,7 @@ class PanelViewportRegressionTest {
         compose.onNodeWithText("仅资源", useUnmergedTree = true).performScrollTo()
         assertFullText(compose.onNodeWithText("仅资源", useUnmergedTree = true), MigrationViewport)
         scrollToEdge(MigrationViewport, end = true)
+        assertEquals(icon, refresh.getBoundsInRoot())
         assertFullText(compose.onNodeWithText(MigrationTail, useUnmergedTree = true), MigrationViewport)
         assertViewportHasSafeBottomEdge()
 
@@ -80,7 +84,7 @@ class PanelViewportRegressionTest {
         assertViewportHasSafeBottomEdge()
     }
 
-    @Test fun pendingMigrationKeepsRefreshBesideTheTitleUntilInspectionStarts() {
+    @Test fun pendingMigrationRetainsTheHeaderAndDisablesRefreshDuringInspection() {
         var state by mutableStateOf(MigrationState(pending = true, hasLegacy = true))
         showCompactPanel("migration") {
             MigrationScreen(state, onBack = {}, onRefresh = { state = state.copy(busy = true) },
@@ -88,12 +92,13 @@ class PanelViewportRegressionTest {
                 quick = true, embedded = true)
         }
         val refresh = compose.onNodeWithContentDescription("重新检测")
-        val title = compose.onNodeWithText("待迁移数据").getBoundsInRoot()
+        val title = compose.onNodeWithContentDescription("关闭面板").getBoundsInRoot()
         val icon = refresh.getBoundsInRoot()
-        assertTrue(icon.left > title.right && icon.top < title.bottom && icon.bottom > title.top)
+        assertTrue(icon.right <= title.left && icon.top < title.bottom && icon.bottom > title.top)
         compose.onNodeWithContentDescription("迁移方向：迁出").assertDoesNotExist()
         refresh.performTouchInput { click() }
-        refresh.assertDoesNotExist()
+        refresh.assertIsNotEnabled()
+        assertEquals(icon, refresh.getBoundsInRoot())
         compose.onNodeWithText("正在检测").assertIsDisplayed()
     }
 
@@ -236,6 +241,7 @@ class PanelViewportRegressionTest {
         val transition = PanelMorphTransition().apply { ownsSource = true }
         var inside = 0
         var outside = 0
+        var measures = 0
         val layouts = mutableListOf<TextLayoutResult>()
         compose.setContent {
             LimbusZhCNTheme {
@@ -245,7 +251,11 @@ class PanelViewportRegressionTest {
                     PanelMorphSurface(
                         PanelMorphBounds(40f * density, 120f * density, 120f * density, 60f * density),
                         PanelMorphBounds(0f, 0f, 320f * density, 400f * density),
-                        transition, Modifier.testTag(MorphShell).clickable { inside++ }
+                        transition, Modifier.testTag(MorphShell).layout { measurable, constraints ->
+                            measures++
+                            val page = measurable.measure(constraints)
+                            layout(page.width, page.height) { page.place(0, 0) }
+                        }.clickable { inside++ }
                     ) {
                         Box(Modifier.fillMaxSize().clickable { inside++ }) {
                             Text("正文排版检查，面板收缩时这一行和下一行的换行位置应保持稳定。",
@@ -261,9 +271,11 @@ class PanelViewportRegressionTest {
         }
         progress(1f)
         val initial = compose.runOnIdle { layouts.last() }
+        val initialMeasures = compose.runOnIdle { measures }
         progress(.5f)
+        compose.runOnIdle { assertEquals("Layer motion must not remeasure the shell", initialMeasures, measures) }
         val host = compose.onNodeWithTag(PanelHost)
-        val shell = compose.onNodeWithTag(MorphShell).getUnclippedBoundsInRoot()
+        val shell = compose.onNodeWithTag(MorphShell).getBoundsInRoot()
         val root = host.getUnclippedBoundsInRoot()
         assertEquals(20f, (shell.left - root.left).value, 1f)
         assertEquals(60f, (shell.top - root.top).value, 1f)
@@ -303,6 +315,82 @@ class PanelViewportRegressionTest {
         assertCloseCompletes(transition) { dismissed }
     }
 
+    @Test fun closingReleasesTheScrimAndInteractivePageBeforeTheAnimationEnds() {
+        val transition = morphTransition()
+        var home = 0
+        var page = 0
+        var effects = false
+        showCompactPanel("migration", transition, onHome = { home++ }) {
+            val enabled = LocalPanelEffectsEnabled.current
+            androidx.compose.runtime.SideEffect { effects = enabled }
+            Box(Modifier.fillMaxSize().clickable { page++ })
+        }
+        compose.runOnIdle { assertTrue(effects) }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("关闭面板").performClick()
+        compose.mainClock.advanceTimeBy(48)
+        val host = compose.onNodeWithTag(PanelHost)
+        host.performTouchInput {
+            down(Offset(4.dp.toPx(), 4.dp.toPx()))
+            up()
+            down(Offset(150.dp.toPx(), 300.dp.toPx()))
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue(transition.closing && transition.ownsSource)
+            assertFalse(effects)
+            assertEquals(0, page)
+            assertEquals("The home screen should receive both new touches", 2, home)
+        }
+    }
+
+    @Test fun downwardReleaseSlidesOffscreenWithoutReturningToTheCapsule() {
+        val transition = morphTransition()
+        var dismissed = false
+        var home = 0
+        showCompactPanel("migration", transition, onDismiss = { dismissed = true }, onHome = { home++ }) {
+            Box(Modifier.fillMaxSize().clickable { error("Closing panel intercepted a home touch") })
+        }
+        val shell = compose.onNodeWithTag(MorphShell, useUnmergedTree = true)
+        val initial = shell.getBoundsInRoot()
+        val handle = compose.onNodeWithContentDescription("下拉关闭面板")
+        handle.performTouchInput {
+            swipe(center, center + Offset(0f, 44.dp.toPx()), durationMillis = 300)
+        }
+        compose.waitForIdle()
+        assertEquals("Short pulls must rebound", initial, shell.getBoundsInRoot())
+        compose.runOnIdle { assertFalse(transition.closing) }
+        compose.mainClock.autoAdvance = false
+        handle.performTouchInput {
+            swipe(center, center + Offset(0f, 144.dp.toPx()), durationMillis = 280)
+        }
+        compose.mainClock.advanceTimeBy(48)
+        var top = shell.getBoundsInRoot().top
+        assertTrue("Pull should move the whole panel down", top > initial.top)
+        compose.onNodeWithTag(PanelHost).performTouchInput {
+            down(Offset(150.dp.toPx(), 360.dp.toPx()))
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue(transition.sliding && transition.closing)
+            assertEquals("Slide must release home immediately", 1, home)
+        }
+        var frames = 0
+        while (!compose.runOnIdle { dismissed } && frames++ < 50) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle {
+                assertTrue(transition.sliding && transition.closing)
+                assertEquals(1f, transition.presentation.value, .001f)
+            }
+            if (!compose.runOnIdle { dismissed }) {
+                val now = shell.getBoundsInRoot()
+                assertTrue("A downward release must never travel upward", now.top >= top)
+                top = now.top
+            }
+        }
+        assertTrue("Slide must finish without a second close animation", dismissed)
+    }
+
     @Test fun closingDuringEntryReversesWithoutResettingTheShell() {
         val transition = morphTransition()
         var dismissed = false
@@ -311,7 +399,7 @@ class PanelViewportRegressionTest {
         compose.mainClock.advanceTimeBy(96)
         val progressBefore = compose.runOnIdle { transition.presentation.value }
         assertTrue("Fixture must interrupt a running entry animation", progressBefore > 0f && progressBefore < 1f)
-        val shellBefore = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shellBefore = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getBoundsInRoot()
         // click() adds a move event one frame later, advancing even a paused Compose clock.
         val timeBefore = compose.mainClock.currentTime
         compose.onNodeWithTag(PanelHost).performTouchInput {
@@ -320,7 +408,7 @@ class PanelViewportRegressionTest {
         }
         assertEquals(timeBefore, compose.mainClock.currentTime)
         val progressAfter = compose.runOnIdle { transition.presentation.value }
-        val shellAfter = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shellAfter = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getBoundsInRoot()
         assertEquals("Dismiss must reverse from the current progress", progressBefore, progressAfter, .001f)
         assertEquals("Dismiss must not jump the moving shell height", shellBefore.height.value, shellAfter.height.value, .5f)
         assertCloseCompletes(transition) { dismissed }
@@ -331,6 +419,7 @@ class PanelViewportRegressionTest {
         panelMorph: PanelMorphTransition = PanelMorphTransition(),
         autoAdvance: Boolean = true,
         onDismiss: () -> Unit = {},
+        onHome: (() -> Unit)? = null,
         height: Dp = 480.dp,
         footer: @Composable (String) -> Unit = {},
         content: @Composable (String) -> Unit
@@ -345,6 +434,7 @@ class PanelViewportRegressionTest {
                     LocalFirstVisits provides null
                 ) {
                     Box(Modifier.requiredSize(320.dp, height).testTag(PanelHost)) {
+                        if (onHome != null) Box(Modifier.fillMaxSize().clickable(onClick = onHome))
                         if (visible) LauncherDetailSurface(LauncherLayout.calculate(320f, height.value, 1.5f),
                             page, onDismiss = { visible = false; onDismiss() },
                             sourceBounds = if (panelMorph.source == null) null else with(density) {

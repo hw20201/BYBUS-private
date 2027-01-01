@@ -35,13 +35,13 @@ printf '\nhw.lcd.width=720\nhw.lcd.height=1440\nhw.lcd.density=320\nhw.mainKeys=
 emulator -version > "$evidence/emulator-version.txt"
 emulator -accel-check > "$evidence/acceleration.txt"
 adb start-server
-emulator -avd guitu-panel-ui -port 5554 -accel on -memory 3072 -cores 2 \
+emulator -avd guitu-panel-ui -port 5554 -accel on -memory 2048 -cores 2 \
   -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
   -camera-back none -camera-front none > "$evidence/emulator.log" 2>&1 &
 emulator_pid=$!
 cleanup() {
-  adb logcat -d -t 5000 AndroidRuntime:E TestRunner:I "*:S" > "$evidence/logcat.txt" 2>&1 || true
-  adb emu kill > /dev/null 2>&1 || true
+  timeout 12 adb logcat -d -t 5000 AndroidRuntime:E TestRunner:I "*:S" > "$evidence/logcat.txt" 2>&1 || true
+  timeout 8 adb emu kill > /dev/null 2>&1 || true
   kill "$emulator_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -70,5 +70,5 @@ adb shell settings put global animator_duration_scale 1
 adb logcat -c
 bash gradlew :app:connectedDebugAndroidTest -PuiInstrumentation=true \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest \
-  --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
+  --max-workers=2 -Dorg.gradle.jvmargs='-Xmx3g -Dfile.encoding=UTF-8' \
   -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt"

@@ -3,6 +3,7 @@ package com.example.limbuszhcn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -23,4 +24,24 @@ internal class PanelMorphTransition {
     val presentation = Animatable(0f)
     var source by mutableStateOf<PanelMorphSource?>(null)
     var ownsSource by mutableStateOf(false)
+
+    // The first close wins, including when a cancelled drag delivers onDragStopped.
+    private enum class Exit { Capsule, Slide }
+    private var exit by mutableStateOf<Exit?>(null)
+    val closing get() = exit != null
+    val sliding get() = exit == Exit.Slide
+    var exitVelocity by mutableFloatStateOf(0f)
+        private set
+
+    fun returnToCapsule() {
+        if (closing) return
+        exitVelocity = presentation.velocity
+        exit = Exit.Capsule
+    }
+
+    fun slideDown(velocityPxPerSecond: Float) {
+        if (closing) return
+        exitVelocity = velocityPxPerSecond
+        exit = Exit.Slide
+    }
 }

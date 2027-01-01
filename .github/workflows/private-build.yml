@@ -80,7 +80,7 @@ jobs:
             --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
             --tests '*LiveTranslationTest' --tests '*RuntimeLaunchStatusTest' \
             --tests '*GameUpdateRepositoryTest' --tests '*LauncherPagesTest' \
-            --tests '*HomeLayoutTest' --tests '*PanelMorphTest' \
+            --tests '*HomeLayoutTest' --tests '*PanelMorphTest' --tests '*DetailPanelDragPolicyTest' \
             :app:compileDebugAndroidTestKotlin \
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \

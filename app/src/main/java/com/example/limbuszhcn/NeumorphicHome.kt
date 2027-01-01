@@ -234,7 +234,7 @@ internal fun HomeCapsuleContent(source: PanelMorphSource, modifier: Modifier = M
 
 private fun Modifier.morphSourceVisibility(transition: PanelMorphTransition?): Modifier =
     if (transition == null) this else graphicsLayer {
-        alpha = if (transition.ownsSource) 0f else 1f
+        alpha = if (transition.ownsSource && !transition.sliding) 0f else 1f
     }
 
 private fun Modifier.softRelief(surface: Color, dark: Boolean, radius: Dp): Modifier = drawWithCache {

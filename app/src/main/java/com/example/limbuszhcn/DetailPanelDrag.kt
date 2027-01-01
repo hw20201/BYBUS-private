@@ -1,7 +1,7 @@
 package com.example.limbuszhcn
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -30,8 +30,7 @@ internal object DetailPanelDragPolicy {
 }
 
 @Stable
-internal class DetailPanelDrag(private val height: Float, private val density: Float,
-    private val scope: CoroutineScope, private val travel: Float = height, private val onDismiss: () -> Unit) {
+internal class DetailPanelDrag(private val scope: CoroutineScope, private val travel: Float) {
     var offset by mutableFloatStateOf(0f)
         private set
     private var animation: Job? = null
@@ -47,15 +46,22 @@ internal class DetailPanelDrag(private val height: Float, private val density: F
         return offset - before
     }
 
-    fun settle(velocity: Float) {
+    fun rebound(velocity: Float) {
         stop()
         if (offset == 0f) return
-        val dismiss = DetailPanelDragPolicy.dismiss(offset / density, height / density, velocity / density)
         animation = scope.launch {
-            animate(offset, if (dismiss) travel else 0f, animationSpec = tween(220)) { value, _ ->
+            animate(offset, 0f, initialVelocity = velocity, animationSpec = spring(stiffness = 600f)) { value, _ ->
                 offset = value.coerceIn(0f, travel)
             }
-            if (dismiss) onDismiss()
+        }
+    }
+
+    /** Carry the release velocity down to the window edge without reversing into the capsule. */
+    suspend fun slideOut(velocity: Float) {
+        stop()
+        animate(offset, travel, initialVelocity = velocity.coerceAtLeast(0f),
+            animationSpec = spring(stiffness = 520f, visibilityThreshold = 1f)) { value, _ ->
+            offset = value.coerceIn(offset, travel)
         }
     }
 }
