@@ -3,8 +3,8 @@ package com.example.limbuszhcn
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 internal val LocalDetailDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -58,7 +59,7 @@ internal val LocalDetailDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 @Composable
 internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     onDismiss: () -> Unit, onBack: (() -> Unit)? = null, compactContent: Boolean = false,
-    sourceBounds: Rect? = null,
+    sourceBounds: Rect? = null, panelMorph: PanelMorphTransition = remember { PanelMorphTransition() },
     navigation: @Composable (String) -> Unit = {},
     footer: @Composable (String) -> Unit = {}, content: @Composable (String) -> Unit) {
     // Loaded pages share a stable height; first-load placeholders use a compact bounded panel.
@@ -71,16 +72,21 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     val scope = rememberCoroutineScope()
     val currentDismiss by rememberUpdatedState(onDismiss)
     var closing by remember { mutableStateOf(false) }
-    val presentation = remember { Animatable(0f) }
+    val presentation = panelMorph.presentation
     var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
     var overlayReady by remember { mutableStateOf(false) }
     val requestDismiss: () -> Unit = remember { { closing = true } }
     androidx.activity.compose.BackHandler(onBack = onBack ?: requestDismiss)
-    LaunchedEffect(closing, overlayReady) {
+    LaunchedEffect(closing, overlayReady, presentation) {
         if (!overlayReady) return@LaunchedEffect
-        presentation.animateTo(if (closing) 0f else 1f,
-            tween(if (closing) 300 else 420, easing = FastOutSlowInEasing))
-        if (closing) currentDismiss()
+        val dismissAfterTransition = closing
+        // Let Animatable interrupt the prior animation so a quick reversal keeps its velocity.
+        scope.launch {
+            presentation.animateTo(if (dismissAfterTransition) 0f else 1f,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f,
+                    visibilityThreshold = .001f))
+            if (dismissAfterTransition) currentDismiss()
+        }
     }
     val body: @Composable (DetailPanelDrag, Dp) -> Unit = { drag, contentHeight ->
       val compact = layout.compactHeight || contentHeight < 480.dp
@@ -145,13 +151,24 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                     LocalDetailDismiss provides requestDismiss) {
                     pageStates.SaveableStateProvider(active) {
                         // Keep edge drags inside an opaque viewport; do not stretch the scrolling layer.
-                        Column(Modifier.fillMaxSize().background(C.Panel).clipToBounds()
+                        val viewport = Modifier.fillMaxSize().background(C.Panel).clipToBounds()
                             .then(if(active=="portal" || active=="feedback") Modifier.imePadding() else Modifier)
-                            .verticalScroll(rememberScrollState())) {
-                            // A short window must keep the body reachable even with tall actions.
-                            if (compact) navigation(active)
-                            Column(Modifier.padding(layout.detailPadding.dp)) { content(active) }
-                            if (compact) footer(active)
+                        if (active == "migration") {
+                            // Migration owns its scrolling; give it the actual remaining viewport.
+                            Column(viewport) {
+                                if (compact) navigation(active)
+                                Box(Modifier.weight(1f).fillMaxWidth().padding(layout.detailPadding.dp)) { content(active) }
+                                if (compact) footer(active)
+                            }
+                        } else {
+                            Column(viewport.verticalScroll(rememberScrollState())) {
+                                // A short window must keep the body reachable even with tall actions.
+                                if (compact) navigation(active)
+                                Column(Modifier.fillMaxWidth().padding(start = layout.detailPadding.dp,
+                                    top = layout.detailPadding.dp, end = layout.detailPadding.dp,
+                                    bottom = layout.detailPadding.dp + 8.dp)) { content(active) }
+                                if (compact) footer(active)
+                            }
                         }
                     }
                 }
@@ -212,7 +229,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 this.shape = shape
                 clip = true
                 shadowElevation = (3f + 9f * presentation.value) * density
-                alpha = if (overlayReady) 1f else 0f
+                alpha = if (overlayReady) PanelMorph.surfaceAlpha(presentation.value) else 0f
             }.background(C.Panel).border(.5.dp, C.Line.copy(alpha = .25f), shape)
                 .then(if (transitioning) Modifier.pointerInput(Unit) {
                     awaitPointerEventScope {

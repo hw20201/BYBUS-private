@@ -35,4 +35,13 @@ internal object PanelMorph {
     }
 
     fun contentAlpha(progress: Float): Float = ((progress - .2f) / .6f).coerceIn(0f, 1f)
+
+    /** Ease to the real capsule before removing the overlay, with no endpoint swap. */
+    fun sourceContentAlpha(progress: Float): Float {
+        val fraction = (progress / .32f).coerceIn(0f, 1f)
+        return 1f - fraction * fraction * (3f - 2f * fraction)
+    }
+
+    fun sourceContentScale(progress: Float): Float = .88f + .12f * sourceContentAlpha(progress)
+    fun surfaceAlpha(progress: Float): Float = 1f - sourceContentAlpha(progress)
 }

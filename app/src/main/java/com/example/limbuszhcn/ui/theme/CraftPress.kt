@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
@@ -91,14 +92,19 @@ internal fun Modifier.craftPress(kind:PressKind, enabled:Boolean=true,
             ambientShadowColor=color.copy(alpha=.19f)
             spotShadowColor=color.copy(alpha=.22f)
         }
-        if(kind.ink) {this.shape=shape;clip=true}
+        // Rows can start with text or an avatar at the edge. Clip only their ink,
+        // otherwise the rounded press layer cuts through the actual content.
+        if(kind.ink && kind!=PressKind.Row) {this.shape=shape;clip=true}
     }.drawWithContent {
         drawContent()
         if(kind.ink && wave.value<1f) {
             val p=CraftEase.transform((wave.value*(if(key)1.5f else 1f)).coerceAtMost(1f))
             val origin=touchPoint.value.takeIf { it.isSpecified }?:center
-            drawCircle(color,1.17f*size.maxDimension*p,origin,
-                alpha=(if(dark).15f else .11f)*.65f*(1-p))
+            val inkPath=Path().apply { addOutline(shape.createOutline(size,layoutDirection,this@drawWithContent)) }
+            clipPath(inkPath) {
+                drawCircle(color,1.17f*size.maxDimension*p,origin,
+                    alpha=(if(dark).15f else .11f)*.65f*(1-p))
+            }
         }
     }
 }

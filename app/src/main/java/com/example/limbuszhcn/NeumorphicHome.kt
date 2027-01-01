@@ -46,6 +46,8 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 internal fun NeumorphicHome(
     state: LauncherUiState,
     appUpdateAvailable: Boolean,
+    panelMorph: PanelMorphTransition? = null,
+    morphSourceKey: String? = null,
     modifier: Modifier = Modifier,
     onTranslation: () -> Unit,
     onFont: () -> Unit,
@@ -115,7 +117,8 @@ internal fun NeumorphicHome(
                         }
                     }.semantics { stateDescription = if (state.busy) state.stage else state.readiness(state.launchReady()) },
                     contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.morphSourceContent(panelMorph.takeIf { morphSourceKey == "status" }),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), color = C.Accent, strokeWidth = 2.dp)
                         else LauncherGlyph(if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play, C.Accent, Modifier.size(24.dp))
                         Text(action, color = C.Accent, style = MaterialTheme.typography.titleMedium,
@@ -149,11 +152,11 @@ internal fun NeumorphicHome(
             if (layout.sideBySide) {
                 Row(Modifier.width(layout.contentWidth.dp).weight(1f), horizontalArrangement = Arrangement.spacedBy(layout.sectionGap.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds)
+                    NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds, panelMorph, morphSourceKey)
                     launchControl(Modifier.width(layout.actionWidth.dp).fillMaxHeight())
                 }
             } else {
-                NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds)
+                NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds, panelMorph, morphSourceKey)
                 Spacer(Modifier.height(layout.sectionGap.dp))
                 Spacer(Modifier.weight(1f))
                 launchControl(Modifier.width(layout.contentWidth.dp))
@@ -174,13 +177,14 @@ private data class HomeFeature(
 @Composable
 private fun NeumorphicFeatures(
     features: List<HomeFeature>, surface: Color, dark: Boolean, layout: HomeLayout, modifier: Modifier,
-    onFeatureBounds: (String, Rect) -> Unit
+    onFeatureBounds: (String, Rect) -> Unit, panelMorph: PanelMorphTransition?, morphSourceKey: String?
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(layout.cardGap.dp)) {
         features.chunked(layout.columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(layout.cardGap.dp)) {
                 row.forEach { feature ->
-                    NeumorphicFeature(feature, surface, dark, layout, Modifier.weight(1f).height(layout.cardHeight.dp)
+                    NeumorphicFeature(feature, surface, dark, layout, panelMorph.takeIf { morphSourceKey == feature.key },
+                        Modifier.weight(1f).height(layout.cardHeight.dp)
                         .onGloballyPositioned { coordinates -> onFeatureBounds(feature.key, coordinates.boundsInRoot()) })
                 }
             }
@@ -189,7 +193,8 @@ private fun NeumorphicFeatures(
 }
 
 @Composable
-private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolean, layout: HomeLayout, modifier: Modifier) {
+private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolean, layout: HomeLayout,
+    panelMorph: PanelMorphTransition?, modifier: Modifier) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     // Keep capsule contrast stable when a busy state temporarily blocks its action.
@@ -199,14 +204,23 @@ private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolea
     }.softRelief(surface, dark, (layout.cardHeight / 2).dp).clip(RoundedCornerShape((layout.cardHeight / 2).dp))
         .clickable(enabled = feature.enabled, interactionSource = press, indication = null, role = Role.Button, onClick = feature.onClick)
         .semantics { if (feature.update) stateDescription = "有可用更新" }, contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.morphSourceContent(panelMorph).padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LauncherGlyph(feature.glyph, C.Accent, Modifier.size(20.dp))
             Text(feature.title, color = C.Ink, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
                 fontSize = layout.featureFontSize.sp, lineHeight = layout.featureLineHeight.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (feature.update) UpdateDot(Modifier.align(Alignment.TopEnd).padding(10.dp))
+        if (feature.update) UpdateDot(Modifier.align(Alignment.TopEnd).morphSourceContent(panelMorph).padding(10.dp))
     }
 }
+
+private fun Modifier.morphSourceContent(transition: PanelMorphTransition?): Modifier =
+    if (transition == null) this else graphicsLayer {
+        val progress = transition.presentation.value
+        alpha = PanelMorph.sourceContentAlpha(progress)
+        scaleX = PanelMorph.sourceContentScale(progress)
+        scaleY = scaleX
+    }
 
 private fun Modifier.softRelief(surface: Color, dark: Boolean, radius: Dp): Modifier = drawWithCache {
     val corner = radius.toPx()

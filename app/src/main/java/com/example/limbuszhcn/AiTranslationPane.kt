@@ -431,7 +431,8 @@ internal fun AiTaskCard(state: LauncherUiState, onPause: () -> Unit, onResume: (
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .rowPress(role = androidx.compose.ui.semantics.Role.Button) { expanded = !expanded }
-            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }.heightIn(min = 36.dp),
+            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("任务详情", color = C.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             LauncherGlyph(Glyph.Chevron, C.Muted, Modifier.size(14.dp).rotate(angle))

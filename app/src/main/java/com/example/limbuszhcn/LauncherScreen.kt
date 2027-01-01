@@ -77,8 +77,12 @@ internal fun LauncherScreen(
     onTicketReturn:suspend (Boolean)->Boolean={false}
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val panelMorph = remember(sheet != null) { PanelMorphTransition() }
     val homeFeatureBounds = remember { mutableStateMapOf<String, Rect>() }
     var rootPanelSource by remember { mutableStateOf<Rect?>(null) }
+    val morphSourceKey = remember(rootPanelSource, sheet != null) {
+        homeFeatureBounds.entries.firstOrNull { it.value == rootPanelSource }?.key
+    }.takeIf { sheet != null }
     var parentSheets by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var confirmation by rememberSaveable { mutableStateOf<ConfirmedOperation?>(null) }
     var confirmZeroSource by rememberSaveable { mutableStateOf(false) }
@@ -300,8 +304,7 @@ internal fun LauncherScreen(
                 } else if (active == "migration") {
                     val dismissPanel = LocalDetailDismiss.current
                     if (migrationHost != null) {
-                        val migrationHeight = (minOf(layout.panelHeight.dp, usableHeight.dp) - 128.dp).coerceAtLeast(120.dp)
-                        Box(Modifier.fillMaxWidth().height(migrationHeight)) {
+                        Box(Modifier.fillMaxSize()) {
                             with(migrationHost) {
                                 MigrationWorkspace(front = visible, allowed = !state.busy && homeGame == null,
                                     onFinished = { dismissPanel(); onRefresh() }, leave = dismissPanel, embedded = true)
@@ -383,6 +386,8 @@ internal fun LauncherScreen(
             NeumorphicHome(
                 state = presented,
                 appUpdateAvailable = appUpdateState.updateAvailable,
+                panelMorph = panelMorph,
+                morphSourceKey = morphSourceKey,
                 modifier = Modifier.fillMaxSize().padding(homeInsets)
                     .then(if (sheet != null || warning != null) Modifier.clearAndSetSemantics { } else Modifier),
                 onTranslation = { open("translation") },
@@ -391,7 +396,10 @@ internal fun LauncherScreen(
                 onAccounts = { open("accounts") },
                 onMigration = { open("migration") },
                 onSettings = { open("tools") },
-                onStatus = { if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status") },
+                onStatus = {
+                    if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status")
+                    rootPanelSource = homeFeatureBounds["status"]
+                },
                 onLaunch = startTicket,
                 onRefresh = onRefresh,
                 onLaunchUpdates = { open("updates"); rootPanelSource = homeFeatureBounds["status"]; onCheckGameUpdate() },
@@ -399,6 +407,7 @@ internal fun LauncherScreen(
             )
             sheet?.let { page ->
                 LauncherDetailSurface(layout, page, onDismiss = ::close,
+                    panelMorph = panelMorph,
                     sourceBounds = rootPanelSource,
                     compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
                         (page == "ai-entries" && state.ai.library.loading && state.ai.library.report == null) ||

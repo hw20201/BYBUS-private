@@ -136,7 +136,7 @@ internal fun TranslationUpdateControls(state: LauncherUiState, onCheck: () -> Un
     UpdateActionCard(message = state.message.takeIf { showingResult }, icon = Glyph.Translation,
         busy = checking, progress = state.workProgress.fraction?.let { (it * 100).toInt() },
         failed = showingResult && state.failed, description = "汉化更新操作",
-        progressDescription = "汉化更新进度", horizontalPadding = horizontalPadding,
+        progressDescription = "汉化更新进度", horizontalPadding = horizontalPadding, frostedAction = true,
         action = if (checking) null else if (manageAi) "管理 AI 汉化" else if (state.sources.selected.isOfficial || state.sources.selected.kind == "ai" || state.sources.selected.updateLink != null) "检查汉化更新" else "校验汉化包",
         actionEnabled = !state.busy && (state.container?.gameImported == true || state.sources.selected.kind == "ai" || state.sources.selected.updateLink != null), onAction = onCheck)
 }

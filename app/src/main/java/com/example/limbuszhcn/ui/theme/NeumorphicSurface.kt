@@ -11,14 +11,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The same quiet raised surface for settings, source choosers and dialogs. */
-internal fun Modifier.neumorphicSurface(color: Color, radius: Dp = 22.dp): Modifier = drawWithCache {
+internal fun Modifier.neumorphicSurface(
+    color: Color, radius: Dp = 22.dp, blurRadius: Dp = 7.dp,
+    shadowOffset: Dp = 3.dp, strength: Float = 1f
+): Modifier = drawWithCache {
     val dark = color.luminance() < .5f
     val corner = radius.toPx()
-    val blur = 7.dp.toPx()
-    val offset = 3.dp.toPx()
+    val blur = blurRadius.toPx()
+    val offset = shadowOffset.toPx()
+    val opacity = strength.coerceIn(0f, 1f)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color.toArgb() }
-    val light = if (dark) Color(0xFF526056).copy(alpha = .35f) else Color.White.copy(alpha = .9f)
-    val shade = if (dark) Color.Black.copy(alpha = .4f) else Color(0xFFA6B3A9).copy(alpha = .4f)
+    val light = if (dark) Color(0xFF526056).copy(alpha = .35f * opacity) else Color.White.copy(alpha = .9f * opacity)
+    val shade = if (dark) Color.Black.copy(alpha = .4f * opacity) else Color(0xFFA6B3A9).copy(alpha = .4f * opacity)
     onDrawBehind {
         drawIntoCanvas { canvas ->
             paint.setShadowLayer(blur, -offset, -offset, light.toArgb())

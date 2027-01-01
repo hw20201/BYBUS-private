@@ -60,4 +60,50 @@ class PanelMorphTest {
         assertEquals(1f, PanelMorph.contentAlpha(.8f), .001f)
         assertEquals(1f, PanelMorph.contentAlpha(1f), .001f)
     }
+
+    @Test
+    fun realCapsuleContentsAreRestoredBeforeTheOverlayIsRemoved() {
+        assertEquals(1f, PanelMorph.sourceContentAlpha(0f), .001f)
+        assertEquals(1f, PanelMorph.sourceContentScale(0f), .001f)
+        assertEquals(0f, PanelMorph.surfaceAlpha(0f), .001f)
+        assertEquals(0f, PanelMorph.sourceContentAlpha(.32f), .001f)
+        assertEquals(.88f, PanelMorph.sourceContentScale(.32f), .001f)
+        assertEquals(1f, PanelMorph.surfaceAlpha(.32f), .001f)
+        assertEquals(0f, PanelMorph.sourceContentAlpha(1f), .001f)
+    }
+
+    @Test
+    fun capsuleAndPanelCrossfadeMonotonicallyFromTheSameProgress() {
+        var priorSurfaceAlpha = 0f
+        var priorSourceScale = 1f
+        for (step in 0..100) {
+            val progress = step / 100f
+            val sourceAlpha = PanelMorph.sourceContentAlpha(progress)
+            val sourceScale = PanelMorph.sourceContentScale(progress)
+            val surfaceAlpha = PanelMorph.surfaceAlpha(progress)
+            assertEquals(1f, sourceAlpha + surfaceAlpha, .001f)
+            assertTrue(surfaceAlpha >= priorSurfaceAlpha)
+            assertTrue(sourceScale <= priorSourceScale)
+            priorSurfaceAlpha = surfaceAlpha
+            priorSourceScale = sourceScale
+        }
+    }
+
+    @Test
+    fun sourceFadeSettlesGentlyAtBothEnds() {
+        assertEquals(1f, PanelMorph.sourceContentAlpha(.001f), .0001f)
+        assertEquals(0f, PanelMorph.sourceContentAlpha(.319f), .0001f)
+        assertEquals(1f, PanelMorph.sourceContentScale(.001f), .0001f)
+        assertEquals(.88f, PanelMorph.sourceContentScale(.319f), .0001f)
+    }
+
+    @Test
+    fun sourceFadeAndScaleClampOutOfRangeProgress() {
+        assertEquals(1f, PanelMorph.sourceContentAlpha(-1f), .001f)
+        assertEquals(1f, PanelMorph.sourceContentScale(-1f), .001f)
+        assertEquals(0f, PanelMorph.surfaceAlpha(-1f), .001f)
+        assertEquals(0f, PanelMorph.sourceContentAlpha(2f), .001f)
+        assertEquals(.88f, PanelMorph.sourceContentScale(2f), .001f)
+        assertEquals(1f, PanelMorph.surfaceAlpha(2f), .001f)
+    }
 }

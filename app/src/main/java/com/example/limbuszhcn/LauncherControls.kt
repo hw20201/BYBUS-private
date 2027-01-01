@@ -5,6 +5,7 @@ import com.example.limbuszhcn.ui.theme.craftPress
 import com.example.limbuszhcn.ui.theme.neumorphicSurface
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -65,14 +66,15 @@ internal fun IconTile(icon: Glyph, accent: Boolean = false, modifier: Modifier =
 @Composable
 internal fun <T> SourceTabs(options: List<T>, selected: T, label: (T) -> String, description: String,
     onSelect: (T) -> Unit, trackColor: Color = C.Background) {
-    Row(Modifier.fillMaxWidth().guideTarget(description).height(IntrinsicSize.Min).clip(RoundedCornerShape(16.dp))
-        .background(trackColor).padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().guideTarget(description).height(IntrinsicSize.Min)
+        .background(trackColor, RoundedCornerShape(16.dp)).padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { option ->
             val active = option == selected
             val background by animateColorAsState(if (active) C.AccentSoft else trackColor, tween(180), label = "source background")
             val foreground by animateColorAsState(if (active) C.Accent else C.Muted, tween(180), label = "source label")
+            val shadowStrength by animateFloatAsState(if (active) .45f else 0f, tween(220), label = "source shadow")
             Box(Modifier.weight(1f).fillMaxHeight().guideTarget(label(option))
-                .then(if (active) Modifier.neumorphicSurface(background, 12.dp) else Modifier)
+                .neumorphicSurface(background, 12.dp, blurRadius = 4.dp, shadowOffset = 1.dp, strength = shadowStrength)
                 .craftPress(PressKind.Chip,shape=RoundedCornerShape(12.dp)).background(background, RoundedCornerShape(12.dp))
                 .selectable(active,remember { androidx.compose.foundation.interaction.MutableInteractionSource() },null,role=Role.Tab) { if (!active) onSelect(option) }
                 .semantics {

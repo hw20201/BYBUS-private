@@ -1,6 +1,8 @@
 package com.example.limbuszhcn
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -21,6 +30,7 @@ internal fun UpdateActionCard(
     message: String?, icon: Glyph, busy: Boolean, progress: Int? = null,
     failed: Boolean = false, description: String, progressDescription: String,
     horizontalPadding: Dp = 24.dp, action: String? = null, actionEnabled: Boolean = true,
+    frostedAction: Boolean = false,
     onAction: () -> Unit = {}, onCancel: (() -> Unit)? = null
 ) {
     Box(Modifier.fillMaxWidth().padding(start = horizontalPadding, end = horizontalPadding,
@@ -55,10 +65,17 @@ internal fun UpdateActionCard(
                     }
                 }
                 if (action != null) {
+                    val actionShape = RoundedCornerShape(16.dp)
                     FilledTonalButton(onClick = onAction, enabled = actionEnabled,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                            .then(if (frostedAction) frostedUpdateAction(actionShape) else Modifier),
+                        shape = actionShape,
+                        colors = if (frostedAction) ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = C.Accent,
+                            disabledContainerColor = Color.Transparent,
+                            disabledContentColor = C.Muted)
+                        else ButtonDefaults.filledTonalButtonColors(
                             containerColor = C.AccentSoft, contentColor = C.Accent)) {
                         Text(action)
                     }
@@ -66,4 +83,36 @@ internal fun UpdateActionCard(
             }
         }
     }
+}
+
+/** A thin diffuse tint and fine matte grain; labels stay sharp above the material. */
+@Composable
+private fun frostedUpdateAction(shape: RoundedCornerShape): Modifier {
+    val dark = C.Background.luminance() < .5f
+    val tint = C.Panel.copy(alpha = .5f)
+    val glow = Color.White.copy(alpha = if (dark) .06f else .46f)
+    val edge = C.Line.copy(alpha = .65f)
+    val grain = C.Muted.copy(alpha = .045f)
+    return Modifier.clip(shape).background(Brush.verticalGradient(listOf(glow, tint)), shape)
+        .border(BorderStroke(.5.dp, edge), shape).drawWithCache {
+            val step = 4.dp.toPx()
+            val points = mutableListOf<Offset>()
+            var row = 0
+            var y = step / 2
+            while (y < size.height) {
+                var column = 0
+                var x = step / 2
+                while (x < size.width) {
+                    val jitter = ((row * 17 + column * 11) % 7 - 3) * step / 12
+                    points.add(Offset(x + jitter, y + jitter / 2))
+                    column++
+                    x += step
+                }
+                row++
+                y += step
+            }
+            onDrawBehind {
+                drawPoints(points, PointMode.Points, grain, strokeWidth = .45.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
 }
