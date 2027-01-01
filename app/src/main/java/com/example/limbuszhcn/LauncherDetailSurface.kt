@@ -110,7 +110,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         Column(Modifier.fillMaxWidth().height(contentHeight)) {
             Column(Modifier.fillMaxWidth().draggable(rememberDraggableState { drag.drag(it) },
                 Orientation.Vertical, startDragImmediately = drag.offset > 0,
-                onDragStarted = { drag.stop() }, onDragStopped = settleDrag)) {
+                onDragStarted = { drag.stop() }, onDragStopped = { velocity -> settleDrag(velocity) })) {
                 Box(Modifier.fillMaxWidth().height(if (compact) 12.dp else 22.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(C.Line)
                         .semantics { contentDescription = "下拉关闭面板" })

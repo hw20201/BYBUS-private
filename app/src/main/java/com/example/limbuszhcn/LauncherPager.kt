@@ -250,7 +250,8 @@ internal fun ColumnScope.LauncherPager(
                                 {},{},{},{},{},{},quick=true)
                             !migrationAllowed && com.example.limbuszhcn.migration.MigrationModel.currentState()?.busy!=true &&
                                 com.example.limbuszhcn.migration.MigrationModel.currentState()?.done!=true -> MigrationUnavailable()
-                            else -> host.MigrationWorkspace(front,migrationAllowed,onMigrated,close)
+                            else -> host.MigrationWorkspace(front=front,allowed=migrationAllowed,
+                                onFinished=onMigrated,leave=close)
                         }
                     }
                 }
