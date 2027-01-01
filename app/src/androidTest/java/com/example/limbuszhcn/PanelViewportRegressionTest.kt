@@ -2,6 +2,7 @@ package com.example.limbuszhcn
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -468,8 +469,9 @@ class PanelViewportRegressionTest {
                 drawRect(Color.White)
                 drawRect(Color.Black, size = Size(size.width / 2, 100.dp.toPx()))
                 // A black block deep inside the pill: both the frosted backdrop
-                // and the bent sample at the rim stay dark.
-                drawRect(Color.Black, Offset(0f, 240.dp.toPx()), Size(size.width, 40.dp.toPx()))
+                // and the bent sample at the rim stay dark, while the gutter outside
+                // the pill stays white and untouched.
+                drawRect(Color.Black, Offset(30.dp.toPx(), 240.dp.toPx()), Size(240.dp.toPx(), 40.dp.toPx()))
             }
         }
         val pixels = compose.onNodeWithTag("glass-probe").screenshot("glass-contrast")
@@ -481,6 +483,25 @@ class PanelViewportRegressionTest {
         val outside = value(298, 240)
         assertTrue("Lens should bend the black block inward at the rim: $rim vs $outside",
             rim < .4f && outside > .9f)
+    }
+
+    @Test fun floatingGlassFaceHasNoDarkInnerBandOrBrightRectangle() {
+        compose.setContent {
+            LimbusZhCNTheme {
+                Box(Modifier.requiredSize(240.dp, 96.dp).background(Color.White)) {
+                    Box(Modifier.fillMaxSize().padding(16.dp).testTag("glass-face").glassFinish())
+                }
+            }
+        }
+        val pixels = compose.onNodeWithTag("glass-face").screenshot("glass-face")
+        val x = pixels.width / 2
+        var prior = pixels[x, 2].red
+        for (y in 3 until pixels.height - 2) {
+            val value = pixels[x, y].red
+            assertTrue("Glass face jumped at $y: $prior -> $value", kotlin.math.abs(value - prior) < .04f)
+            assertTrue("Glass face darkened inside its rim at $y: $value", value > .9f)
+            prior = value
+        }
     }
 
     @Test fun shellClipsTouchToMovingRoundedBoundsWithoutReflowingText() {

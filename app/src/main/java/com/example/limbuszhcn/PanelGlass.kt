@@ -10,17 +10,25 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -36,6 +44,10 @@ private val glassBlurRadius = 8.dp
  * glass (LiquidGlassStyle.pill): a translucent tinted face, a bright upper
  * rim and a soft lower highlight. The backdrop behind it is blurred and
  * refracted by [rememberPanelEffect]; the label stays outside the filter.
+ *
+ * The drop shadow is drawn only outside the rounded outline. The platform
+ * elevation shadow is visible under a translucent face as a dark inner band
+ * with a rectangular hole, so it cannot be used here.
  */
 @Composable
 internal fun Modifier.glassFinish(): Modifier {
@@ -49,14 +61,35 @@ internal fun Modifier.glassFinish(): Modifier {
         else -> Color(0xFFF4F4F4).copy(alpha = .576f)
     }
     val face = Brush.verticalGradient(listOf(
-        Color.White.copy(alpha = if (opaque) 0f else if (dark) .12f else .45f),
+        Color.White.copy(alpha = if (opaque) .30f else if (dark) .12f else .45f),
         tint, tint,
-        Color.White.copy(alpha = if (opaque) 0f else if (dark) .08f else .22f)))
+        Color.White.copy(alpha = if (opaque) .20f else if (dark) .08f else .22f)))
     val rim = Brush.verticalGradient(listOf(
         Color.White.copy(alpha = if (dark) .62f else .98f),
         Color.White.copy(alpha = if (dark) .20f else .46f),
         Color.White.copy(alpha = if (dark) .42f else .80f)))
-    return shadow(6.dp, shape, clip = true).background(face, shape).border(1.dp, rim, shape)
+    val shadowColor = if (dark) Color.Black.copy(alpha = .45f) else Color.Black.copy(alpha = .16f)
+    return drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
+        val corner = glassRadius.toPx()
+        val blur = 14.dp.toPx()
+        val offsetY = 5.dp.toPx()
+        val stroke = 1.dp.toPx()
+        val paint = Paint().apply { isAntiAlias = true; color = surface.toArgb() }
+        onDrawWithContent {
+            clipPath(path, ClipOp.Difference) {
+                drawIntoCanvas { canvas ->
+                    paint.setShadowLayer(blur, 0f, offsetY, shadowColor.toArgb())
+                    canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner, corner, paint)
+                    paint.clearShadowLayer()
+                }
+            }
+            drawOutline(outline, face)
+            drawOutline(outline, rim, style = Stroke(stroke))
+            drawContent()
+        }
+    }
 }
 
 /**
@@ -140,7 +173,7 @@ half4 main(float2 p) {
     float2 q = clamp(p + inward * bend, float2(0.5), viewport - 0.5);
     half4 glass = page.eval(q);
     half luma = dot(glass.rgb, half3(0.2126, 0.7152, 0.0722));
-    glass.rgb = mix(half3(luma), glass.rgb, 1.35) * 1.04;
+    glass.rgb = mix(half3(luma), glass.rgb, 1.35);
     return glass;
 }
 """

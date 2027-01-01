@@ -48,8 +48,9 @@ build.463 的上沿模糊把越界采样固定到首行，少量字形像素会�
 
 ## build.466 浮空面板、按钮阴影衔接与 FlowCat 参考
 
-- 面板从按钮原位长成四边留白的浮空面板：宽度沿用 `LauncherLayout.panelWidth`（手机为窗口宽减 48 dp），在安全区内上下各留至少 16 dp 并居中，不再贴住底部边缘。
+- 面板从按钮原位长成四边留白的浮空面板：宽度沿用 `LauncherLayout.panelWidth`（手机为窗口宽减 32 dp，两侧各留 16 dp），在安全区内上下各留至少 16 dp 并居中，不再贴住底部边缘。
 - 形变外壳在缩放裁切层之外绘制与首页胶囊相同的双层软阴影（`SoftRelief.kt`），按进度与面板投影交接。到达胶囊端点时阴影与首页胶囊完全一致，因此收回时不再先消失再出现。
 - 上沿改为 FlowCat Prism UI `FloatingHeader` 的连续渐隐：前 50% 保持 90% 底色，后 50% 按 8 段 `Curves.easeInOut` 淡出，覆盖完整 32 dp 渐变区；移除上沿模糊采样与标题下方的分隔线。参考文件为 FlowCat 的 `plugins/prism_ui/lib/sheet_header.dart`。
 - 悬浮操作栏参考 FlowCat 的 `LiquidGlassStyle.pill`（`plugins/prism_ui/lib/liquid_glass.dart`）：半透明着色面、上亮下柔的边缘高光；背景先用系统高斯模糊在圆角蒙版内模糊，再由运行时着色器做边缘折射与轻微增饱和。Android 12 仅使用圆角蒙版模糊，Android 8–11 使用高遮盖率底色。按钮文字和点击反馈始终在滤镜之外。
+- 平台 elevation 阴影在半透明面容下方会透出为暗色内带和中间亮矩形，因此悬浮玻璃的投影改为只用 `setShadowLayer` 画在圆角轮廓之外，面内不再出现矩形或暗边。
 - 形变外观另参考 Glasmio（`glasmio-glass` 与 `glasmio-ui`）的玻璃控件和菜单从锚点长成浮空面板的设计；本项目沿用自身的轻量外壳和 RenderEffect 管线，未引入 Glasmio 依赖。
