@@ -35,7 +35,8 @@ internal class PanelMorphTransition {
 
     fun returnToCapsule() {
         if (closing) return
-        exitVelocity = presentation.velocity
+        // A back press during entry must not keep expanding the panel.
+        exitVelocity = presentation.velocity.coerceAtMost(0f)
         exit = Exit.Capsule
     }
 

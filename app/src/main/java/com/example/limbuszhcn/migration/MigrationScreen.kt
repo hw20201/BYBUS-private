@@ -5,6 +5,7 @@ import com.example.limbuszhcn.guideTarget
 import android.text.format.Formatter
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,10 +34,32 @@ import com.example.limbuszhcn.IconTile
 import com.example.limbuszhcn.LauncherGlyph
 import com.example.limbuszhcn.LocalMigrationAction
 import com.example.limbuszhcn.PanelScrollRegion
+import com.example.limbuszhcn.WorkspaceTitle
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
-/** Presentation only: source ownership, copying and recovery stay in MigrationModel. */
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MigrationViewport(embedded: Boolean, modifier: Modifier,
+    scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+        PanelScrollRegion(modifier, scrollState = scroll,
+            viewportModifier = Modifier.testTag("migration-scroll-viewport"),
+            background = if (embedded) C.Panel else C.Background,
+            contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
+}
+
+@Composable
+internal fun MigrationUnavailable(embedded: Boolean = false) {
+    // Even this single message can exceed the remaining height in split screen.
+    MigrationViewport(embedded, Modifier.fillMaxSize()) {
+        if (!embedded) WorkspaceTitle(Glyph.Folder, "数据迁移")
+        com.example.limbuszhcn.DetailCard { Text("请先结束游戏或等待当前操作完成。") }
+    }
+}
+
+/** Presentation only: source ownership, copying and recovery stay in MigrationModel. */
 @Composable
 internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefresh: () -> Unit,
     onMigrate: () -> Unit, onSelectFile: () -> Unit, onOpenLegacy: () -> Unit, onFinish: () -> Unit,
@@ -69,45 +92,39 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!quick) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation = 180f,
                             modifier = Modifier.clip(CircleShape).background(C.Panel))
-                        com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder, "数据迁移", Modifier.weight(1f)) {
+                        WorkspaceTitle(Glyph.Folder, "数据迁移", Modifier.weight(1f)) {
                             refresh()
                         }
                     }
                 }
-                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                    val scroll = rememberScrollState()
-                    LaunchedEffect(state.busy, state.done, state.failed, state.pending, state.operation, exporting) {
-                        scroll.scrollTo(0)
-                    }
-                    PanelScrollRegion(Modifier.fillMaxWidth().weight(1f), scrollState = scroll, progressiveBlur = true,
-                        viewportModifier = Modifier.testTag("migration-scroll-viewport"),
-                        background = if (embedded) C.Panel else C.Background,
-                        contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (state.busy || state.done) {
-                            MigrationTransferCard(state, onFinish, onCancelExport, onCancelRootImport)
-                        } else {
-                            if (!state.pending) SourceTabs(listOf(false, true), exporting,
-                                { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
-                            if (!state.pending) FullGameCard(state, exporting, if (exporting) onExportGame else onImportGame)
-                            if (state.failed) MigrationFailure(state)
-                            state.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                            if (state.pending) {
-                                LegacySourceCard(state, onMigrate, onOpenLegacy)
-                            } else if (wide) {
-                                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    ResourceActionCard(state, exporting, if (exporting) onExport else onSelectFile,
-                                        Modifier.weight(1f).fillMaxHeight(), stretch = true)
-                                    if (exporting) MigrationSteps(true, Modifier.weight(1f).fillMaxHeight())
-                                    else RootResourceCard(onRootImport, Modifier.weight(1f).fillMaxHeight(), stretch = true)
-                                }
-                            } else {
-                                ResourceActionCard(state, exporting, if (exporting) onExport else onSelectFile)
-                                if (!exporting) RootResourceCard(onRootImport)
-                                MigrationSteps(exporting)
+                val scroll = rememberScrollState()
+                LaunchedEffect(state.busy, state.done, state.failed, state.pending, state.operation, exporting) {
+                    scroll.scrollTo(0)
+                }
+                MigrationViewport(embedded, Modifier.fillMaxWidth().weight(1f), scroll) {
+                    if (state.busy || state.done) {
+                        MigrationTransferCard(state, onFinish, onCancelExport, onCancelRootImport)
+                    } else {
+                        if (!state.pending) SourceTabs(listOf(false, true), exporting,
+                            { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
+                        if (!state.pending) FullGameCard(state, exporting, if (exporting) onExportGame else onImportGame)
+                        if (state.failed) MigrationFailure(state)
+                        state.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        if (state.pending) {
+                            LegacySourceCard(state, onMigrate, onOpenLegacy)
+                        } else if (wide) {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                ResourceActionCard(state, exporting, if (exporting) onExport else onSelectFile,
+                                    Modifier.weight(1f).fillMaxHeight(), stretch = true)
+                                if (exporting) MigrationSteps(true, Modifier.weight(1f).fillMaxHeight())
+                                else RootResourceCard(onRootImport, Modifier.weight(1f).fillMaxHeight(), stretch = true)
                             }
-                            if (!state.pending && !exporting && state.hasLegacy) LegacySourceCard(state, onMigrate, onOpenLegacy)
+                        } else {
+                            ResourceActionCard(state, exporting, if (exporting) onExport else onSelectFile)
+                            if (!exporting) RootResourceCard(onRootImport)
+                            MigrationSteps(exporting)
                         }
+                        if (!state.pending && !exporting && state.hasLegacy) LegacySourceCard(state, onMigrate, onOpenLegacy)
                     }
                 }
             }
@@ -130,8 +147,9 @@ private fun RootResourceCard(onImport: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun MigrationPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    com.example.limbuszhcn.WorkspaceSheet(modifier) {
+private fun MigrationPanel(modifier: Modifier = Modifier, highlighted: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit) {
+    com.example.limbuszhcn.WorkspaceSheet(modifier, highlighted = highlighted) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
     }
 }
@@ -170,21 +188,19 @@ private fun LegacySourceCard(state: MigrationState, onMigrate: () -> Unit, onOpe
 
 @Composable
 private fun FullGameCard(state: MigrationState, exporting: Boolean, action: () -> Unit) {
-    Surface(shape = RoundedCornerShape(22.dp), color = C.AccentSoft, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile(Glyph.Apps, accent = true)
-                Column(Modifier.weight(1f)) {
-                    Text("完整游戏", style = MaterialTheme.typography.titleMedium, color = C.OnAccentSoft)
-                    Text("原版安装包与资源", style = MaterialTheme.typography.bodyMedium, color = C.OnAccentSoft)
-                }
+    MigrationPanel(Modifier.testTag("migration-full-game-card"), highlighted = true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconTile(Glyph.Apps, accent = true)
+            Column(Modifier.weight(1f)) {
+                Text("完整游戏", style = MaterialTheme.typography.titleMedium)
+                Text("原版安装包与资源", style = MaterialTheme.typography.bodyMedium)
             }
-            Text(if (exporting) "保留原版签名，不含账号、Mod 和 归途巴士 设置。"
-                else "恢复到独立副本，桌面原版保持不变。进入游戏后需登录。",
-                style = MaterialTheme.typography.bodyMedium, color = C.OnAccentSoft)
-            MigrationPrimaryButton(if (exporting) "整体导出" else "导入完整游戏", action,
-                if (exporting) Glyph.Export else Glyph.Folder, !exporting || state.canExport)
         }
+        Text(if (exporting) "保留原版签名，不含账号、Mod 和 归途巴士 设置。"
+            else "恢复到独立副本，桌面原版保持不变。进入游戏后需登录。",
+            style = MaterialTheme.typography.bodyMedium)
+        MigrationPrimaryButton(if (exporting) "整体导出" else "导入完整游戏", action,
+            if (exporting) Glyph.Export else Glyph.Folder, !exporting || state.canExport)
     }
 }
 

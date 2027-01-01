@@ -1,9 +1,13 @@
 package com.example.limbuszhcn
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +20,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.layout
@@ -29,13 +35,16 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.limbuszhcn.container.ContainerStatus
 import com.example.limbuszhcn.migration.MigrationScreen
 import com.example.limbuszhcn.migration.MigrationState
+import com.example.limbuszhcn.selfupdate.AppUpdateState
 import com.example.limbuszhcn.translation.SourceState
 import com.example.limbuszhcn.translation.TranslationSource
 import com.example.limbuszhcn.translation.TranslationSources
 import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +57,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PanelViewportRegressionTest {
     @get:Rule val compose = createComposeRule()
+
+    // Save the very frame being asserted. Gradle pulls this directory off the
+    // emulator before uninstalling the app. No storage permission is needed.
+    private fun SemanticsNodeInteraction.screenshot(name: String): PixelMap {
+        val image = captureToImage()
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { output ->
+            val directory = File(output, "panel-screenshots")
+            check(directory.isDirectory || directory.mkdirs())
+            File(directory, "$name.png").outputStream().use {
+                check(image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        return image.toPixelMap()
+    }
 
     @Test fun migrationImportAndExportKeepTheWholeLastParagraphReachable() {
         var refreshes = 0
@@ -63,6 +86,11 @@ class PanelViewportRegressionTest {
         assertTrue("Refresh must share the fixed header and leave the tabs their full row",
             icon.right <= close.left && icon.top < close.bottom && icon.bottom > close.top &&
                 icon.width >= 48.dp && icon.bottom <= tabs.top)
+        val card = compose.onNodeWithTag("migration-full-game-card").getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithText("完整游戏", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Tabs and the highlighted card need separate, full-height rows",
+            tabs.height >= 48.dp && card.top >= tabs.bottom + 12.dp && heading.top >= card.top + 19.dp)
+        compose.onNodeWithTag(PanelHost).screenshot("migration-import")
         refresh.assertIsEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, refreshes) }
         assertFullText(compose.onNodeWithText("完整游戏", useUnmergedTree = true), MigrationViewport)
@@ -109,9 +137,9 @@ class PanelViewportRegressionTest {
             sources = listOf(selected) + (1..3).map { index ->
                 TranslationSource("local-viewport-$index", "自定义汉化源 $index")
             }, message = TranslationTail, officialDownloadTimes = mapOf(1L to 1L)))
-        showCompactPanel("translation", footer = {
+        showCompactPanel("translation", footer = { {
             TranslationUpdateControls(state, { checks++ })
-        }) {
+        } }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
 
@@ -140,14 +168,16 @@ class PanelViewportRegressionTest {
     @Test fun translationUpdateStaysAboveTheBottomInsetOnTallPanels() {
         val state = LauncherUiState(container = ContainerStatus(true, true, ""))
         var checks = 0
-        showCompactPanel("translation", height = 640.dp, footer = {
+        showCompactPanel("translation", height = 640.dp, footer = { {
             TranslationUpdateControls(state, { checks++ })
-        }) {
+        } }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
         val button = compose.onNodeWithText(UpdateAction)
         val initial = button.getBoundsInRoot()
+        compose.onNodeWithTag(PanelHost).screenshot("translation-start")
         scrollToEdge(DetailViewport, end = true)
+        compose.onNodeWithTag(PanelHost).screenshot("translation-end")
         assertFullText(compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true), DetailViewport)
         assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), MorphShell)
         assertEquals(initial, button.getBoundsInRoot())
@@ -162,9 +192,9 @@ class PanelViewportRegressionTest {
     @Test fun shortTranslationWindowScrollsTheActionIntoViewWithoutCoveringTheLastRow() {
         val state = LauncherUiState(container = ContainerStatus(true, true, ""))
         var checks = 0
-        showCompactPanel("translation", height = 340.dp, footer = {
+        showCompactPanel("translation", height = 340.dp, footer = { {
             TranslationUpdateControls(state, { checks++ })
-        }) {
+        } }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
         val button = compose.onNodeWithText(UpdateAction)
@@ -182,9 +212,9 @@ class PanelViewportRegressionTest {
             stage = "检查汉化包更新", busy = true, message = "正在检查汉化包",
             workProgress = WorkProgress(1, 2)))
         var retries = 0
-        showCompactPanel("translation", footer = {
+        showCompactPanel("translation", footer = { {
             TranslationUpdateControls(state) { retries++ }
-        }) {
+        } }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
         compose.onNodeWithContentDescription("汉化更新进度").assertIsDisplayed()
@@ -197,6 +227,7 @@ class PanelViewportRegressionTest {
         compose.onNodeWithText(failure, useUnmergedTree = true).assertIsDisplayed()
         val after = glass.getBoundsInRoot()
         assertTrue("Feedback must grow upward", after.bottom == before.bottom && after.top < before.top)
+        compose.onNodeWithTag(PanelHost).screenshot("translation-retry")
         val last = compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true)
         assertFullText(last, DetailViewport)
         assertTrue(last.getBoundsInRoot().bottom < after.top)
@@ -205,13 +236,171 @@ class PanelViewportRegressionTest {
         compose.runOnIdle { assertEquals(1, retries) }
     }
 
+    @Test fun applicationUpdateKeepsCancelVisibleAboveScrollingNotes() {
+        var cancelled = 0
+        val state = AppUpdateState(1L, busy = true, progress = 46, message = "正在下载更新，请保持网络连接。".repeat(8))
+        showCompactPanel("app-update", footer = { {
+            AppUpdateControls(state, LauncherUiState(), {}, {}, { cancelled++ })
+        } }) {
+            Box(Modifier.height(820.dp))
+            Text("更新说明末行")
+        }
+        val cancel = compose.onNodeWithContentDescription("取消更新")
+        val initial = cancel.getBoundsInRoot()
+        val glass = compose.onNodeWithContentDescription("应用更新操作")
+        val viewport = compose.onNodeWithTag(DetailViewport).getBoundsInRoot()
+        assertTrue("The list extends behind the action", glass.getBoundsInRoot().bottom < viewport.bottom)
+        scrollToEdge(DetailViewport, end = true)
+        assertEquals(initial, cancel.getBoundsInRoot())
+        assertTrue(compose.onNodeWithText("更新说明末行").getBoundsInRoot().bottom < glass.getBoundsInRoot().top)
+        compose.onNodeWithText("46%", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("应用更新进度").assertIsDisplayed()
+        compose.onNodeWithTag(PanelHost).screenshot("app-update")
+        cancel.assertIsDisplayed().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, cancelled) }
+    }
+
+    @Test fun projectActionStaysFixedAndReleasesItsSpaceWhenRemoved() {
+        var selected by mutableStateOf(false)
+        showCompactPanel("project", footer = {
+            if (selected) null else ({
+                UpdateActionCard(null, Glyph.Translation, busy = false, description = "选择汉化源",
+                    progressDescription = "", action = "使用此汉化源", onAction = { selected = true })
+            })
+        }) {
+            Box(Modifier.height(820.dp))
+            Text("项目说明末行")
+        }
+        val action = compose.onNodeWithText("使用此汉化源")
+        val initial = action.getBoundsInRoot()
+        scrollToEdge(DetailViewport, end = true)
+        assertEquals(initial, action.getBoundsInRoot())
+        val last = compose.onNodeWithText("项目说明末行")
+        val before = last.getBoundsInRoot().bottom
+        assertTrue(before < initial.top)
+        action.performTouchInput { click() }
+        action.assertDoesNotExist()
+        scrollToEdge(DetailViewport, end = true)
+        assertTrue("Remove the entire footer reservation", last.getBoundsInRoot().bottom > before + 48.dp)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun holdingThePanelInADragKeepsTheHeaderBlur() {
+        showCompactPanel("tools") {
+            Canvas(Modifier.fillMaxWidth().height(900.dp)) {
+                drawRect(Color.White)
+                drawRect(Color.Black, size = Size(size.width / 2, size.height))
+            }
+        }
+        val viewport = compose.onNodeWithTag(DetailViewport)
+        val density = compose.density
+        val y = with(density) { 12.dp.roundToPx() }
+        fun assertBlur(name: String) {
+            val pixels = viewport.screenshot(name)
+            val middle = pixels.width / 2
+            // Both pixels are in the black half. Only the near one can sample
+            // white across the divider. The header scrim covers both equally.
+            val bleed = pixels[middle - 2, y].red - pixels[middle / 2, y].red
+            assertTrue("Expected active blur across the divider, got $bleed", bleed > .05f)
+        }
+        // Clear the panel's content padding, then check the same header during a held drag.
+        scrollBy(DetailViewport, with(density) { 100.dp.toPx() })
+        assertBlur("header-rest")
+        val initial = viewport.getBoundsInRoot()
+        val handle = compose.onNodeWithContentDescription("下拉关闭面板")
+        handle.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 32.dp.toPx()), delayMillis = 100L)
+        }
+        compose.waitForIdle()
+        assertTrue("Panel must actually move", viewport.getBoundsInRoot().top > initial.top)
+        assertBlur("header-drag")
+        handle.performTouchInput { up() }
+    }
+
+    @Test fun headerFadesInFromOnePixelAndClearsAtTheOrigin() {
+        compose.setContent {
+            PanelScrollRegion(Modifier.requiredSize(240.dp, 300.dp),
+                viewportModifier = Modifier.testTag(DetailViewport), background = Color.White,
+                contentPadding = PaddingValues(0.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(720.dp)) { drawRect(Color.Black) }
+            }
+        }
+        val viewport = compose.onNodeWithTag(DetailViewport)
+        fun PixelMap.sample(y: Int): Float {
+            // Interpolate between pixel centres, including at fractional densities.
+            val position = with(compose.density) { y.dp.toPx() } - .5f
+            val row = position.toInt()
+            val a = this[width / 2, row].red
+            val b = this[width / 2, row + 1].red
+            return a + (position - row) * (b - a)
+        }
+        val full = with(compose.density) { 32.dp.toPx() }
+        assertTrue(viewport.screenshot("fade-start").sample(2) < .01f)
+        scrollBy(DetailViewport, 1f)
+        assertTrue("No opaque first-frame scrim", viewport.screenshot("fade-first-pixel").sample(2) < .05f)
+        scrollBy(DetailViewport, full / 2 - 1f)
+        assertEquals(.45f, viewport.screenshot("fade-half").sample(2), .05f)
+        scrollBy(DetailViewport, full / 2)
+        val pixels = viewport.screenshot("fade-full")
+        assertEquals(.90f, pixels.sample(2), .03f)
+        // A linear fade has the same midpoint but different shoulders.
+        assertEquals(.78f, pixels.sample(10), .05f)
+        assertEquals(.45f, pixels.sample(12), .05f)
+        assertEquals(.12f, pixels.sample(14), .05f)
+        assertTrue(pixels.sample(20) < .01f)
+        scrollToEdge(DetailViewport, end = false)
+        assertTrue(viewport.screenshot("fade-return").sample(2) < .01f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun translationGlassRefractsOnlyTheScrollingStripeInsideTheButton() {
+        val state = LauncherUiState(container = ContainerStatus(true, true, ""))
+        compose.setContent {
+            LimbusZhCNTheme {
+                PanelScrollRegion(Modifier.requiredSize(300.dp, 316.dp),
+                    viewportModifier = Modifier.testTag(DetailViewport), background = Color.White,
+                    contentPadding = PaddingValues(0.dp), footerInset = 24.dp,
+                    glassFooter = { TranslationUpdateControls(state) {} }) {
+                    Canvas(Modifier.fillMaxWidth().height(720.dp)) {
+                        drawRect(Color.White)
+                        drawRect(Color.Black, Offset(0f, 360.dp.toPx()), Size(size.width, 7.dp.toPx()))
+                    }
+                }
+            }
+        }
+        val viewport = compose.onNodeWithTag(DetailViewport)
+        val button = compose.onNodeWithContentDescription("汉化更新操作")
+        val initial = button.getBoundsInRoot()
+        val top = initial.top - viewport.getBoundsInRoot().top
+        val density = compose.density
+        // Put the stripe 9dp below the measured rim. At 4dp only a working
+        // lens can see it. An unfiltered control column stays in the gutter.
+        scrollBy(DetailViewport, with(density) { (360.dp - top - 9.dp).toPx() })
+        val stripe = viewport.screenshot("button-stripe")
+        scrollBy(DetailViewport, with(density) { 48.dp.toPx() })
+        val clear = viewport.screenshot("button-clear")
+        assertEquals(initial, button.getBoundsInRoot())
+        val rim = with(density) { (top + 4.dp).roundToPx() }
+        val gutter = with(density) { 8.dp.roundToPx() }
+        val line = with(density) { (top + 12.dp).roundToPx() }
+        assertTrue("Stripe must cross the gutter", clear[gutter, line].red - stripe[gutter, line].red > .8f)
+        assertEquals("No refraction outside the button", clear[gutter, rim].red, stripe[gutter, rim].red, .03f)
+        val x = stripe.width / 2
+        val contrast = clear[x, rim].red - stripe[x, rim].red
+        assertTrue("Expected the stripe through the glass rim, contrast=$contrast", contrast > .12f)
+    }
+
     @Test
     @SdkSuppress(minSdkVersion = 33)
     fun glassDoesNotStretchTheFirstRowOrFoldEitherButtonRim() {
+        var progress by mutableStateOf(1f)
         compose.setContent {
             val effect = with(LocalDensity.current) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), blurTop = true)
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = progress)
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("row-probe").graphicsLayer {
                 renderEffect = effect
@@ -233,7 +422,7 @@ class PanelViewportRegressionTest {
                 }
             }
         }
-        val pixels = compose.onNodeWithTag("row-probe").captureToImage().toPixelMap()
+        val pixels = compose.onNodeWithTag("row-probe").screenshot("rows-full")
         fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
         val firstRow = value(50, 2)
         assertTrue("The first row must not streak down the viewport: $firstRow", firstRow > .88f)
@@ -252,6 +441,12 @@ class PanelViewportRegressionTest {
             val delta = value(150, far) - value(150, near)
             assertTrue("Rows must progress inward from $near to $far: $delta", delta > .09f)
         }
+        compose.runOnIdle { progress = with(compose.density) { 1f / 32.dp.toPx() } }
+        val first = compose.onNodeWithTag("row-probe").screenshot("rows-first-pixel")
+        val firstEdge = first[first.width / 2, 2 * first.height / 300].red
+        assertTrue("One pixel must not trigger the full bend: $firstEdge vs $edge", firstEdge < .14f)
+        assertEquals("The button must stay independent of header progress", upper,
+            first[first.width / 2, 238 * first.height / 300].red, .02f)
     }
 
     @Test
@@ -261,7 +456,7 @@ class PanelViewportRegressionTest {
             val density = LocalDensity.current
             val effect = with(density) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), blurTop = true)
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = 1f)
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("glass-probe").graphicsLayer {
                 renderEffect = effect
@@ -272,7 +467,7 @@ class PanelViewportRegressionTest {
                 drawRect(Color.Black, Offset(0f, 245.dp.toPx()), Size(size.width, 7.dp.toPx()))
             }
         }
-        val pixels = compose.onNodeWithTag("glass-probe").captureToImage().toPixelMap()
+        val pixels = compose.onNodeWithTag("glass-probe").screenshot("glass-contrast")
         fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
         fun bleed(y: Int) = (144..149).map { value(it, y) }.average()
         val top = bleed(2)
@@ -368,13 +563,9 @@ class PanelViewportRegressionTest {
         val transition = morphTransition()
         var home = 0
         var page = 0
-        var effects = false
         showCompactPanel("migration", transition, onHome = { home++ }) {
-            val enabled = LocalPanelEffectsEnabled.current
-            androidx.compose.runtime.SideEffect { effects = enabled }
             Box(Modifier.fillMaxSize().clickable { page++ })
         }
-        compose.runOnIdle { assertTrue(effects) }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("关闭面板").performClick()
         compose.mainClock.advanceTimeBy(48)
@@ -387,7 +578,6 @@ class PanelViewportRegressionTest {
         }
         compose.runOnIdle {
             assertTrue(transition.closing && transition.ownsSource)
-            assertFalse(effects)
             assertEquals(0, page)
             assertEquals("The home screen should receive both new touches", 2, home)
         }
@@ -470,7 +660,7 @@ class PanelViewportRegressionTest {
         onDismiss: () -> Unit = {},
         onHome: (() -> Unit)? = null,
         height: Dp = 480.dp,
-        footer: @Composable (String) -> Unit = {},
+        footer: (String) -> (@Composable () -> Unit)? = { null },
         content: @Composable (String) -> Unit
     ) {
         compose.mainClock.autoAdvance = autoAdvance

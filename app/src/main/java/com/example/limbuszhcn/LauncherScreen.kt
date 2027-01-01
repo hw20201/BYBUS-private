@@ -297,19 +297,27 @@ internal fun LauncherScreen(
             val usableWidth=(maxWidth-homeInsets.calculateLeftPadding(direction)-homeInsets.calculateRightPadding(direction)).value.coerceAtLeast(1f)
             val usableHeight=(maxHeight-homeInsets.calculateTopPadding()-homeInsets.calculateBottomPadding()).value.coerceAtLeast(1f)
             val layout=LauncherLayout.calculate(usableWidth,usableHeight,LocalDensity.current.fontScale)
-            val footer: @Composable (String) -> Unit = { active -> when (active) {
-                "app-update" -> if (appUpdateState.publicChannel) AppUpdateControls(appUpdateState, state, onDownloadAppUpdate, onInstallAppUpdate, onCancelAppUpdate, layout.detailPadding.dp)
-                "translation" -> TranslationUpdateControls(state, {
-                    val selected = state.sources.selected
-                    if (selected.kind == "ai" && (selected.independent || selected.baseId != null && selected.baseId != "zero"))
-                        openAiEntries(selected.id)
-                    else if (selected.kind == "ai") onUpdate() else confirmation = ConfirmedOperation.Translation
-                })
-                "project" -> if (!state.sources.selected.isOfficial) UpdateActionCard(null, Glyph.Translation,
-                    busy = false, description = "选择都市零协会汉化", progressDescription = "",
-                    horizontalPadding = layout.detailPadding.dp, action = "使用此汉化源",
-                    actionEnabled = !state.busy, onAction = { confirmZeroSource = true })
-            } }
+            val footer: (String) -> (@Composable () -> Unit)? = { active ->
+                when (active) {
+                    "app-update" -> if (appUpdateState.publicChannel) ({
+                        AppUpdateControls(appUpdateState, state, onDownloadAppUpdate, onInstallAppUpdate, onCancelAppUpdate)
+                    }) else null
+                    "translation" -> ({
+                        TranslationUpdateControls(state) {
+                            val selected = state.sources.selected
+                            if (selected.kind == "ai" && (selected.independent || selected.baseId != null && selected.baseId != "zero"))
+                                openAiEntries(selected.id)
+                            else if (selected.kind == "ai") onUpdate() else confirmation = ConfirmedOperation.Translation
+                        }
+                    })
+                    "project" -> if (!state.sources.selected.isOfficial) ({
+                        UpdateActionCard(null, Glyph.Translation, busy = false,
+                            description = "选择都市零协会汉化", progressDescription = "", action = "使用此汉化源",
+                            actionEnabled = !state.busy, onAction = { confirmZeroSource = true })
+                    }) else null
+                    else -> null
+                }
+            }
             val body: @Composable (String) -> Unit = { active ->
                 if (active == NetworkPartner.PAGE) {
                     PartnerPage()

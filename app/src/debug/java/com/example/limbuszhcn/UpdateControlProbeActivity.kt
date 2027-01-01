@@ -49,11 +49,11 @@ class UpdateControlProbeActivity : ComponentActivity() {
                         val layout = LauncherLayout.calculate(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
                         Text("更新控件渲染 · 不执行下载或安装", Modifier.padding(24.dp), style = MaterialTheme.typography.bodySmall)
                         LauncherDetailSurface(layout, if (translation) "translation" else "app-update", onDismiss = { finish() },
-                            footer = {
+                            footer = { {
                                 if (translation) TranslationUpdateControls(launcher, {})
                                 else AppUpdateControls(state, launcher, {}, {},
-                                    { state = state.copy(busy = false, progress = null, message = "已取消，可重试") }, layout.detailPadding.dp)
-                            }) {
+                                    { state = state.copy(busy = false, progress = null, message = "已取消，可重试") })
+                            } }) {
                             if (translation) TranslationSourcesPane(launcher, TranslationActions(), onAi = {}) else AppUpdatesPane(state, {
                                 scope.launch {
                                     state = state.copy(busy = true, checking = true, message = "正在检查版本")

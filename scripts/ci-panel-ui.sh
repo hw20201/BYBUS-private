@@ -68,7 +68,23 @@ adb shell settings put global window_animation_scale 1
 adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1
 adb logcat -c
+result=0
 bash gradlew :app:connectedDebugAndroidTest -PuiInstrumentation=true \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest \
   --max-workers=2 -Dorg.gradle.jvmargs='-Xmx3g -Dfile.encoding=UTF-8' \
-  -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt"
+  -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt" || result=$?
+
+# Preserve the failing frame as well as the successful ones. Copy only our
+# synthetic panel fixtures from Gradle's device-specific output directory.
+screenshots="$evidence/screenshots"
+mkdir -p "$screenshots"
+output=app/build/outputs/connected_android_test_additional_output
+if [ -d "$output" ]; then
+  find "$output" -type f -path '*/panel-screenshots/*.png' -exec cp -t "$screenshots" {} +
+fi
+if [ "$result" -ne 0 ]; then exit "$result"; fi
+for frame in migration-import translation-start translation-end translation-retry app-update \
+             header-rest header-drag fade-start fade-first-pixel fade-half fade-full fade-return \
+             button-stripe button-clear rows-full rows-first-pixel glass-contrast; do
+  test -s "$screenshots/$frame.png" || { echo "Missing panel screenshot: $frame"; exit 1; }
+done

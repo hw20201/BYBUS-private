@@ -72,15 +72,9 @@ jobs:
             "$RUNNER_TEMP/guitu-native/$SUITE" | tee -a dist/evidence/native-tests.txt
           done
           python3 -m unittest discover -s scripts -p 'test_release*.py' 2>&1 | tee dist/evidence/release-tests.txt
-      - name: JVM localization and neutral UI regression
+      - name: Run application and migration JVM tests
         run: |
-          bash gradlew :app:testDebugUnitTest \
-            --tests '*NetworkPartnerTest' --tests '*TranslationIndexCompilerTest' \
-            --tests '*EnglishResidualTest' --tests '*AppUpdateChannelTest' --tests '*GameFontSettingsTest' --tests '*ExtensionGateTest' \
-            --tests '*TranslationSourcesTest' --tests '*MultilingualTranslationTest' \
-            --tests '*LiveTranslationTest' --tests '*RuntimeLaunchStatusTest' \
-            --tests '*GameUpdateRepositoryTest' --tests '*LauncherPagesTest' \
-            --tests '*HomeLayoutTest' --tests '*PanelMorphTest' --tests '*DetailPanelDragPolicyTest' \
+          bash gradlew :migration-core:test :app:testDebugUnitTest \
             :app:compileDebugAndroidTestKotlin \
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
@@ -128,6 +122,7 @@ jobs:
               --title "归途巴士 $TAG 测试版" --notes-file dist/release/release-notes.md
           fi
           tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
+            migration-core/build/test-results/test migration-core/build/reports/tests/test \
             app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest \
             app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected
           gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
@@ -142,6 +137,8 @@ jobs:
           path: |
             dist/release/
             dist/evidence/
+            migration-core/build/test-results/test/
+            migration-core/build/reports/tests/test/
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
             app/build/outputs/androidTest-results/connected/

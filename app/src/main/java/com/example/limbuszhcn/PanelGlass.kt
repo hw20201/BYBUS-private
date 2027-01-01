@@ -1,7 +1,11 @@
 package com.example.limbuszhcn
 
+import android.graphics.Bitmap
 import android.graphics.BlendMode
+import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -23,6 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
+internal val glassTopHeight = 32.dp
 internal val glassRadius = 28.dp
 internal val glassBottomInset = 8.dp
 
@@ -33,15 +38,14 @@ internal fun Modifier.glassFinish(): Modifier {
     val dark = surface.luminance() < .5f
     val shape = RoundedCornerShape(glassRadius)
     val light = if (dark) Color(0xFF738E80) else Color.White
-    val effectsEnabled = LocalPanelEffectsEnabled.current
-    val frost = if (!effectsEnabled || Build.VERSION.SDK_INT < 31) .94f else if (dark) .62f else .53f
+    val frost = if (Build.VERSION.SDK_INT < 31) .94f else if (dark) .62f else .53f
     val finish = Brush.verticalGradient(listOf(
         light.copy(alpha = if (dark) .46f else .74f), surface.copy(alpha = frost),
         C.AccentSoft.copy(alpha = frost), light.copy(alpha = if (dark) .33f else .60f)))
     val rim = Brush.linearGradient(listOf(
         Color.White.copy(alpha = if (dark) .55f else .98f), C.Accent.copy(alpha = .16f),
         Color.White.copy(alpha = if (dark) .28f else .88f)))
-    return shadow(if (effectsEnabled) 6.dp else 0.dp, shape, clip = true).background(finish).border(1.dp, rim, shape)
+    return shadow(6.dp, shape, clip = true).background(finish).border(1.dp, rim, shape)
 }
 
 /** The input is the visible scroll layer, never the full document or a window screenshot. */
@@ -49,55 +53,56 @@ internal fun Modifier.glassFinish(): Modifier {
 internal fun rememberPanelEffect(
     viewport: IntSize,
     footer: IntSize,
-    blurTop: Boolean
+    topProgress: Float
 ): androidx.compose.ui.graphics.RenderEffect? {
     val density = LocalDensity.current
     if (Build.VERSION.SDK_INT < 31) return null
     // Keep the program across trips to the top, even while the filter is off.
     val shader = remember { if (Build.VERSION.SDK_INT >= 33) lazy { PanelLens() } else null }
-    if (!LocalPanelEffectsEnabled.current) return null
-    if (viewport.width == 0 || viewport.height == 0 || (!blurTop && footer.height == 0)) return null
-    return remember(viewport, footer, blurTop, density) {
-        with(density) {
-            val top = if (blurTop) minOf(32.dp.toPx(), viewport.height * .2f) else 0f
-            val inset = glassBottomInset.roundToPx()
-            val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null) {
-                shader.value.effect(viewport, footer, inset, top, this.density, glassRadius.toPx())
-            } else {
-                maskedBlur(viewport.height, if (footer.height > 0) footer.height + inset else 0, top, 5.dp.toPx())
-            }
-            effect.asComposeRenderEffect()
+    if (viewport.width == 0 || viewport.height == 0) return null
+    val inset = with(density) { glassBottomInset.roundToPx() }
+    val radius = with(density) { glassRadius.toPx() }
+    val progress = topProgress.coerceIn(0f, 1f)
+    val hasFooter = footer.width > 0 && footer.height > 0
+    // Grow the footprint, bend and blur together from the first pixel of scroll.
+    val available = if (hasFooter) (viewport.height - inset - footer.height).coerceAtLeast(0) else viewport.height
+    val top = minOf(with(density) { glassTopHeight.toPx() }, viewport.height * .2f, available.toFloat()) * progress
+    if (top <= 0f && !hasFooter) return null
+    if (Build.VERSION.SDK_INT >= 33 && shader != null) {
+        return remember(viewport, footer, top, density) {
+            shader.value.effect(viewport, footer, inset, top, density.density, radius).asComposeRenderEffect()
         }
+    }
+    // Android 12 has no runtime shaders. Cache the small rounded mask separately
+    // so scrolling the first few rows never redraws or reallocates the button.
+    val button = remember(viewport, footer, density) {
+        if (hasFooter) buttonMask(viewport, footer, inset, radius) else null
+    }
+    return remember(button, top, progress, density) {
+        maskedBlur(button, top, progress, with(density) { 5.dp.toPx() }).asComposeRenderEffect()
     }
 }
 
-/** Android 12 supports a blur through a graduated alpha mask, without programmable refraction. */
 @RequiresApi(31)
-private fun maskedBlur(height: Int, footer: Int, top: Float, radius: Float): RenderEffect {
-    val stops = mutableListOf(0f)
-    val colors = mutableListOf(if (top > 0f) android.graphics.Color.BLACK else 0)
-    if (top > 0f) {
-        stops.add(top / height)
-        colors.add(0)
-    }
-    if (footer > 0) {
-        val edge = (height - footer).toFloat() / height
-        val start = edge - 3f * radius / height
-        if (start > stops.last()) {
-            stops.add(start)
-            colors.add(0)
-        }
-        if (edge > stops.last()) {
-            stops.add(edge)
-            colors.add(android.graphics.Color.BLACK)
-        }
-    }
-    stops.add(1f)
-    colors.add(if (footer > 0) android.graphics.Color.BLACK else 0)
-    val mask = LinearGradient(0f, 0f, 0f, height.toFloat(), colors.toIntArray(),
-        stops.toFloatArray(), Shader.TileMode.CLAMP)
-    val blurred = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.MIRROR)
-    val soft = RenderEffect.createBlendModeEffect(blurred, RenderEffect.createShaderEffect(mask), BlendMode.DST_IN)
+private fun buttonMask(view: IntSize, footer: IntSize, inset: Int, radius: Float): RenderEffect {
+    val bitmap = Bitmap.createBitmap(footer.width, footer.height, Bitmap.Config.ALPHA_8)
+    Canvas(bitmap).drawRoundRect(0f, 0f, footer.width.toFloat(), footer.height.toFloat(),
+        radius, radius, Paint(Paint.ANTI_ALIAS_FLAG))
+    val left = (view.width - footer.width) / 2
+    val bottom = view.height - inset
+    return RenderEffect.createBitmapEffect(bitmap, null, Rect(left, bottom - footer.height, left + footer.width, bottom))
+}
+
+@RequiresApi(31)
+private fun maskedBlur(button: RenderEffect?, top: Float, progress: Float, radius: Float): RenderEffect {
+    val mask = if (top > 0f) {
+        val gradient = LinearGradient(0f, 0f, 0f, top, android.graphics.Color.argb(progress, 0f, 0f, 0f),
+            android.graphics.Color.TRANSPARENT, Shader.TileMode.DECAL)
+        val edge = RenderEffect.createShaderEffect(gradient)
+        if (button == null) edge else RenderEffect.createBlendModeEffect(button, edge, BlendMode.SRC_OVER)
+    } else requireNotNull(button)
+    val blurred = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL)
+    val soft = RenderEffect.createBlendModeEffect(blurred, mask, BlendMode.DST_IN)
     return RenderEffect.createBlendModeEffect(RenderEffect.createOffsetEffect(0f, 0f), soft, BlendMode.SRC_OVER)
 }
 
@@ -116,8 +121,8 @@ private class PanelLens {
     }
 }
 
-// Sample the original viewport in one pass. A clamped texture repeats a single
-// row across the blur footprint, which turns letters at the cut into streaks.
+// Work in the original layer's top-left coordinate system. Keep each tap inside
+// the viewport so neither edge can reflect text or repeat the first/last row.
 private const val PANEL_SHADER = """
 uniform shader page;
 uniform float2 viewport;
@@ -127,19 +132,17 @@ uniform float2 extent;
 uniform float corner;
 uniform float px;
 
-half4 mirrored(float2 p) {
-    float2 last = viewport - 0.5;
-    float2 q = 0.5 + abs(p - 0.5);
-    return page.eval(last - abs(last - q));
-}
-
 // Four rotations keep the centre of the blur at the refracted position.
-half4 ring(float2 p, float2 d) {
-    float2 r = float2(-d.y, d.x);
-    return mirrored(p + d) + mirrored(p - d) + mirrored(p + r) + mirrored(p - r);
+half4 ring(float2 p, float2 d, float2 span) {
+    float2 r = float2(-d.y, d.x) * span;
+    d *= span;
+    return page.eval(p + d) + page.eval(p - d) + page.eval(p + r) + page.eval(p - r);
 }
 
 half4 main(float2 p) {
+    // Layers can extend beyond the scroll clip. Keep lateral shadows intact.
+    if (p.y < 0.0 || p.y >= viewport.y) return half4(0.0);
+    if (p.x < 0.0 || p.x >= viewport.x) return page.eval(p);
     float2 inward;
     float depth, radius, frost;
     if (p.y < edgeHeight) {
@@ -166,17 +169,19 @@ half4 main(float2 p) {
     float width = min(corner, radius);
     float bend = 0.22 * width * (1.0 - smoothstep(0.0, width, depth));
     float2 q = p + inward * bend;
-    float spread = min(0.25 * width, min(viewport.x, viewport.y) - 1.0) * frost;
+    float spread = 0.25 * width * frost;
     if (spread < 0.5) return page.eval(q);
+    float2 room = min(q, viewport - q) - 0.5;
+    float2 span = clamp(room, float2(0.0), float2(spread));
 
     // Stagger the rings to soften both axes without copying whole rows or columns.
     half4 sum = page.eval(q);
-    sum += ring(q, spread * float2(0.17, 0.06));
-    sum += ring(q, spread * float2(-0.12, 0.31));
-    sum += ring(q, spread * float2(0.32, 0.30));
-    sum += ring(q, spread * float2(0.55, -0.10));
-    sum += ring(q, spread * float2(0.23, 0.67));
-    sum += ring(q, spread * float2(0.77, -0.55));
+    sum += ring(q, float2(0.17, 0.06), span);
+    sum += ring(q, float2(-0.12, 0.31), span);
+    sum += ring(q, float2(0.32, 0.30), span);
+    sum += ring(q, float2(0.55, -0.10), span);
+    sum += ring(q, float2(0.23, 0.67), span);
+    sum += ring(q, float2(0.77, -0.55), span);
     return sum / 25.0;
 }
 """

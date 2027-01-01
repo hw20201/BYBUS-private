@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
-internal val LocalPanelEffectsEnabled = staticCompositionLocalOf { true }
 internal val LocalMigrationAction = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 internal val LocalDetailDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -53,7 +52,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     onDismiss: () -> Unit, onBack: (() -> Unit)? = null, compactContent: Boolean = false,
     sourceBounds: Rect? = null, panelMorph: PanelMorphTransition = remember { PanelMorphTransition() },
     navigation: @Composable (String) -> Unit = {},
-    footer: @Composable (String) -> Unit = {}, content: @Composable (String) -> Unit) {
+    footer: (String) -> (@Composable () -> Unit)? = { null }, content: @Composable (String) -> Unit) {
     // Loaded pages share a stable height; first-load placeholders use a compact bounded panel.
     val panelHeight by androidx.compose.animation.core.animateDpAsState(
         if (compactContent) minOf(layout.panelHeight.dp, 240.dp) else layout.panelHeight.dp,
@@ -77,7 +76,6 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         if (!readyToAnimate || panelMorph.sliding) return@LaunchedEffect
         panelMorph.ownsSource = true
         settled = false
-        // This effect owns the job. Capture velocity before cancellation for a smooth quick reversal.
         presentation.animateTo(if (closing) 0f else 1f,
             spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = if (closing) 760f else 520f,
                 visibilityThreshold = .003f),
@@ -163,25 +161,20 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                                 if (compact) navigation(active)
                                 Box(Modifier.weight(1f).fillMaxWidth().padding(layout.detailPadding.dp)
                                     .testTag("migration-detail-viewport")) { content(active) }
-                                if (compact) footer(active)
                             }
                         } else {
-                            val translation = active == "translation"
                             PanelScrollRegion(viewport, viewportModifier = Modifier.testTag("detail-scroll-viewport"),
-                                progressiveBlur = translation, footerInset = layout.detailPadding.dp,
-                                glassFooter = if (translation) { { footer(active) } } else null) {
+                                footerInset = layout.detailPadding.dp, glassFooter = footer(active)) {
                                 // A short window must keep the body reachable even with tall actions.
                                 if (compact) navigation(active)
                                 Column(Modifier.fillMaxWidth().padding(start = layout.detailPadding.dp,
                                     top = layout.detailPadding.dp, end = layout.detailPadding.dp,
                                     bottom = layout.detailPadding.dp + 8.dp)) { content(active) }
-                                if (compact && !translation) footer(active)
                             }
                         }
                     }
                 }
             }
-            if (!compact && page != "translation") footer(page)
         }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
@@ -252,14 +245,12 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 }.clearAndSetSemantics { }
                 else -> Modifier.semantics { dismiss { requestDismiss(); true } }
             }
-            val dragging by remember(drag) { derivedStateOf { drag.offset > 0f } }
             PanelMorphSurface(source, destination, panelMorph,
                 modifier = Modifier.testTag("detail-morph-shell").then(input),
                 // A tap during rebound must still arrive at the exact home position.
                 dragOffset = { drag.offset * presentation.value.coerceIn(0f, 1f) }) {
                 val padding = if (layout.centeredDetails) Modifier else Modifier.padding(systemPadding)
-                CompositionLocalProvider(LocalContentColor provides C.Ink,
-                    LocalPanelEffectsEnabled provides (settled && !closing && !dragging)) {
+                CompositionLocalProvider(LocalContentColor provides C.Ink) {
                     Column(Modifier.fillMaxSize().then(padding).consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
                 }
             }

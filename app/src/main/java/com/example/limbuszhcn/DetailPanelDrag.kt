@@ -50,8 +50,9 @@ internal class DetailPanelDrag(private val scope: CoroutineScope, private val tr
         stop()
         if (offset == 0f) return
         animation = scope.launch {
-            animate(offset, 0f, initialVelocity = velocity, animationSpec = spring(stiffness = 600f)) { value, _ ->
-                offset = value.coerceIn(0f, travel)
+            // A short downward flick must not travel farther after release.
+            animate(offset, 0f, initialVelocity = velocity.coerceAtMost(0f), animationSpec = spring(stiffness = 600f)) { value, _ ->
+                offset = value.coerceIn(0f, offset)
             }
         }
     }

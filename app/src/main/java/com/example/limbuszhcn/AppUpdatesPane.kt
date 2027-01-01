@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import com.example.limbuszhcn.selfupdate.AppUpdateState
 import com.example.limbuszhcn.selfupdate.categorizedReleaseNotes
 import com.example.limbuszhcn.selfupdate.ReleaseNoteCategory
@@ -142,7 +141,7 @@ internal fun TranslationUpdateControls(state: LauncherUiState, onCheck: () -> Un
     UpdateActionCard(message = state.message.takeIf { showingResult }, icon = Glyph.Translation,
         busy = checking, progress = state.workProgress.fraction?.let { (it * 100).toInt() },
         failed = showingResult && state.failed, description = "汉化更新操作",
-        progressDescription = "汉化更新进度", frostedAction = true,
+        progressDescription = "汉化更新进度",
         action = if (checking) null else if (manageAi) "管理 AI 汉化" else if (state.sources.selected.isOfficial || state.sources.selected.kind == "ai" || state.sources.selected.updateLink != null) "检查汉化更新" else "校验汉化包",
         actionEnabled = !state.busy && (state.container?.gameImported == true || state.sources.selected.kind == "ai" || state.sources.selected.updateLink != null), onAction = onCheck)
 }
@@ -150,7 +149,7 @@ internal fun TranslationUpdateControls(state: LauncherUiState, onCheck: () -> Un
 /** Keep transfer feedback beside its action, outside long release notes. */
 @Composable
 internal fun AppUpdateControls(state: AppUpdateState, launcher: LauncherUiState,
-    onDownload: () -> Unit, onInstall: () -> Unit, onCancel: () -> Unit, horizontalPadding: Dp = 24.dp) {
+    onDownload: () -> Unit, onInstall: () -> Unit, onCancel: () -> Unit) {
     val retryRemaining = updateRetryRemaining(state.retryAtElapsed)
     val hasAction = !state.busy && state.release?.newerThan(state.installedCode) == true
     UpdateActionCard(
@@ -158,7 +157,7 @@ internal fun AppUpdateControls(state: AppUpdateState, launcher: LauncherUiState,
         icon = when { state.error != null -> Glyph.Info; state.busy -> Glyph.Progress
             state.ready || state.message == "已是最新版本" -> Glyph.Check; else -> Glyph.Upgrade },
         busy = state.busy, progress = state.progress, failed = state.error != null,
-        description = "应用更新操作", progressDescription = "应用更新进度", horizontalPadding = horizontalPadding,
+        description = "应用更新操作", progressDescription = "应用更新进度",
         action = if (hasAction) if (state.ready) "安装更新" else "下载更新" else null,
         actionEnabled = (state.ready || retryRemaining == 0L) && (!state.ready || !launcher.busy),
         onAction = if (state.ready) onInstall else onDownload, onCancel = onCancel)

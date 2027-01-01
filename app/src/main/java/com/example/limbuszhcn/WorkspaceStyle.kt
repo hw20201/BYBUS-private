@@ -91,13 +91,13 @@ internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
         Column(Modifier.fillMaxWidth().selectableGroup().then(if(overflow)Modifier.horizontalScroll(scroll) else Modifier),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
             entries.chunked(columns).forEach { chunk->
-                Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     chunk.forEach { value ->
                         val active=selected==value
                         val fill by androidx.compose.animation.animateColorAsState(
                             if(active)C.Accent else if(LocalQuickWorkspace.current)C.Background else C.Panel,
                             androidx.compose.animation.core.tween(162),label="choice")
-                        Box(Modifier.width(cell).fillMaxHeight().guideTarget(title(value)).heightIn(min=48.dp)
+                        Box(Modifier.width(cell).guideTarget(title(value)).heightIn(min=48.dp)
                             .craftPress(PressKind.Chip,shape=shape).background(fill,shape).clip(shape)
                             .selectable(active,role=Role.RadioButton){ if(!active)pick(value) }
                             .padding(6.dp),contentAlignment=Alignment.Center) {

@@ -1,5 +1,6 @@
 package com.example.limbuszhcn
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,13 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,7 +49,6 @@ internal fun PanelScrollRegion(
     background: Color = C.Panel,
     contentPadding: PaddingValues = PaddingValues(vertical = 8.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
-    progressiveBlur: Boolean = false,
     footerInset: Dp = 0.dp,
     glassFooter: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -57,40 +58,59 @@ internal fun PanelScrollRegion(
         val floating = glassFooter != null && maxHeight >= 240.dp
         var viewport by remember { mutableStateOf(IntSize.Zero) }
         var measuredFooter by remember(floating) { mutableStateOf(IntSize.Zero) }
-        val footerSpace = if (floating) with(LocalDensity.current) {
+        val footerSpace = if (floating && measuredFooter.height > 0) with(LocalDensity.current) {
             measuredFooter.height.toDp() + glassBottomInset + 16.dp
         } else 0.dp
-        val filtered = if (progressiveBlur || floating) {
-            val effect = rememberPanelEffect(viewport, measuredFooter, progressiveBlur && scrollState.canScrollBackward)
-            Modifier.onSizeChanged { viewport = it }.graphicsLayer { renderEffect = effect }.background(background)
-        } else Modifier
-        Column(Modifier.fillMaxSize().then(viewportModifier).drawWithContent {
-            drawContent()
-            // Fade only an edge with more content beyond it. At either endpoint
-            // the first/last line and the complete card outline stay opaque.
-            val edge = minOf(12.dp.toPx(), size.height / 2f)
-            if (edge > 0f && scrollState.canScrollBackward) {
-                drawRect(Brush.verticalGradient(
-                    listOf(background, background.copy(alpha = 0f)), 0f, edge),
-                    size = Size(size.width, edge))
-            }
-            if (edge > 0f && scrollState.canScrollForward) {
-                val start = size.height - edge
-                drawRect(Brush.verticalGradient(
-                    listOf(background.copy(alpha = 0f), background), start, size.height),
-                    topLeft = Offset(0f, start), size = Size(size.width, edge))
-            }
-        }.then(filtered).verticalScroll(scrollState).padding(bottom = footerSpace).padding(contentPadding),
+        val ramp = with(LocalDensity.current) { glassTopHeight.toPx() }
+        // Stop invalidating composition once the top edge is fully visible.
+        val topProgress by remember(scrollState, ramp) {
+            derivedStateOf { (scrollState.value / ramp).coerceIn(0f, 1f) }
+        }
+        val effect = rememberPanelEffect(viewport, measuredFooter, topProgress)
+        Column(Modifier.fillMaxSize().then(viewportModifier).onSizeChanged { viewport = it }
+            .drawWithCache {
+                val top = minOf(16.dp.toPx(), size.height * .2f)
+                val header = if (top > 0f) floatingHeaderBrush(background, top) else null
+                val bottom = minOf(12.dp.toPx(), size.height / 2f)
+                val start = size.height - bottom
+                val tail = Brush.verticalGradient(
+                    listOf(background.copy(alpha = 0f), background), start, size.height)
+                onDrawWithContent {
+                    drawContent()
+                    if (header != null && topProgress > 0f) {
+                        drawRect(header, size = Size(size.width, top), alpha = topProgress)
+                    }
+                    if (bottom > 0f && scrollState.canScrollForward) {
+                        val remaining = scrollState.maxValue - scrollState.value
+                        drawRect(tail, topLeft = Offset(0f, start), size = Size(size.width, bottom),
+                            alpha = (remaining / bottom).coerceIn(0f, 1f))
+                    }
+                }
+            }.graphicsLayer { renderEffect = effect }.background(background)
+            .verticalScroll(scrollState).padding(bottom = footerSpace).padding(contentPadding),
             verticalArrangement = verticalArrangement) {
             content()
             if (!floating && glassFooter != null) {
                 Box(Modifier.padding(horizontal = footerInset).glassFinish()) { glassFooter() }
             }
         }
-        if (floating && glassFooter != null) {
+        if (floating) {
             Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = footerInset)
                 .padding(bottom = glassBottomInset).onSizeChanged { measuredFooter = it }
                 .glassFinish()) { glassFooter() }
         }
     }
+}
+
+// FlowCat's Prism UI FloatingHeader keeps the first half at 90% opacity,
+// then samples Flutter Curves.easeInOut at eight intervals. Draw it above
+// the filtered layer so the scrim itself is never refracted.
+private fun floatingHeaderBrush(background: Color, height: Float): Brush {
+    val easing = CubicBezierEasing(.42f, 0f, .58f, 1f)
+    val stops = Array(10) { index ->
+        val t = (index - 1).coerceAtLeast(0) / 8f
+        val position = if (index == 0) 0f else .5f + .5f * t
+        position to background.copy(alpha = .9f * (1f - easing.transform(t)))
+    }
+    return Brush.verticalGradient(*stops, endY = height)
 }

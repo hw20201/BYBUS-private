@@ -34,10 +34,11 @@ internal object PanelMorph {
         )
     }
 
-    fun contentAlpha(progress: Float): Float = smoothStep(.38f, .82f, progress)
+    // Overlap the low-opacity tails so a reversal never shows an empty shell.
+    fun contentAlpha(progress: Float): Float = smoothStep(.20f, .44f, progress)
 
     /** The icon and title travel inside the shell instead of appearing at the fixed home position. */
-    fun sourceContentAlpha(progress: Float): Float = 1f - smoothStep(.02f, .3f, progress)
+    fun sourceContentAlpha(progress: Float): Float = 1f - smoothStep(.08f, .32f, progress)
 
     fun sourceContentScale(progress: Float): Float = .88f + .12f * sourceContentAlpha(progress)
 

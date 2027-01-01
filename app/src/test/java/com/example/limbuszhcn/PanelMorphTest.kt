@@ -1,5 +1,8 @@
 package com.example.limbuszhcn
 
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.MonotonicFrameClock
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,7 +59,7 @@ class PanelMorphTest {
     fun panelContentsAppearOnlyAfterTheCapsuleStartsExpanding() {
         assertEquals(0f, PanelMorph.contentAlpha(0f), .001f)
         assertEquals(0f, PanelMorph.contentAlpha(.2f), .001f)
-        assertEquals(.5f, PanelMorph.contentAlpha(.6f), .001f)
+        assertEquals(.5f, PanelMorph.contentAlpha(.32f), .001f)
         assertEquals(1f, PanelMorph.contentAlpha(.82f), .001f)
         assertEquals(1f, PanelMorph.contentAlpha(1f), .001f)
     }
@@ -71,7 +74,7 @@ class PanelMorphTest {
     }
 
     @Test
-    fun contentsFadeMonotonicallyWithoutOverlapping() {
+    fun contentsCrossfadeWithoutBlankFramesOrTwoProminentLabels() {
         var priorPanelAlpha = 0f
         var priorSourceAlpha = 1f
         var priorSourceScale = 1f
@@ -82,11 +85,46 @@ class PanelMorphTest {
             val panelAlpha = PanelMorph.contentAlpha(progress)
             assertTrue(sourceAlpha <= priorSourceAlpha)
             assertTrue(panelAlpha >= priorPanelAlpha)
-            assertTrue(sourceAlpha == 0f || panelAlpha == 0f)
+            assertTrue("Empty shell at $progress", sourceAlpha + panelAlpha >= .3f)
+            assertTrue("Competing labels at $progress", minOf(sourceAlpha, panelAlpha) <= .25f)
             assertTrue(sourceScale <= priorSourceScale)
             priorPanelAlpha = panelAlpha
             priorSourceAlpha = sourceAlpha
             priorSourceScale = sourceScale
+        }
+    }
+
+    @Test
+    fun earlyReturnDoesNotCarryEntryVelocityAwayFromTheCapsule() = runBlocking(MotionClock()) {
+        val transition = PanelMorphTransition()
+        transition.presentation.animateTo(1f, spring(stiffness = 520f)) {
+            if (value > .1f && !transition.closing) {
+                assertTrue(velocity > 0f)
+                transition.returnToCapsule()
+            }
+        }
+        assertTrue(transition.closing)
+        assertEquals(0f, transition.exitVelocity, 0f)
+    }
+
+    @Test
+    fun shortFlickCannotSendThePanelFurtherDownDuringRebound() {
+        lateinit var drag: DetailPanelDrag
+        val clock = MotionClock { assertTrue(drag.offset in 0f..8f) }
+        runBlocking(clock) {
+            drag = DetailPanelDrag(this, 600f)
+            drag.drag(8f)
+            drag.rebound(12000f)
+        }
+        assertEquals(0f, drag.offset, 0f)
+    }
+
+    private class MotionClock(private val beforeFrame: () -> Unit = {}) : MonotonicFrameClock {
+        private var time = 0L
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            beforeFrame()
+            time += 16_000_000L
+            return onFrame(time)
         }
     }
 

@@ -497,15 +497,6 @@ internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean
     } else MigrationUnavailable(embedded)
 }
 
-@Composable internal fun MigrationUnavailable(embedded:Boolean=false) {
-    androidx.compose.foundation.layout.Column {
-        if (!embedded) com.example.limbuszhcn.WorkspaceTitle(com.example.limbuszhcn.Glyph.Folder,"数据迁移")
-        com.example.limbuszhcn.DetailCard {
-            androidx.compose.material3.Text("请先结束游戏或等待当前操作完成。")
-        }
-    }
-}
-
 @Composable private fun ComponentActivity.TransferFlow(
     model:MigrationModel, quick:Boolean, front:Boolean, prepareTarget:()->Boolean, embedded:Boolean=false, leave:()->Unit
 ) {
