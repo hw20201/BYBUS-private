@@ -34,14 +34,15 @@ internal object PanelMorph {
         )
     }
 
-    fun contentAlpha(progress: Float): Float = ((progress - .2f) / .6f).coerceIn(0f, 1f)
+    fun contentAlpha(progress: Float): Float = smoothStep(.38f, .82f, progress)
 
-    /** Ease to the real capsule before removing the overlay, with no endpoint swap. */
-    fun sourceContentAlpha(progress: Float): Float {
-        val fraction = (progress / .32f).coerceIn(0f, 1f)
-        return 1f - fraction * fraction * (3f - 2f * fraction)
-    }
+    /** The icon and title travel inside the shell instead of appearing at the fixed home position. */
+    fun sourceContentAlpha(progress: Float): Float = 1f - smoothStep(.02f, .3f, progress)
 
     fun sourceContentScale(progress: Float): Float = .88f + .12f * sourceContentAlpha(progress)
-    fun surfaceAlpha(progress: Float): Float = 1f - sourceContentAlpha(progress)
+
+    private fun smoothStep(start: Float, end: Float, value: Float): Float {
+        val fraction = ((value - start) / (end - start)).coerceIn(0f, 1f)
+        return fraction * fraction * (3f - 2f * fraction)
+    }
 }

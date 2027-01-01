@@ -1,0 +1,323 @@
+package com.example.limbuszhcn
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.*
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.limbuszhcn.container.ContainerStatus
+import com.example.limbuszhcn.migration.MigrationScreen
+import com.example.limbuszhcn.migration.MigrationState
+import com.example.limbuszhcn.translation.SourceState
+import com.example.limbuszhcn.translation.TranslationSource
+import com.example.limbuszhcn.translation.TranslationSources
+import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Real panel viewports, with no game host, network calls or persisted first-visit prompts. */
+@RunWith(AndroidJUnit4::class)
+class PanelViewportRegressionTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun migrationImportAndExportKeepTheWholeLastParagraphReachable() {
+        showCompactPanel("migration") {
+            MigrationScreen(MigrationState(), onBack = {}, onRefresh = {}, onMigrate = {},
+                onSelectFile = {}, onOpenLegacy = {}, onFinish = {}, quick = true, embedded = true)
+        }
+
+        assertFullText(compose.onNodeWithText("完整游戏", useUnmergedTree = true), MigrationViewport)
+        compose.onNodeWithTag(MigrationViewport).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        compose.onNodeWithText("仅资源", useUnmergedTree = true).performScrollTo()
+        assertFullText(compose.onNodeWithText("仅资源", useUnmergedTree = true), MigrationViewport)
+        scrollToEdge(MigrationViewport, end = true)
+        assertFullText(compose.onNodeWithText(MigrationTail, useUnmergedTree = true), MigrationViewport)
+        assertViewportHasSafeBottomEdge()
+
+        scrollToEdge(MigrationViewport, end = false)
+        compose.onNodeWithContentDescription("迁移方向：迁出").performClick()
+        compose.waitForIdle()
+        assertFullText(compose.onNodeWithText("完整游戏", useUnmergedTree = true), MigrationViewport)
+        scrollToEdge(MigrationViewport, end = true)
+        assertFullText(compose.onNodeWithText(MigrationTail, useUnmergedTree = true), MigrationViewport)
+        assertViewportHasSafeBottomEdge()
+    }
+
+    @Test fun translationCenterKeepsFirstCoverageAndLastTextWholeAtLargeFontScale() {
+        val selected = TranslationSources.OFFICIAL
+        var checks = 0
+        val state = LauncherUiState(container = ContainerStatus(true, true, ""), sources = SourceState(
+            sources = listOf(selected) + (1..3).map { index ->
+                TranslationSource("local-viewport-$index", "自定义汉化源 $index")
+            }, message = TranslationTail, officialDownloadTimes = mapOf(1L to 1L)))
+        showCompactPanel("translation", footer = {
+            TranslationUpdateControls(state, { checks++ }, 16.dp)
+        }) {
+            TranslationSourcesPane(state, TranslationActions(), onAi = {})
+        }
+
+        val first = compose.onAllNodesWithText(selected.name, useUnmergedTree = true).onFirst()
+        assertFullText(first, DetailViewport)
+        for (label in listOf("汉化覆盖", "导入汉化包", "AI 翻译", "导出汉化包", "卸载汉化文件", TranslationTail)) {
+            val text = compose.onNodeWithText(label, useUnmergedTree = true)
+            text.performScrollTo()
+            val viewport = compose.onNodeWithTag(DetailViewport).getBoundsInRoot()
+            val bounds = text.getUnclippedBoundsInRoot()
+            val delta = ((bounds.top + bounds.bottom) - (viewport.top + viewport.bottom)) / 2f
+            scrollBy(DetailViewport, with(compose.density) { delta.toPx() })
+            assertFullText(text, DetailViewport)
+        }
+        scrollToEdge(DetailViewport, end = true)
+        assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), DetailViewport)
+        compose.onNodeWithText(UpdateAction).assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, checks) }
+        scrollToEdge(DetailViewport, end = false)
+        assertFullText(first, DetailViewport)
+    }
+
+    @Test fun translationUpdateStaysAboveTheBottomInsetOnTallPanels() {
+        val state = LauncherUiState(container = ContainerStatus(true, true, ""))
+        var checks = 0
+        showCompactPanel("translation", height = 640.dp, footer = {
+            TranslationUpdateControls(state, { checks++ }, 16.dp)
+        }) {
+            TranslationSourcesPane(state, TranslationActions(), onAi = {})
+        }
+        val button = compose.onNodeWithText(UpdateAction)
+        val initial = button.getBoundsInRoot()
+        scrollToEdge(DetailViewport, end = true)
+        assertFullText(compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true), DetailViewport)
+        assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), MorphShell)
+        assertEquals(initial, button.getBoundsInRoot())
+        assertTrue(initial.top >= compose.onNodeWithTag(DetailViewport).getBoundsInRoot().bottom)
+        button.assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, checks) }
+    }
+
+    @Test fun shellClipsTouchToMovingRoundedBoundsWithoutReflowingText() {
+        val transition = PanelMorphTransition().apply { ownsSource = true }
+        var inside = 0
+        var outside = 0
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.setContent {
+            LimbusZhCNTheme {
+                val density = LocalDensity.current.density
+                Box(Modifier.requiredSize(320.dp, 400.dp).testTag(PanelHost)) {
+                    Box(Modifier.fillMaxSize().clickable { outside++ })
+                    PanelMorphSurface(
+                        PanelMorphBounds(40f * density, 120f * density, 120f * density, 60f * density),
+                        PanelMorphBounds(0f, 0f, 320f * density, 400f * density),
+                        transition, Modifier.testTag(MorphShell).clickable { inside++ }
+                    ) {
+                        Box(Modifier.fillMaxSize().clickable { inside++ }) {
+                            Text("正文排版检查，面板收缩时这一行和下一行的换行位置应保持稳定。",
+                                onTextLayout = { layouts.add(it) })
+                        }
+                    }
+                }
+            }
+        }
+        fun progress(value: Float) {
+            runBlocking { transition.presentation.snapTo(value) }
+            compose.waitForIdle()
+        }
+        progress(1f)
+        val initial = compose.runOnIdle { layouts.last() }
+        progress(.5f)
+        val host = compose.onNodeWithTag(PanelHost)
+        val shell = compose.onNodeWithTag(MorphShell).getUnclippedBoundsInRoot()
+        val root = host.getUnclippedBoundsInRoot()
+        assertEquals(20f, (shell.left - root.left).value, 1f)
+        assertEquals(60f, (shell.top - root.top).value, 1f)
+        assertEquals(220f, shell.width.value, 1f)
+        assertEquals(230f, shell.height.value, 1f)
+        // Inside the fixed-size page but outside the shell, inside a cut corner, then inside the shell.
+        host.performTouchInput { click(Offset(280.dp.toPx(), 260.dp.toPx())) }
+        host.performTouchInput { click(Offset(22.dp.toPx(), 62.dp.toPx())) }
+        host.performTouchInput { click(Offset(130.dp.toPx(), 175.dp.toPx())) }
+        compose.runOnIdle {
+            assertEquals(2, outside)
+            assertEquals(1, inside)
+        }
+        progress(0f)
+        compose.runOnIdle {
+            assertTrue(initial.lineCount > 1)
+            for (layout in layouts) {
+                assertEquals(initial.size, layout.size)
+                assertEquals(initial.lineCount, layout.lineCount)
+                repeat(initial.lineCount) { assertEquals(initial.getLineEnd(it), layout.getLineEnd(it)) }
+            }
+        }
+    }
+
+    @Test fun closingKeepsTheMovingShellUntilItsCapsuleEndpoint() {
+        val transition = morphTransition()
+        var dismissed = false
+        showCompactPanel("migration", transition, onDismiss = { dismissed = true }) {
+            Text("关闭动画回归检查")
+        }
+        compose.runOnIdle {
+            assertEquals(1f, transition.presentation.value, .001f)
+            assertTrue(transition.ownsSource)
+        }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("关闭面板").performClick()
+        assertCloseCompletes(transition) { dismissed }
+    }
+
+    @Test fun closingDuringEntryReversesWithoutResettingTheShell() {
+        val transition = morphTransition()
+        var dismissed = false
+        showCompactPanel("migration", transition, autoAdvance = false,
+            onDismiss = { dismissed = true }) { Text("快速收回回归检查") }
+        compose.mainClock.advanceTimeBy(96)
+        val progressBefore = compose.runOnIdle { transition.presentation.value }
+        assertTrue("Fixture must interrupt a running entry animation", progressBefore > 0f && progressBefore < 1f)
+        val shellBefore = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        compose.onNodeWithTag(PanelHost).performTouchInput { click(Offset(4f, 4f)) }
+        val progressAfter = compose.runOnIdle { transition.presentation.value }
+        val shellAfter = compose.onNodeWithTag(MorphShell, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("Dismiss must reverse from the current progress", progressBefore, progressAfter, .001f)
+        assertEquals("Dismiss must not jump the moving shell height", shellBefore.height.value, shellAfter.height.value, .5f)
+        assertCloseCompletes(transition) { dismissed }
+    }
+
+    private fun showCompactPanel(
+        page: String,
+        panelMorph: PanelMorphTransition = PanelMorphTransition(),
+        autoAdvance: Boolean = true,
+        onDismiss: () -> Unit = {},
+        height: Dp = 480.dp,
+        footer: @Composable (String) -> Unit = {},
+        content: @Composable (String) -> Unit
+    ) {
+        compose.mainClock.autoAdvance = autoAdvance
+        var visible by mutableStateOf(true)
+        compose.setContent {
+            LimbusZhCNTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density, 1.5f),
+                    LocalFirstVisits provides null
+                ) {
+                    Box(Modifier.requiredSize(320.dp, height).testTag(PanelHost)) {
+                        if (visible) LauncherDetailSurface(LauncherLayout.calculate(320f, height.value, 1.5f),
+                            page, onDismiss = { visible = false; onDismiss() },
+                            sourceBounds = if (panelMorph.source == null) null else with(density) {
+                                Rect(18.dp.toPx(), 320.dp.toPx(), 166.dp.toPx(), 368.dp.toPx())
+                            },
+                            panelMorph = panelMorph, footer = footer, content = content)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun morphTransition() = PanelMorphTransition().apply {
+        source = PanelMorphSource("数据迁移", Glyph.Folder, 16f, 20f)
+    }
+
+    private fun assertCloseCompletes(transition: PanelMorphTransition, dismissed: () -> Boolean) {
+        var sawIntermediateFrame = false
+        var frames = 0
+        while (!compose.runOnIdle(dismissed) && frames++ < 120) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle {
+                val progress = transition.presentation.value
+                if (progress > 0f && progress < 1f) {
+                    sawIntermediateFrame = true
+                    assertTrue("Source handoff must wait for the actual capsule endpoint", transition.ownsSource)
+                    assertFalse("Dismiss callback ran during the moving shell animation", dismissed())
+                }
+            }
+            if (!compose.runOnIdle(dismissed)) {
+                compose.onNodeWithTag(MorphShell, useUnmergedTree = true).assertExists()
+            }
+        }
+        assertTrue("The test must observe the intermediate close animation", sawIntermediateFrame)
+        compose.runOnIdle {
+            assertTrue("Close must complete within the virtual clock budget", dismissed())
+            assertEquals(0f, transition.presentation.value, .001f)
+            assertFalse("The original capsule must regain ownership at the endpoint", transition.ownsSource)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(MorphShell, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun scrollBy(viewport: String, delta: Float) {
+        compose.onNodeWithTag(viewport).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+        compose.waitForIdle()
+    }
+
+    private fun scrollToEdge(viewport: String, end: Boolean) {
+        scrollBy(viewport, if (end) 100_000f else -100_000f)
+        val range = compose.onNodeWithTag(viewport).fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("Fixture must exercise a genuinely scrollable $viewport", range.maxValue() > 0f)
+        assertEquals("Scroll must reach the real content endpoint",
+            if (end) range.maxValue() else 0f, range.value(), 1f)
+    }
+
+    private fun assertFullText(text: SemanticsNodeInteraction, viewport: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertFalse("Text must not truncate its own layout", layout.hasVisualOverflow)
+        val visible = text.fetchSemanticsNode().boundsInRoot
+        val whole = text.getUnclippedBoundsInRoot()
+        val wholeWidth = with(compose.density) { whole.width.toPx() }
+        val wholeHeight = with(compose.density) { whole.height.toPx() }
+        val tolerance = 1.5f
+        assertTrue("Ancestor clipped text width: $visible versus $whole", visible.width + tolerance >= wholeWidth)
+        assertTrue("Ancestor clipped text height: $visible versus $whole", visible.height + tolerance >= wholeHeight)
+        assertTrue("Some laid-out glyph columns are missing", visible.width + tolerance >= layout.size.width)
+        assertTrue("Some laid-out text lines are missing", visible.height + tolerance >= layout.size.height)
+        val window = compose.onNodeWithTag(viewport).fetchSemanticsNode().boundsInRoot
+        assertTrue("Whole text must fit horizontally inside $viewport",
+            visible.left >= window.left - tolerance && visible.right <= window.right + tolerance)
+        assertTrue("Whole text must fit vertically inside $viewport",
+            visible.top >= window.top - tolerance && visible.bottom <= window.bottom + tolerance)
+    }
+
+    private fun assertViewportHasSafeBottomEdge() {
+        val scroll = compose.onNodeWithTag(MigrationViewport).fetchSemanticsNode().boundsInRoot
+        val panel = compose.onNodeWithTag("migration-detail-viewport").fetchSemanticsNode().boundsInRoot
+        val gutter = with(compose.density) { 8.dp.toPx() }
+        assertTrue("Scrolling content needs a permanent bottom gutter above the rounded panel edge",
+            scroll.bottom <= panel.bottom - gutter + 1.5f)
+    }
+
+    private companion object {
+        const val MigrationViewport = "migration-scroll-viewport"
+        const val DetailViewport = "detail-scroll-viewport"
+        const val PanelHost = "compact-panel-host"
+        const val MorphShell = "detail-morph-shell"
+        const val MigrationTail = "完整游戏包可直接迁入 归途巴士。只有资源包时，先准备游戏程序。汉化源和账号需另行设置。"
+        const val UpdateAction = "检查汉化更新"
+        const val TranslationTail = "面板底部完整性检查：导入、切换与更新均可在此完成，请确认这一段说明的最后一行完整显示。"
+    }
+}

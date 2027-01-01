@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -31,6 +31,7 @@ import com.example.limbuszhcn.SourceTabs
 import com.example.limbuszhcn.ActionIconButton
 import com.example.limbuszhcn.IconTile
 import com.example.limbuszhcn.LauncherGlyph
+import com.example.limbuszhcn.PanelScrollRegion
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
 /** Presentation only: source ownership, copying and recovery stay in MigrationModel. */
@@ -42,8 +43,11 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
     onRootImport: () -> Unit = {}, onCancelRootImport: () -> Unit = {},
     onImportGame: () -> Unit = {}, onExportGame: () -> Unit = {}, quick:Boolean = false, embedded:Boolean = false) {
     var exporting by rememberSaveable { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = if (embedded) C.Panel else C.Background, contentColor = C.Ink) {
-        BoxWithConstraints(Modifier.fillMaxSize().then(if(quick)Modifier else Modifier.safeDrawingPadding()), contentAlignment = Alignment.TopCenter) {
+    CompositionLocalProvider(LocalContentColor provides C.Ink) {
+        // The enclosing panel owns the outline; another Surface here would
+        // clip the cards and their shadows to this child's rectangular bounds.
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (embedded) C.Panel else C.Background)
+            .then(if(quick)Modifier else Modifier.safeDrawingPadding()), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight && LocalDensity.current.fontScale <= 1.3f
             val inset = if (quick) 0.dp else if (maxWidth < 400.dp) 20.dp else 28.dp
             Column(Modifier.widthIn(max = if (wide) 960.dp else 640.dp).fillMaxSize()
@@ -65,8 +69,11 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                     LaunchedEffect(state.busy, state.done, state.failed, state.pending, state.operation, exporting) {
                         scroll.scrollTo(0)
                     }
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)
-                        .padding(top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    PanelScrollRegion(Modifier.fillMaxWidth().weight(1f), scrollState = scroll,
+                        viewportModifier = Modifier.testTag("migration-scroll-viewport"),
+                        background = if (embedded) C.Panel else C.Background,
+                        contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         if (state.busy || state.done) {
                             MigrationTransferCard(state, onFinish, onCancelExport, onCancelRootImport)
                         } else {

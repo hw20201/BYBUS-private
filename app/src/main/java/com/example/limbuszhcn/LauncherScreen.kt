@@ -79,10 +79,9 @@ internal fun LauncherScreen(
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val panelMorph = remember(sheet != null) { PanelMorphTransition() }
     val homeFeatureBounds = remember { mutableStateMapOf<String, Rect>() }
-    var rootPanelSource by remember { mutableStateOf<Rect?>(null) }
-    val morphSourceKey = remember(rootPanelSource, sheet != null) {
-        homeFeatureBounds.entries.firstOrNull { it.value == rootPanelSource }?.key
-    }.takeIf { sheet != null }
+    // Keep the control identity across child pages and re-read its bounds after a resize.
+    var rootPanelSource by rememberSaveable { mutableStateOf<String?>(null) }
+    val morphSourceKey = rootPanelSource.takeIf { sheet != null }
     var parentSheets by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var confirmation by rememberSaveable { mutableStateOf<ConfirmedOperation?>(null) }
     var confirmZeroSource by rememberSaveable { mutableStateOf(false) }
@@ -94,14 +93,14 @@ internal fun LauncherScreen(
     var handledPreparationRequest by rememberSaveable { mutableLongStateOf(0L) }
     var hideAiLaunchProgress by remember { mutableStateOf(false) }
     var handledDismissRequest by rememberSaveable { mutableStateOf<String?>(null) }
-    fun panelSource(page: String): Rect? = homeFeatureBounds[when (page) {
+    fun panelSource(page: String): String = when (page) {
         "translation", "coverage", "project", "ai-translation", "ai-entries", "ai-base-update", "resource-preparation" -> "translation"
         "game-font", "mods" -> "game-font"
         "updates", "app-update" -> "updates"
         "accounts", "game-accounts", "google" -> "accounts"
         "migration" -> "migration"
         else -> "tools"
-    }]
+    }
     LaunchedEffect(dismissSheetsRequest) {
         if(dismissSheetsRequest!=null && dismissSheetsRequest!=handledDismissRequest) {
             handledDismissRequest=dismissSheetsRequest
@@ -398,17 +397,17 @@ internal fun LauncherScreen(
                 onSettings = { open("tools") },
                 onStatus = {
                     if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status")
-                    rootPanelSource = homeFeatureBounds["status"]
+                    rootPanelSource = "status"
                 },
                 onLaunch = startTicket,
                 onRefresh = onRefresh,
-                onLaunchUpdates = { open("updates"); rootPanelSource = homeFeatureBounds["status"]; onCheckGameUpdate() },
+                onLaunchUpdates = { open("updates"); rootPanelSource = "status"; onCheckGameUpdate() },
                 onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->
                 LauncherDetailSurface(layout, page, onDismiss = ::close,
                     panelMorph = panelMorph,
-                    sourceBounds = rootPanelSource,
+                    sourceBounds = morphSourceKey?.let { homeFeatureBounds[it] },
                     compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
                         (page == "ai-entries" && state.ai.library.loading && state.ai.library.report == null) ||
                         (page == "coverage" && state.coverage.loading && state.coverage.report == null) || page == "ai-base-update",

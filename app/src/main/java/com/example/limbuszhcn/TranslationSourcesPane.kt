@@ -106,7 +106,7 @@ internal fun TranslationSourcesPane(state: LauncherUiState, actions: Translation
     var updateLink by remember(selected.id) { mutableStateOf(false) }
     var restoreImported by remember(selected.id) { mutableStateOf(false) }
     var name by remember(selected.id) { mutableStateOf(selected.name) }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (state.busy && state.taskPage == "translation") DetailCard {
             OperationProgress(state)
         }

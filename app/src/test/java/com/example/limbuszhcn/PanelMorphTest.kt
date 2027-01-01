@@ -56,35 +56,36 @@ class PanelMorphTest {
     fun panelContentsAppearOnlyAfterTheCapsuleStartsExpanding() {
         assertEquals(0f, PanelMorph.contentAlpha(0f), .001f)
         assertEquals(0f, PanelMorph.contentAlpha(.2f), .001f)
-        assertEquals(.5f, PanelMorph.contentAlpha(.5f), .001f)
-        assertEquals(1f, PanelMorph.contentAlpha(.8f), .001f)
+        assertEquals(.5f, PanelMorph.contentAlpha(.6f), .001f)
+        assertEquals(1f, PanelMorph.contentAlpha(.82f), .001f)
         assertEquals(1f, PanelMorph.contentAlpha(1f), .001f)
     }
 
     @Test
-    fun realCapsuleContentsAreRestoredBeforeTheOverlayIsRemoved() {
+    fun capsuleLabelReturnsAtTheEndpoint() {
         assertEquals(1f, PanelMorph.sourceContentAlpha(0f), .001f)
         assertEquals(1f, PanelMorph.sourceContentScale(0f), .001f)
-        assertEquals(0f, PanelMorph.surfaceAlpha(0f), .001f)
         assertEquals(0f, PanelMorph.sourceContentAlpha(.32f), .001f)
         assertEquals(.88f, PanelMorph.sourceContentScale(.32f), .001f)
-        assertEquals(1f, PanelMorph.surfaceAlpha(.32f), .001f)
         assertEquals(0f, PanelMorph.sourceContentAlpha(1f), .001f)
     }
 
     @Test
-    fun capsuleAndPanelCrossfadeMonotonicallyFromTheSameProgress() {
-        var priorSurfaceAlpha = 0f
+    fun contentsFadeMonotonicallyWithoutOverlapping() {
+        var priorPanelAlpha = 0f
+        var priorSourceAlpha = 1f
         var priorSourceScale = 1f
         for (step in 0..100) {
             val progress = step / 100f
             val sourceAlpha = PanelMorph.sourceContentAlpha(progress)
             val sourceScale = PanelMorph.sourceContentScale(progress)
-            val surfaceAlpha = PanelMorph.surfaceAlpha(progress)
-            assertEquals(1f, sourceAlpha + surfaceAlpha, .001f)
-            assertTrue(surfaceAlpha >= priorSurfaceAlpha)
+            val panelAlpha = PanelMorph.contentAlpha(progress)
+            assertTrue(sourceAlpha <= priorSourceAlpha)
+            assertTrue(panelAlpha >= priorPanelAlpha)
+            assertTrue(sourceAlpha == 0f || panelAlpha == 0f)
             assertTrue(sourceScale <= priorSourceScale)
-            priorSurfaceAlpha = surfaceAlpha
+            priorPanelAlpha = panelAlpha
+            priorSourceAlpha = sourceAlpha
             priorSourceScale = sourceScale
         }
     }
@@ -101,9 +102,7 @@ class PanelMorphTest {
     fun sourceFadeAndScaleClampOutOfRangeProgress() {
         assertEquals(1f, PanelMorph.sourceContentAlpha(-1f), .001f)
         assertEquals(1f, PanelMorph.sourceContentScale(-1f), .001f)
-        assertEquals(0f, PanelMorph.surfaceAlpha(-1f), .001f)
         assertEquals(0f, PanelMorph.sourceContentAlpha(2f), .001f)
         assertEquals(.88f, PanelMorph.sourceContentScale(2f), .001f)
-        assertEquals(1f, PanelMorph.surfaceAlpha(2f), .001f)
     }
 }

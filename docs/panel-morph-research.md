@@ -1,0 +1,24 @@
+# 胶囊与面板形变方案记录
+
+核查日期：2027-01-01。针对 build.461 收回不连贯与滚动裁切反馈。
+
+## 上游参考与选型
+
+| 来源 | 核查内容 | 本项目采用方式 |
+| --- | --- | --- |
+| [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass/tree/28df770f7a7b4e5aec58b3a27e4e242c72739625)，原 kyant0/backdrop | `LiquidButton.kt` 将材质绘制与 `layerBlock` 位移/缩放分开；`LiquidToggle.kt` 用 `graphicsLayer` 移动选中胶囊。README 说明没有现成高层组件。 | 复用绘制阶段和图层变换的组织方式，保持轻量的外壳形变。 |
+| [android/compose-samples：Jetsnack](https://github.com/android/compose-samples/tree/924e1b5587f54f1a8b48c39aee0f30c2f503f97d/Jetsnack) | `Snacks.kt` 与 `SnackDetail.kt` 组合 `sharedBounds`、共享裁切和独立内容渐显；部分内容使用 `scaleToBounds()`。 | 用同一过渡状态协调外壳、源胶囊内容与面板正文，避免两个控件分别出现。 |
+| [Compose 官方共享元素定制说明](https://developer.android.com/develop/ui/compose/animation/shared-elements/customize) | `scaleToBounds` 以目标尺寸测量后变换，`RemeasureToBounds` 会在中间尺寸重新测量；`skipToLookaheadSize` 可避免文字重新排版。 | 正文按目标尺寸测量，外层布局按进度更新尺寸和位置，正文测量约束保持不变。 |
+
+项目使用 Compose BOM `2024.04.01`、Kotlin `2.0.0`、minSdk 26。所核查 AndroidLiquidGlass 提交使用更高版本工具链，现有 Compose 也早于原生共享元素 API；本次不升级整套依赖。没有复制其玻璃着色器或接入实时背景模糊。
+
+## 当前实现
+
+- `PanelMorphSurface` 让一个不透明外壳从胶囊到面板再返回，外壳在到达胶囊端点前保持可见。
+- `PanelMorphTransition.ownsSource` 在过渡准备完成后隐藏整个首页源控件，到达端点后交还，避免两层外壳交接时闪现。
+- `HomeCapsuleContent` 由首页与移动外壳共用，图标、标题和更新标记一致；端点附近使用平滑淡入与缩放。端点填色、圆角及柔和阴影与首页一致。
+- `LaunchedEffect` 直接持有动画任务；快速关闭保留反向前速度。收回期间固定目标布局和拖动起点，避免异步内容高度变化造成跳动。
+- 外壳每帧采用实际宽高和偏移，圆角裁切同时包住触摸、语义和内容。正文固定在目标尺寸，换行位置不随外壳变化。
+- 滚动内容使用独立安全留白和有方向的边缘渐隐，首尾文字可完整滚入可见区。
+
+纯几何/透明度测试和 Compose 逐帧、快速反向及滚动回归随代码维护。静态核对不能代替真实设备的视觉流畅度确认；构建与运行结果以本次 CI 和发布记录为准。

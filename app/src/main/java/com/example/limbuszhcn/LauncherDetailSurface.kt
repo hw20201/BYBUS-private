@@ -8,34 +8,28 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -47,10 +41,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 internal val LocalDetailDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -72,21 +62,36 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     val scope = rememberCoroutineScope()
     val currentDismiss by rememberUpdatedState(onDismiss)
     var closing by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
+    var closingVelocity by remember { mutableFloatStateOf(0f) }
     val presentation = panelMorph.presentation
     var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
     var overlayReady by remember { mutableStateOf(false) }
-    val requestDismiss: () -> Unit = remember { { closing = true } }
-    androidx.activity.compose.BackHandler(onBack = onBack ?: requestDismiss)
-    LaunchedEffect(closing, overlayReady, presentation) {
-        if (!overlayReady) return@LaunchedEffect
-        val dismissAfterTransition = closing
-        // Let Animatable interrupt the prior animation so a quick reversal keeps its velocity.
-        scope.launch {
-            presentation.animateTo(if (dismissAfterTransition) 0f else 1f,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f,
-                    visibilityThreshold = .001f))
-            if (dismissAfterTransition) currentDismiss()
+    val requestDismiss: () -> Unit = remember(presentation) { {
+        if (!closing) {
+            closingVelocity = presentation.velocity
+            closing = true
         }
+    } }
+    androidx.activity.compose.BackHandler(onBack = onBack ?: requestDismiss)
+    val sourceReady = sourceBounds?.let { it.width > 0f && it.height > 0f } != true || panelMorph.source != null
+    val readyToAnimate = overlayReady && sourceReady
+    LaunchedEffect(closing, readyToAnimate, presentation) {
+        if (!readyToAnimate) return@LaunchedEffect
+        panelMorph.ownsSource = true
+        settled = false
+        // This effect owns the job. Capture velocity before cancellation for a smooth quick reversal.
+        presentation.animateTo(if (closing) 0f else 1f,
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f,
+                visibilityThreshold = .001f),
+            initialVelocity = if (closing) closingVelocity else presentation.velocity)
+        if (closing) {
+            panelMorph.ownsSource = false
+            currentDismiss()
+        } else settled = true
+    }
+    DisposableEffect(panelMorph) {
+        onDispose { panelMorph.ownsSource = false }
     }
     val body: @Composable (DetailPanelDrag, Dp) -> Unit = { drag, contentHeight ->
       val compact = layout.compactHeight || contentHeight < 480.dp
@@ -150,18 +155,18 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 CompositionLocalProvider(LocalOverscrollConfiguration provides null,LocalGuideArea provides active,
                     LocalDetailDismiss provides requestDismiss) {
                     pageStates.SaveableStateProvider(active) {
-                        // Keep edge drags inside an opaque viewport; do not stretch the scrolling layer.
-                        val viewport = Modifier.fillMaxSize().background(C.Panel).clipToBounds()
+                        val viewport = Modifier.fillMaxSize().background(C.Panel)
                             .then(if(active=="portal" || active=="feedback") Modifier.imePadding() else Modifier)
                         if (active == "migration") {
                             // Migration owns its scrolling; give it the actual remaining viewport.
                             Column(viewport) {
                                 if (compact) navigation(active)
-                                Box(Modifier.weight(1f).fillMaxWidth().padding(layout.detailPadding.dp)) { content(active) }
+                                Box(Modifier.weight(1f).fillMaxWidth().padding(layout.detailPadding.dp)
+                                    .testTag("migration-detail-viewport")) { content(active) }
                                 if (compact) footer(active)
                             }
                         } else {
-                            Column(viewport.verticalScroll(rememberScrollState())) {
+                            PanelScrollRegion(viewport, viewportModifier = Modifier.testTag("detail-scroll-viewport")) {
                                 // A short window must keep the body reachable even with tall actions.
                                 if (compact) navigation(active)
                                 Column(Modifier.fillMaxWidth().padding(start = layout.detailPadding.dp,
@@ -190,8 +195,10 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         val direction = LocalLayoutDirection.current
         // Draw in the host window from the first frame, including the status-bar backdrop.
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val contentHeight = minOf(panelHeight, (maxHeight - safeTop - safeBottom -
+            val measuredContentHeight = minOf(panelHeight, (maxHeight - safeTop - safeBottom -
                 if (layout.centeredDetails) 32.dp else 0.dp).coerceAtLeast(0.dp))
+            val closingContentHeight = remember(closing) { measuredContentHeight }
+            val contentHeight = if (closing) closingContentHeight else measuredContentHeight
             val centerShift = if (layout.centeredDetails) (safeTop - safeBottom) / 2 else 0.dp
             val surfaceHeight = contentHeight + if (layout.centeredDetails) 0.dp else safeBottom
             val travel = (DetailPanelDragPolicy.travel(maxHeight.value, surfaceHeight.value, layout.centeredDetails) - centerShift.value) * density
@@ -199,6 +206,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 DetailPanelDrag(contentHeight.value * density, density, scope, travel, requestDismiss)
             }
             LaunchedEffect(page, drag) { drag.reset() }
+            LaunchedEffect(closing, drag) { if (closing) drag.stop() }
             Box(Modifier.matchParentSize().drawBehind {
                 drawRect(Color.Black.copy(alpha = .24f * drag.scrimFraction * presentation.value))
             }.pointerInput(requestDismiss) { detectTapGestures { requestDismiss() } })
@@ -209,8 +217,10 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 (systemPadding.calculateLeftPadding(direction) - systemPadding.calculateRightPadding(direction)) / 2 else 0.dp
             val targetTop = if (layout.centeredDetails) (maxHeight - surfaceHeight) / 2 + centerShift
                 else maxHeight - surfaceHeight
-            val destination = PanelMorphBounds(targetLeft.value * density, targetTop.value * density + drag.offset,
+            val latestDestination = PanelMorphBounds(targetLeft.value * density, targetTop.value * density + drag.offset,
                 targetWidth.value * density, surfaceHeight.value * density)
+            val closingDestination = remember(closing) { latestDestination }
+            val destination = if (closing) closingDestination else latestDestination
             val source = sourceBounds?.takeIf { it.width > 0f && it.height > 0f }?.let { bounds ->
                 PanelMorphBounds(bounds.left, bounds.top, bounds.width, bounds.height)
                     .relativeTo(overlayOrigin.x, overlayOrigin.y)
@@ -218,38 +228,21 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 destination.left + (destination.width - minOf(destination.width, 184f * density)) / 2,
                 destination.top + destination.height - minOf(destination.height, 48f * density),
                 minOf(destination.width, 184f * density), minOf(destination.height, 48f * density))
-            val frame = PanelMorph.frame(source, destination, presentation.value, 28f * density)
-            val shape = RoundedCornerShape((frame.cornerRadius / density).dp)
             // The body is measured at its final size while its surface morphs. Keep
             // that invisible geometry out of hit testing and accessibility until settled.
-            val transitioning = presentation.value < 1f || closing
-            Layout(modifier = Modifier.offset {
-                IntOffset(frame.bounds.left.roundToInt(), frame.bounds.top.roundToInt())
-            }.graphicsLayer {
-                this.shape = shape
-                clip = true
-                shadowElevation = (3f + 9f * presentation.value) * density
-                alpha = if (overlayReady) PanelMorph.surfaceAlpha(presentation.value) else 0f
-            }.background(C.Panel).border(.5.dp, C.Line.copy(alpha = .25f), shape)
+            val transitioning = !settled || closing
+            PanelMorphSurface(source, destination, panelMorph,
+                modifier = Modifier.testTag("detail-morph-shell")
                 .then(if (transitioning) Modifier.pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                             .changes.forEach { it.consume() }
                     }
                 }.clearAndSetSemantics { } else Modifier)
-                .semantics { dismiss { requestDismiss(); true } }, content = {
+                .semantics { dismiss { requestDismiss(); true } }) {
                 val padding = if (layout.centeredDetails) Modifier else Modifier.padding(systemPadding)
                 CompositionLocalProvider(LocalContentColor provides C.Ink) {
-                    Column(Modifier.fillMaxSize().graphicsLayer { alpha = PanelMorph.contentAlpha(presentation.value) }
-                        .then(padding).consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
-                }
-            }) { measurables, constraints ->
-                val contentWidth = destination.width.roundToInt().coerceAtLeast(0)
-                val contentHeightPixels = destination.height.roundToInt().coerceAtLeast(0)
-                val placeable = measurables.single().measure(Constraints.fixed(contentWidth, contentHeightPixels))
-                layout(frame.bounds.width.roundToInt().coerceIn(0, constraints.maxWidth),
-                    frame.bounds.height.roundToInt().coerceIn(0, constraints.maxHeight)) {
-                    placeable.place(0, 0)
+                    Column(Modifier.fillMaxSize().then(padding).consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
                 }
             }
         }

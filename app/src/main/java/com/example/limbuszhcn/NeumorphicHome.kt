@@ -11,6 +11,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -97,10 +98,17 @@ internal fun NeumorphicHome(
             }
             val press = remember { MutableInteractionSource() }
             val pressed by press.collectIsPressedAsState()
+            val source = PanelMorphSource(action,
+                if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play,
+                if (layout.buttonSize < 112f) 12f else 14f, 18f,
+                launchControl = true, busy = state.busy)
+            val transition = panelMorph.takeIf { morphSourceKey == "status" }
+            SideEffect { transition?.source = source }
             Column(controlModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.size(layout.buttonSize.dp)
                     .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
                     .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
+                    .morphSourceVisibility(transition)
                     .softRelief(surface, dark, (layout.buttonSize / 2).dp)
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(
@@ -117,14 +125,7 @@ internal fun NeumorphicHome(
                         }
                     }.semantics { stateDescription = if (state.busy) state.stage else state.readiness(state.launchReady()) },
                     contentAlignment = Alignment.Center) {
-                    Column(Modifier.morphSourceContent(panelMorph.takeIf { morphSourceKey == "status" }),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), color = C.Accent, strokeWidth = 2.dp)
-                        else LauncherGlyph(if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play, C.Accent, Modifier.size(24.dp))
-                        Text(action, color = C.Accent, style = MaterialTheme.typography.titleMedium,
-                            fontSize = if (layout.buttonSize < 112f) 12.sp else 14.sp, lineHeight = 18.sp,
-                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
-                    }
+                    HomeCapsuleContent(source, Modifier.fillMaxSize())
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "已确认有可用的游戏更新" else state.readiness(state.launchReady()),
@@ -197,29 +198,43 @@ private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolea
     panelMorph: PanelMorphTransition?, modifier: Modifier) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
+    val source = PanelMorphSource(feature.title, feature.glyph, layout.featureFontSize,
+        layout.featureLineHeight, update = feature.update)
+    SideEffect { panelMorph?.source = source }
     // Keep capsule contrast stable when a busy state temporarily blocks its action.
     Box(modifier.graphicsLayer {
         scaleX = if (pressed) .97f else 1f
         scaleY = scaleX
-    }.softRelief(surface, dark, (layout.cardHeight / 2).dp).clip(RoundedCornerShape((layout.cardHeight / 2).dp))
+    }.morphSourceVisibility(panelMorph)
+        .softRelief(surface, dark, (layout.cardHeight / 2).dp).clip(RoundedCornerShape((layout.cardHeight / 2).dp))
         .clickable(enabled = feature.enabled, interactionSource = press, indication = null, role = Role.Button, onClick = feature.onClick)
         .semantics { if (feature.update) stateDescription = "有可用更新" }, contentAlignment = Alignment.Center) {
-        Column(Modifier.morphSourceContent(panelMorph).padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LauncherGlyph(feature.glyph, C.Accent, Modifier.size(20.dp))
-            Text(feature.title, color = C.Ink, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
-                fontSize = layout.featureFontSize.sp, lineHeight = layout.featureLineHeight.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (feature.update) UpdateDot(Modifier.align(Alignment.TopEnd).morphSourceContent(panelMorph).padding(10.dp))
+        HomeCapsuleContent(source, Modifier.fillMaxSize())
     }
 }
 
-private fun Modifier.morphSourceContent(transition: PanelMorphTransition?): Modifier =
+/** Identical endpoint content in the home capsule and inside the travelling shell. */
+@Composable
+internal fun HomeCapsuleContent(source: PanelMorphSource, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = if (source.launchControl) 0.dp else 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val iconSize = if (source.launchControl) 24.dp else 20.dp
+            if (source.busy) CircularProgressIndicator(Modifier.size(iconSize), color = C.Accent, strokeWidth = 2.dp)
+            else LauncherGlyph(source.glyph, C.Accent, Modifier.size(iconSize))
+            Text(source.title, color = if (source.launchControl) C.Accent else C.Ink,
+                style = if (source.launchControl) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                fontSize = source.fontSize.sp, lineHeight = source.lineHeight.sp,
+                fontWeight = if (source.launchControl) FontWeight.Bold else null,
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (source.update) UpdateDot(Modifier.align(Alignment.TopEnd).padding(10.dp))
+    }
+}
+
+private fun Modifier.morphSourceVisibility(transition: PanelMorphTransition?): Modifier =
     if (transition == null) this else graphicsLayer {
-        val progress = transition.presentation.value
-        alpha = PanelMorph.sourceContentAlpha(progress)
-        scaleX = PanelMorph.sourceContentScale(progress)
-        scaleY = scaleX
+        alpha = if (transition.ownsSource) 0f else 1f
     }
 
 private fun Modifier.softRelief(surface: Color, dark: Boolean, radius: Dp): Modifier = drawWithCache {

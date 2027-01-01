@@ -85,6 +85,9 @@ jobs:
             -PuiInstrumentation=true --max-workers=2 \
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
             -Pkotlin.compiler.execution.strategy=in-process
+      - name: Run panel UI device regression
+        timeout-minutes: 20
+        run: bash scripts/ci-panel-ui.sh
       - name: Assemble signed release
         run: |
           bash gradlew :app:assembleRelease --max-workers=2 \
@@ -125,7 +128,8 @@ jobs:
               --title "归途巴士 $TAG 测试版" --notes-file dist/release/release-notes.md
           fi
           tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
-            app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest \
+            app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected
           gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
             dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
             dist/guitu-build-evidence.tar.gz --clobber
@@ -140,6 +144,8 @@ jobs:
             dist/evidence/
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
           if-no-files-found: warn
           retention-days: 14
       - name: Remove signing material
