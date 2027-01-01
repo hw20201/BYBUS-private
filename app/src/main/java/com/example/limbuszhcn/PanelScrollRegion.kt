@@ -61,7 +61,7 @@ internal fun PanelScrollRegion(
         val footerSpace = if (floating && measuredFooter.height > 0) with(LocalDensity.current) {
             measuredFooter.height.toDp() + glassBottomInset + 16.dp
         } else 0.dp
-        val ramp = with(LocalDensity.current) { glassTopHeight.toPx() }
+        val ramp = with(LocalDensity.current) { glassFadeInHeight.toPx() }
         // Stop invalidating composition once the top edge is fully visible.
         val topProgress by remember(scrollState, ramp) {
             derivedStateOf { (scrollState.value / ramp).coerceIn(0f, 1f) }
@@ -102,16 +102,17 @@ internal fun PanelScrollRegion(
     }
 }
 
-// FlowCat's Prism UI FloatingHeader keeps the first half at 90% opacity,
-// then samples Flutter Curves.easeInOut at eight intervals. The scrim spans
-// the whole top ramp, so content fades into the header instead of turning
-// into a blurred band. Draw it above the filtered layer so it stays crisp.
+// FlowCat's Prism UI FloatingHeader keeps the first half flat, then samples
+// Flutter Curves.easeInOut at eight intervals. This scroll viewport clips at
+// the header edge, so the flat half is fully opaque to hide the clip line and
+// the content dissolves into the header instead of turning into a blurred
+// band. Draw it above the filtered layer so it stays crisp.
 internal fun floatingHeaderStops(): List<Pair<Float, Float>> {
     val easing = CubicBezierEasing(.42f, 0f, .58f, 1f)
     return List(10) { index ->
         val t = (index - 1).coerceAtLeast(0) / 8f
         val position = if (index == 0) 0f else .5f + .5f * t
-        position to .9f * (1f - easing.transform(t))
+        position to 1f - easing.transform(t)
     }
 }
 

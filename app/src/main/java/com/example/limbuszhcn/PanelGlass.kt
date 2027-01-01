@@ -36,6 +36,8 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 internal val glassTopHeight = 32.dp
 internal val glassRadius = 28.dp
 internal val glassBottomInset = 8.dp
+// The top fade reaches full strength before content reaches the viewport clip.
+internal val glassFadeInHeight = 8.dp
 private val glassBlurRadius = 8.dp
 
 /**

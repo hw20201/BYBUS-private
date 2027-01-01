@@ -346,21 +346,21 @@ class PanelViewportRegressionTest {
             val b = this[width / 2, row + 1].red
             return a + (position - row) * (b - a)
         }
-        val full = with(compose.density) { 32.dp.toPx() }
+        val ramp = with(compose.density) { 8.dp.toPx() }
         assertTrue(viewport.screenshot("fade-start").sample(2) < .01f)
         scrollBy(DetailViewport, 1f)
-        assertTrue("No opaque first-frame scrim", viewport.screenshot("fade-first-pixel").sample(2) < .05f)
-        scrollBy(DetailViewport, full / 2 - 1f)
-        assertEquals(.45f, viewport.screenshot("fade-half").sample(2), .05f)
-        scrollBy(DetailViewport, full / 2)
+        assertTrue("No opaque first-frame scrim", viewport.screenshot("fade-first-pixel").sample(2) < .1f)
+        scrollBy(DetailViewport, ramp / 2 - 1f)
+        assertEquals(.50f, viewport.screenshot("fade-half").sample(2), .05f)
+        scrollBy(DetailViewport, ramp / 2)
         val pixels = viewport.screenshot("fade-full")
-        assertEquals(.90f, pixels.sample(2), .03f)
-        // FlowCat's FloatingHeader: the first half stays at 90%, then eight
-        // easeInOut steps. A linear fade would differ at every shoulder.
-        assertEquals(.90f, pixels.sample(10), .03f)
-        assertEquals(.78f, pixels.sample(20), .05f)
-        assertEquals(.45f, pixels.sample(24), .05f)
-        assertEquals(.12f, pixels.sample(28), .05f)
+        assertEquals(1f, pixels.sample(2), .03f)
+        // FlowCat's FloatingHeader: the first half stays flat, then eight
+        // easeInOut steps. The opaque half hides the viewport's top clip.
+        assertEquals(1f, pixels.sample(10), .03f)
+        assertEquals(.87f, pixels.sample(20), .05f)
+        assertEquals(.50f, pixels.sample(24), .05f)
+        assertEquals(.13f, pixels.sample(28), .05f)
         assertTrue(pixels.sample(36) < .01f)
         scrollToEdge(DetailViewport, end = false)
         assertTrue(viewport.screenshot("fade-return").sample(2) < .01f)

@@ -171,9 +171,9 @@ class PanelMorphTest {
         val stops = floatingHeaderStops()
         assertEquals(10, stops.size)
         assertEquals(0f, stops.first().first, .0001f)
-        assertEquals(.9f, stops.first().second, .0001f)
+        assertEquals(1f, stops.first().second, .0001f)
         assertEquals(.5f, stops[1].first, .0001f)
-        assertEquals(.9f, stops[1].second, .0001f)
+        assertEquals(1f, stops[1].second, .0001f)
         assertEquals(1f, stops.last().first, .0001f)
         assertEquals(0f, stops.last().second, .0001f)
         var prior = 1f
