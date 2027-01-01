@@ -305,7 +305,7 @@ class PanelViewportRegressionTest {
         val viewport = compose.onNodeWithTag(DetailViewport)
         val density = compose.density
         val top = with(density) { 8.dp.roundToPx() }
-        val body = with(density) { 48.dp.roundToPx() }
+        val body = with(density) { 64.dp.roundToPx() }
         fun assertFade(name: String) {
             val pixels = viewport.screenshot(name)
             val x = pixels.width / 2
@@ -355,13 +355,15 @@ class PanelViewportRegressionTest {
         scrollBy(DetailViewport, ramp / 2)
         val pixels = viewport.screenshot("fade-full")
         assertEquals(1f, pixels.sample(2), .03f)
-        // FlowCat's FloatingHeader: the first half stays flat, then eight
-        // easeInOut steps. The opaque half hides the viewport's top clip.
+        // FlowCat's FloatingHeader: an opaque lead-in hides the viewport's top
+        // clip, then eight easeInOut steps stretch the fade across 48dp.
         assertEquals(1f, pixels.sample(10), .03f)
         assertEquals(.87f, pixels.sample(20), .05f)
-        assertEquals(.50f, pixels.sample(24), .05f)
-        assertEquals(.13f, pixels.sample(28), .05f)
-        assertTrue(pixels.sample(36) < .01f)
+        assertEquals(.76f, pixels.sample(24), .05f)
+        assertEquals(.50f, pixels.sample(32), .05f)
+        assertEquals(.24f, pixels.sample(40), .05f)
+        assertEquals(.06f, pixels.sample(48), .05f)
+        assertTrue(pixels.sample(60) < .01f)
         scrollToEdge(DetailViewport, end = false)
         assertTrue(viewport.screenshot("fade-return").sample(2) < .01f)
     }
@@ -411,7 +413,7 @@ class PanelViewportRegressionTest {
         compose.setContent {
             val effect = with(LocalDensity.current) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()))
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = 0f)
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("row-probe").graphicsLayer {
                 renderEffect = effect
@@ -462,7 +464,7 @@ class PanelViewportRegressionTest {
             val density = LocalDensity.current
             val effect = with(density) {
                 rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
-                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()))
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), topProgress = 0f)
             }
             Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("glass-probe").graphicsLayer {
                 renderEffect = effect
@@ -484,6 +486,32 @@ class PanelViewportRegressionTest {
         val outside = value(298, 240)
         assertTrue("Lens should bend the black block inward at the rim: $rim vs $outside",
             rim < .4f && outside > .9f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun topBlurDissolvesContentBeforeTheBodyStarts() {
+        compose.setContent {
+            val effect = with(LocalDensity.current) {
+                rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
+                    IntSize(0, 0), topProgress = 1f)
+            }
+            Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("top-probe").graphicsLayer {
+                renderEffect = effect
+            }) {
+                drawRect(Color.White)
+                drawRect(Color.Black, size = Size(150.dp.toPx(), size.height))
+            }
+        }
+        val pixels = compose.onNodeWithTag("top-probe").screenshot("top-blur")
+        fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
+        val top = value(149, 4)
+        val middle = value(149, 28)
+        val body = value(149, 64)
+        assertTrue("Top must be blurred: $top", top > .2f)
+        assertTrue("Blur must weaken downward: $top vs $middle", middle < top)
+        assertTrue("Body must be sharp: $body", body < .02f)
+        assertEquals(1f, value(151, 64), .02f)
     }
 
     @Test fun floatingGlassFaceHasNoDarkInnerBandOrBrightRectangle() {

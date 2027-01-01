@@ -60,3 +60,10 @@ build.463 的上沿模糊把越界采样固定到首行，少量字形像素会�
 - 用户真机截图显示，build.466 上沿仍可看到首行文字被滚动视口裁断的横线：FlowCat 原本用 90% 起始不透明度，剩余 10% 足以露出 1 dp 的裁切线。
 - `floatingHeaderStops()` 的平顶段改为 100% 底色，后 50% 仍按 8 段 `Curves.easeInOut` 淡出；滚动淡入长度 `glassFadeInHeight` 从 32 dp 缩短到 8 dp，保证在内容碰到视口上沿之前渐隐已完全生效（迁移页顶部内边距只有 10 dp）。
 - 所有详情面板与迁移页共用 `PanelScrollRegion`，因此同一处修复覆盖所有页面。
+
+## build.468 上端渐隐拉长、恢复柔和模糊与减少顶部留白
+
+- 用户真机复测认为 build.467 的上端渐隐比旧版模糊更「短」，顶部留白也太多。`glassTopHeight` 由 32 dp 增到 56 dp：前 8 dp（`glassTopFlatHeight`）保持完全不透明以遮住视口裁切线，后 48 dp 按 8 段 `Curves.easeInOut` 淡出，过渡长度比原来的一倍还多。
+- 上端重新加入引擎高斯模糊：与底栏共用同一遍 `maskedBlur`，蒙版是底栏圆角蒙版加上从顶部到底部的纵向 `LinearGradient`（随 `topProgress` 渐入），模糊半径 8 dp，随渐隐一起淡出。Android 13+ 的 AGSL 仍只对底栏做边缘折射与增饱和。
+- 减少顶部留白：`PanelScrollRegion` 去掉上侧 8 dp 外留白、默认 `contentPadding` 顶部改为 0；详情页内容 Column 顶部内边距由 24 dp 减为 12 dp（迁移页仍使用自己的 10 dp）。`glassFadeInHeight` 保持 8 dp，确保内容到达视口上沿之前渐隐已完全生效。
+- 回归更新：`PanelMorphTest.floatingHeaderFollowsFlowCatCurve` 改为 8 dp 平顶加 48 dp 八段曲线；`headerFadesInFromOnePixelAndClearsAtTheOrigin` 在 2/10/20/24/32/40/48/60 dp 采样；新增 `topBlurDissolvesContentBeforeTheBodyStarts`，验证上端模糊向下减弱、56 dp 之后内容恢复清晰且不再被模糊。

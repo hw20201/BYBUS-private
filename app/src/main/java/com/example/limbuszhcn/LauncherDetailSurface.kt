@@ -167,7 +167,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                                 // A short window must keep the body reachable even with tall actions.
                                 if (compact) navigation(active)
                                 Column(Modifier.fillMaxWidth().padding(start = layout.detailPadding.dp,
-                                    top = layout.detailPadding.dp, end = layout.detailPadding.dp,
+                                    top = 12.dp, end = layout.detailPadding.dp,
                                     bottom = layout.detailPadding.dp + 8.dp)) { content(active) }
                             }
                         }

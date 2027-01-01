@@ -3,6 +3,7 @@ package com.example.limbuszhcn
 import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RenderEffect
@@ -32,12 +33,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
+import kotlin.math.roundToInt
 
-internal val glassTopHeight = 32.dp
+internal val glassTopHeight = 56.dp
 internal val glassRadius = 28.dp
 internal val glassBottomInset = 8.dp
 // The top fade reaches full strength before content reaches the viewport clip.
 internal val glassFadeInHeight = 8.dp
+// The first slice of the top fade is fully opaque so the viewport clip never shows.
+internal val glassTopFlatHeight = 8.dp
 private val glassBlurRadius = 8.dp
 
 /**
@@ -95,23 +99,27 @@ internal fun Modifier.glassFinish(): Modifier {
 
 /**
  * The input is the visible scroll layer, never the full document or a window
- * screenshot. Only the floating action bar is filtered: the engine blurs the
- * layer under its rounded outline, then a runtime shader refracts that glass.
+ * screenshot. The engine blurs that layer under two masks: the floating action
+ * bar's rounded outline and a gradient over the top fade. A runtime shader
+ * then refracts the action bar's glass.
  */
 @Composable
-internal fun rememberPanelEffect(viewport: IntSize, footer: IntSize): androidx.compose.ui.graphics.RenderEffect? {
+internal fun rememberPanelEffect(viewport: IntSize, footer: IntSize,
+    topProgress: Float): androidx.compose.ui.graphics.RenderEffect? {
     val density = LocalDensity.current
     if (Build.VERSION.SDK_INT < 31) return null
     if (viewport.width == 0 || viewport.height == 0) return null
+    val progress = topProgress.coerceIn(0f, 1f)
     val hasFooter = footer.width > 0 && footer.height > 0
-    if (!hasFooter) return null
+    if (!hasFooter && progress <= 0f) return null
     val inset = with(density) { glassBottomInset.roundToPx() }
     val radius = with(density) { glassRadius.toPx() }
     val blur = with(density) { glassBlurRadius.toPx() }
-    val frosted = remember(viewport, footer, blur, density) {
-        maskedBlur(viewport, footer, inset, radius, blur)
+    val top = with(density) { glassTopHeight.toPx() }
+    val frosted = remember(viewport, footer, progress, blur, top, density) {
+        maskedBlur(viewport, footer, inset, radius, blur, top, progress)
     }
-    if (Build.VERSION.SDK_INT < 33) return frosted.asComposeRenderEffect()
+    if (Build.VERSION.SDK_INT < 33 || !hasFooter) return frosted.asComposeRenderEffect()
     val shader = remember { PanelLens() }
     return remember(viewport, footer, frosted, density) {
         val lens = shader.effect(viewport, footer, inset, radius)
@@ -120,13 +128,27 @@ internal fun rememberPanelEffect(viewport: IntSize, footer: IntSize): androidx.c
 }
 
 @RequiresApi(31)
-private fun maskedBlur(view: IntSize, footer: IntSize, inset: Int, radius: Float, blur: Float): RenderEffect {
-    val bitmap = Bitmap.createBitmap(footer.width, footer.height, Bitmap.Config.ALPHA_8)
-    Canvas(bitmap).drawRoundRect(0f, 0f, footer.width.toFloat(), footer.height.toFloat(),
-        radius, radius, Paint(Paint.ANTI_ALIAS_FLAG))
-    val left = (view.width - footer.width) / 2
-    val bottom = view.height - inset
-    val mask = RenderEffect.createBitmapEffect(bitmap, null, Rect(left, bottom - footer.height, left + footer.width, bottom))
+private fun maskedBlur(view: IntSize, footer: IntSize, inset: Int, radius: Float, blur: Float,
+    top: Float, progress: Float): RenderEffect {
+    val footerMask = if (footer.width > 0 && footer.height > 0) {
+        val bitmap = Bitmap.createBitmap(footer.width, footer.height, Bitmap.Config.ALPHA_8)
+        Canvas(bitmap).drawRoundRect(0f, 0f, footer.width.toFloat(), footer.height.toFloat(),
+            radius, radius, Paint(Paint.ANTI_ALIAS_FLAG))
+        val left = (view.width - footer.width) / 2
+        val bottom = view.height - inset
+        RenderEffect.createBitmapEffect(bitmap, null, Rect(left, bottom - footer.height, left + footer.width, bottom))
+    } else null
+    val topMask = if (top > 0f && progress > 0f) {
+        val gradient = LinearGradient(0f, 0f, 0f, top,
+            android.graphics.Color.argb((progress * 255f).roundToInt(), 0, 0, 0),
+            android.graphics.Color.TRANSPARENT, Shader.TileMode.DECAL)
+        RenderEffect.createShaderEffect(gradient)
+    } else null
+    val mask = when {
+        footerMask == null -> requireNotNull(topMask)
+        topMask == null -> footerMask
+        else -> RenderEffect.createBlendModeEffect(footerMask, topMask, BlendMode.SRC_OVER)
+    }
     val blurred = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
     val soft = RenderEffect.createBlendModeEffect(blurred, mask, BlendMode.DST_IN)
     return RenderEffect.createBlendModeEffect(RenderEffect.createOffsetEffect(0f, 0f), soft, BlendMode.SRC_OVER)

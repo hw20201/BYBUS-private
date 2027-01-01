@@ -172,7 +172,8 @@ class PanelMorphTest {
         assertEquals(10, stops.size)
         assertEquals(0f, stops.first().first, .0001f)
         assertEquals(1f, stops.first().second, .0001f)
-        assertEquals(.5f, stops[1].first, .0001f)
+        val flat = glassTopFlatHeight.value / glassTopHeight.value
+        assertEquals(flat, stops[1].first, .0001f)
         assertEquals(1f, stops[1].second, .0001f)
         assertEquals(1f, stops.last().first, .0001f)
         assertEquals(0f, stops.last().second, .0001f)
@@ -181,9 +182,9 @@ class PanelMorphTest {
             assertTrue(alpha <= prior)
             prior = alpha
         }
-        // Eight equal fade intervals after the flat half, matching Prism UI.
+        // Eight equal fade intervals after the flat lead-in, matching Prism UI.
         for (i in 2 until stops.size) {
-            assertEquals(stops[i - 1].first + 1f / 16f, stops[i].first, .0001f)
+            assertEquals(stops[i - 1].first + (1f - flat) / 8f, stops[i].first, .0001f)
         }
     }
 }

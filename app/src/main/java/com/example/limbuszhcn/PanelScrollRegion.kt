@@ -47,13 +47,13 @@ internal fun PanelScrollRegion(
     scrollState: ScrollState = rememberScrollState(),
     viewportModifier: Modifier = Modifier,
     background: Color = C.Panel,
-    contentPadding: PaddingValues = PaddingValues(vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(top = 0.dp, bottom = 8.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     footerInset: Dp = 0.dp,
     glassFooter: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    BoxWithConstraints(modifier.padding(vertical = 8.dp)) {
+    BoxWithConstraints(modifier.padding(bottom = 8.dp)) {
         // Keep a reading area even with a wrapped progress message on short landscape windows.
         val floating = glassFooter != null && maxHeight >= 240.dp
         var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -66,7 +66,7 @@ internal fun PanelScrollRegion(
         val topProgress by remember(scrollState, ramp) {
             derivedStateOf { (scrollState.value / ramp).coerceIn(0f, 1f) }
         }
-        val effect = rememberPanelEffect(viewport, measuredFooter)
+        val effect = rememberPanelEffect(viewport, measuredFooter, topProgress)
         Column(Modifier.fillMaxSize().then(viewportModifier).onSizeChanged { viewport = it }
             .drawWithCache {
                 val top = minOf(glassTopHeight.toPx(), size.height * .2f)
@@ -109,9 +109,10 @@ internal fun PanelScrollRegion(
 // band. Draw it above the filtered layer so it stays crisp.
 internal fun floatingHeaderStops(): List<Pair<Float, Float>> {
     val easing = CubicBezierEasing(.42f, 0f, .58f, 1f)
+    val flat = glassTopFlatHeight.value / glassTopHeight.value
     return List(10) { index ->
         val t = (index - 1).coerceAtLeast(0) / 8f
-        val position = if (index == 0) 0f else .5f + .5f * t
+        val position = if (index == 0) 0f else flat + (1f - flat) * t
         position to 1f - easing.transform(t)
     }
 }
