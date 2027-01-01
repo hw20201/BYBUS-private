@@ -218,6 +218,7 @@ class PanelViewportRegressionTest {
             }) {
                 drawRect(Color.White)
                 drawRect(Color.Black, size = Size(100.dp.toPx(), 1.dp.toPx()))
+                drawRect(Color.Black, Offset(0f, 249.dp.toPx()), Size(100.dp.toPx(), 1.dp.toPx()))
                 // Identical inward ramps at the scroll edge and both edges of the button.
                 // Reusing a row stretches its colour into a band, reversing rows folds the ramp.
                 repeat(24) { row ->
@@ -236,6 +237,12 @@ class PanelViewportRegressionTest {
         fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
         val firstRow = value(50, 2)
         assertTrue("The first row must not streak down the viewport: $firstRow", firstRow > .88f)
+        // Integrate the blurred stroke across the upper half. Counting all non-white
+        // pixels would confuse legitimate blur with a stretched, opaque rule.
+        val ink = (236 * pixels.height / 300 until 264 * pixels.height / 300).sumOf { y ->
+            1.0 - pixels[75 * pixels.width / 300, y].red
+        } * 300 / pixels.height
+        assertTrue("Refracted 1dp rule has the ink of a ${ink}dp rule", ink in .5..2.1)
         val edge = value(150, 2)
         val upper = value(150, 238)
         val lower = value(150, 289)

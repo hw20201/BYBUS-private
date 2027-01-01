@@ -160,13 +160,13 @@ half4 main(float2 p) {
         frost = smoothstep(4.0 * px, 26.0 * px, depth);
     }
 
-    // Each transition spans at least 'width'. Max smoothstep slope is 1.5,
-    // so bend and spread each change by at most 0.473px per pixel. Even the
-    // farthest sample advances inward instead of folding back over a row.
-    float width = min(22.0 * px, radius);
-    float bend = 0.315 * width * (1.0 - smoothstep(0.0, width, depth));
+    // Spread the bend over the whole radius. Max smoothstep slope is 1.5,
+    // so the bend changes by at most 0.33px per pixel. The 7dp blur grows
+    // over 22dp or more on a full-size lens. Even its outer taps move inward.
+    float width = min(corner, radius);
+    float bend = 0.22 * width * (1.0 - smoothstep(0.0, width, depth));
     float2 q = p + inward * bend;
-    float spread = min(0.315 * width, min(viewport.x, viewport.y) - 1.0) * frost;
+    float spread = min(0.25 * width, min(viewport.x, viewport.y) - 1.0) * frost;
     if (spread < 0.5) return page.eval(q);
 
     // Stagger the rings to soften both axes without copying whole rows or columns.
