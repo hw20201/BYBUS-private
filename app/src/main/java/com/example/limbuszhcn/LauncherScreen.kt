@@ -1,6 +1,7 @@
 package com.example.limbuszhcn
 
 import com.example.limbuszhcn.update.GameOffer
+import com.example.limbuszhcn.migration.MigrationWorkspace
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.*
@@ -9,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +77,8 @@ internal fun LauncherScreen(
     onTicketReturn:suspend (Boolean)->Boolean={false}
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val homeFeatureBounds = remember { mutableStateMapOf<String, Rect>() }
+    var rootPanelSource by remember { mutableStateOf<Rect?>(null) }
     var parentSheets by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var confirmation by rememberSaveable { mutableStateOf<ConfirmedOperation?>(null) }
     var confirmZeroSource by rememberSaveable { mutableStateOf(false) }
@@ -86,10 +90,19 @@ internal fun LauncherScreen(
     var handledPreparationRequest by rememberSaveable { mutableLongStateOf(0L) }
     var hideAiLaunchProgress by remember { mutableStateOf(false) }
     var handledDismissRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    fun panelSource(page: String): Rect? = homeFeatureBounds[when (page) {
+        "translation", "coverage", "project", "ai-translation", "ai-entries", "ai-base-update", "resource-preparation" -> "translation"
+        "game-font", "mods" -> "game-font"
+        "updates", "app-update" -> "updates"
+        "accounts", "game-accounts", "google" -> "accounts"
+        "migration" -> "migration"
+        else -> "tools"
+    }]
     LaunchedEffect(dismissSheetsRequest) {
         if(dismissSheetsRequest!=null && dismissSheetsRequest!=handledDismissRequest) {
             handledDismissRequest=dismissSheetsRequest
             sheet=null;parentSheets=emptyList();confirmation=null;confirmZeroSource=false
+            rootPanelSource=null
             requestedAiScope=null;requestedAiEntries=null;requestedCoverage=null
         }
     }
@@ -98,6 +111,7 @@ internal fun LauncherScreen(
         if (state.resourcePreparationRequest > 0 && state.resourcePreparationRequest != handledPreparationRequest) {
             handledPreparationRequest = state.resourcePreparationRequest
             parentSheets = emptyList()
+            rootPanelSource = panelSource("resource-preparation")
             sheet = "resource-preparation"
         }
     }
@@ -105,6 +119,7 @@ internal fun LauncherScreen(
         if (state.updatesRequest > 0 && state.updatesRequest != handledUpdatesRequest) {
             handledUpdatesRequest = state.updatesRequest
             parentSheets = emptyList()
+            rootPanelSource = panelSource("updates")
             sheet = "updates"
         }
     }
@@ -114,6 +129,7 @@ internal fun LauncherScreen(
             handledAiTaskRequest = state.aiTaskRequest
             requestedAiScope = null; requestedAiEntries = null; requestedCoverage = null
             parentSheets = emptyList()
+            rootPanelSource = panelSource("ai-translation")
             sheet = "ai-translation"
         }
     }
@@ -121,6 +137,7 @@ internal fun LauncherScreen(
         if (page in setOf("portal", "feedback", "game-orientation")) return
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         parentSheets = emptyList()
+        rootPanelSource = panelSource(page)
         sheet = page
     }
     fun openChild(page: String) {
@@ -132,15 +149,13 @@ internal fun LauncherScreen(
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         openChild(NetworkPartner.PAGE)
     }
-    fun close() { parentSheets = emptyList(); sheet = null }
+    fun close() { parentSheets = emptyList(); sheet = null; rootPanelSource = null }
     fun openTask() {
         val destination = state.taskDestination()
-        if (destination == "migration") onMigration() else {
-            requestedAiScope = null
-            requestedAiEntries = null
-            requestedCoverage = null
-            open(destination)
-        }
+        requestedAiScope = null
+        requestedAiEntries = null
+        requestedCoverage = null
+        open(destination)
     }
     fun openCoverage() {
         if (state.coverage.report != null || !state.canInspectCoverage) openChild("coverage")
@@ -153,6 +168,11 @@ internal fun LauncherScreen(
     }
 
     val context=androidx.compose.ui.platform.LocalContext.current
+    val migrationHost = remember(context) {
+        generateSequence(context) { current ->
+            (current as? android.content.ContextWrapper)?.baseContext?.takeUnless { it === current }
+        }.filterIsInstance<androidx.activity.ComponentActivity>().firstOrNull()
+    }
     val homePrefs=remember(context){context.getSharedPreferences("home_experience",android.content.Context.MODE_PRIVATE)}
     // Keep the chosen artwork across a configuration change. Only a fresh launch or
     // an explicit replay selects a new design. The idle state never draws a new lot.
@@ -244,8 +264,7 @@ internal fun LauncherScreen(
         state.aiCancelPrompt==null && state.aiUpstreamOffer==null && confirmation==null && !confirmZeroSource
     CompositionLocalProvider(LocalHomeFx provides fx,LocalLessonRoute provides review,
         LocalVisitVisible provides visitsAllowed, LocalPartnerPage provides ::openPartner) {
-    val night=C.Background.luminance()<.5f
-    Surface(Modifier.fillMaxSize(), color=if(night)C.Background else Color(0xfff5f6f2)) {
+    Surface(Modifier.fillMaxSize(), color=C.Background) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if(homeGame?.split==true) {
                 key(homeGame) { homeGame.Player(handleBack=visible && warning==null) }
@@ -278,6 +297,19 @@ internal fun LauncherScreen(
                     PartnerPage()
                 } else if (active == "mods") {
                     com.example.limbuszhcn.mods.ModsEntry()
+                } else if (active == "migration") {
+                    val dismissPanel = LocalDetailDismiss.current
+                    if (migrationHost != null) {
+                        val migrationHeight = (minOf(layout.panelHeight.dp, usableHeight.dp) - 128.dp).coerceAtLeast(120.dp)
+                        Box(Modifier.fillMaxWidth().height(migrationHeight)) {
+                            with(migrationHost) {
+                                MigrationWorkspace(front = visible, allowed = !state.busy && homeGame == null,
+                                    onFinished = { dismissPanel(); onRefresh() }, leave = dismissPanel, embedded = true)
+                            }
+                        }
+                    } else {
+                        TextButton(onClick = onMigration) { Text("打开数据迁移") }
+                    }
                 } else if (active == "coverage") {
                     TranslationCoveragePane(state, translationActions.inspectCoverage, translationActions.coverageEntries,
                         onTranslate = { scope -> requestedAiScope = scope; requestedAiEntries = null; requestedCoverage = null; openChild("ai-translation") },
@@ -296,7 +328,7 @@ internal fun LauncherScreen(
                     GooglePaymentPane(state, onCheckGooglePayment, onEnableGooglePayment,
                         onSettings = { onGoogleSettings() })
                 } else if (active == "resource-preparation") {
-                    ResourcePreparationPane(state, onCheck = onLaunch, onImport = onMigration)
+                    ResourcePreparationPane(state, onCheck = onLaunch, onImport = { openChild("migration") })
                 } else if (active == "project") {
                     ProjectDetails(projectState, onRefreshProject, onSelectProjectSource, onOpenLink,
                         launcher=state, onUpdate={if(state.sources.selected.isOfficial)confirmation=ConfirmedOperation.Translation else openChild("translation")},
@@ -340,7 +372,7 @@ internal fun LauncherScreen(
                         onTranslation = { openChild("translation") },
                         onAi = { requestedAiScope = null; requestedAiEntries = null; openChild("ai-translation") },
                         onCoverage = ::openCoverage, onProject = { openChild("project") },
-                        onMigration = onMigration, onRepair = { openChild("repair") },
+                        onMigration = { openChild("migration") }, onRepair = { openChild("repair") },
                         onClearData = { openChild("clear-data") },
                         onDesktopIcon = { openChild("desktop-icon") },
                         onExport = { close(); onExport() }, onSettings = { close(); onSettings() },
@@ -357,14 +389,17 @@ internal fun LauncherScreen(
                 onFont = { open("game-font") },
                 onUpdates = { open("updates"); onCheckGameUpdate() },
                 onAccounts = { open("accounts") },
-                onMigration = onMigration,
+                onMigration = { open("migration") },
                 onSettings = { open("tools") },
                 onStatus = { if (state.busy || state.ai.hasPendingTask) openTask() else open(if (state.failed) "error" else "status") },
                 onLaunch = startTicket,
-                onRefresh = onRefresh
+                onRefresh = onRefresh,
+                onLaunchUpdates = { open("updates"); rootPanelSource = homeFeatureBounds["status"]; onCheckGameUpdate() },
+                onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->
                 LauncherDetailSurface(layout, page, onDismiss = ::close,
+                    sourceBounds = rootPanelSource,
                     compactContent = (page == "project" && projectState.loading && (if (projectState.source == com.example.limbuszhcn.tracking.ProjectSource.GitHub) projectState.github.snapshot == null else projectState.paratranz.snapshot == null)) ||
                         (page == "ai-entries" && state.ai.library.loading && state.ai.library.report == null) ||
                         (page == "coverage" && state.coverage.loading && state.coverage.report == null) || page == "ai-base-update",
@@ -446,7 +481,7 @@ internal fun LauncherScreen(
         text = { Text("检测到 Root 环境。若原版已下载资源，可到「数据迁移」授权导入，减少重复下载。此提醒只显示一次。") },
         confirmButton = { TextButton(enabled = !state.busy, onClick = {
             onDismissRootImport()
-            onMigration()
+            open("migration")
         }) { Text("去导入") } },
         dismissButton = { TextButton(enabled = !state.busy, onClick = onContinueRootLaunch) { Text("继续启动") } })
     confirmation?.let { operation ->

@@ -5,10 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -27,13 +26,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.limbuszhcn.update.GameUpdateState
 import kotlinx.coroutines.delay
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
@@ -51,10 +55,12 @@ internal fun NeumorphicHome(
     onSettings: () -> Unit,
     onStatus: () -> Unit,
     onLaunch: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onLaunchUpdates: () -> Unit = onUpdates,
+    onFeatureBounds: (String, Rect) -> Unit = { _, _ -> }
 ) {
     val dark = C.Background.luminance() < .5f
-    val surface = if (dark) Color(0xFF232D28) else Color(0xFFE9EEEA)
+    val surface = C.Background
     val hasUpdate by produceState(
         initialValue = state.gameUpdate.hasVerifiedUpdate(state.installedVersionName),
         state.gameUpdate, state.installedVersionName
@@ -69,39 +75,17 @@ internal fun NeumorphicHome(
         }
     }
     BoxWithConstraints(modifier.background(surface)) {
-        val compact = maxHeight < 560.dp
-        val columns = if (maxWidth >= 600.dp) 3 else 2
-        val buttonSize = if (compact) 112.dp else 152.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.widthIn(max = 660.dp).fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LauncherGlyph(Glyph.Bus, C.Accent, Modifier.size(32.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("归途巴士", color = C.Ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(state.installedVersionName?.let { "边狱巴士 · $it" } ?: "边狱巴士汉化启动器",
-                        color = C.Muted, style = MaterialTheme.typography.bodySmall)
-                }
-                Text("汉化版", color = C.Muted, style = MaterialTheme.typography.labelMedium)
-            }
-            Column(Modifier.weight(1f).widthIn(max = 660.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                val features = listOf(
-                    HomeFeature("汉化中心", Glyph.Translation, onTranslation),
-                    HomeFeature("游戏字体", Glyph.File, onFont),
-                    HomeFeature("更新与副本", Glyph.Upgrade, onUpdates, update = hasUpdate),
-                    HomeFeature("账号管理", Glyph.Account, onAccounts),
-                    HomeFeature("数据迁移", Glyph.Import, onMigration,
-                        enabled = !state.busy && !state.probing && !state.canResumeGame && !state.gameInstallPending && !state.ai.hasPendingTask),
-                    HomeFeature("设置与工具", Glyph.Settings, onSettings, update = appUpdateAvailable)
-                )
-                features.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        row.forEach { feature ->
-                            NeumorphicFeature(feature, surface, dark, Modifier.weight(1f).aspectRatio(1f))
-                        }
-                    }
-                }
-            }
+        val layout = homeLayout(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
+        val features = listOf(
+            HomeFeature("translation", "汉化中心", Glyph.Translation, onTranslation),
+            HomeFeature("game-font", "游戏字体", Glyph.File, onFont),
+            HomeFeature("updates", "更新与副本", Glyph.Upgrade, onUpdates, update = hasUpdate),
+            HomeFeature("accounts", "账号管理", Glyph.Account, onAccounts),
+            HomeFeature("migration", "数据迁移", Glyph.Import, onMigration,
+                enabled = !state.busy && !state.probing && !state.canResumeGame && !state.gameInstallPending && !state.ai.hasPendingTask),
+            HomeFeature("tools", "设置与工具", Glyph.Settings, onSettings, update = appUpdateAvailable)
+        )
+        val launchControl: @Composable (Modifier) -> Unit = { controlModifier ->
             val action = when {
                 state.busy -> "处理中"
                 state.canResumeGame -> "返回游戏"
@@ -111,39 +95,75 @@ internal fun NeumorphicHome(
             }
             val press = remember { MutableInteractionSource() }
             val pressed by press.collectIsPressedAsState()
-            Box(Modifier.padding(top = 14.dp, bottom = 8.dp).size(buttonSize)
-                .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
-                .softRelief(surface, dark, buttonSize / 2)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(
-                    if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
-                .clickable(interactionSource = press, indication = null, role = Role.Button) {
-                    when {
-                        state.busy -> onStatus()
-                        state.canResumeGame -> onLaunch()
-                        state.gameUpdate.hasVerifiedUpdate(state.installedVersionName) ||
-                            state.installedVersion == null && state.container != null -> onUpdates()
-                        state.launchReady() || state.container == null && !state.failed -> onLaunch()
-                        state.failed -> onStatus()
-                        else -> onRefresh()
+            Column(controlModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Box(Modifier.size(layout.buttonSize.dp)
+                    .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
+                    .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
+                    .softRelief(surface, dark, (layout.buttonSize / 2).dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(
+                        if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
+                    .clickable(interactionSource = press, indication = null, role = Role.Button) {
+                        when {
+                            state.busy -> onStatus()
+                            state.canResumeGame -> onLaunch()
+                            state.gameUpdate.hasVerifiedUpdate(state.installedVersionName) ||
+                                state.installedVersion == null && state.container != null -> onLaunchUpdates()
+                            state.launchReady() || state.container == null && !state.failed -> onLaunch()
+                            state.failed -> onStatus()
+                            else -> onRefresh()
+                        }
+                    }.semantics { stateDescription = if (state.busy) state.stage else state.readiness(state.launchReady()) },
+                    contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), color = C.Accent, strokeWidth = 2.dp)
+                        else LauncherGlyph(if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play, C.Accent, Modifier.size(24.dp))
+                        Text(action, color = C.Accent, style = MaterialTheme.typography.titleMedium,
+                            fontSize = if (layout.buttonSize < 112f) 12.sp else 14.sp, lineHeight = 18.sp,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
                     }
-                }.semantics { stateDescription = if (state.busy) state.stage else state.readiness(state.launchReady()) },
-                contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.busy) CircularProgressIndicator(Modifier.size(28.dp), color = C.Accent, strokeWidth = 2.dp)
-                    else LauncherGlyph(if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play, C.Accent, Modifier.size(if (compact) 28.dp else 36.dp))
-                    Text(action, color = C.Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "已确认有可用的游戏更新" else state.readiness(state.launchReady()),
+                    color = C.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    fontSize = 12.sp, lineHeight = 14.sp, maxLines = layout.statusLines, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().height(layout.statusHeight.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onStatus))
             }
-            Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "已确认有可用的游戏更新" else state.readiness(state.launchReady()),
-                color = C.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 660.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onStatus).padding(horizontal = 12.dp, vertical = 12.dp))
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = layout.horizontalPadding.dp, vertical = layout.verticalPadding.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.width(layout.contentWidth.dp).height(layout.headerHeight.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LauncherGlyph(Glyph.Bus, C.Accent, Modifier.size(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("归途巴士", color = C.Ink, style = MaterialTheme.typography.headlineSmall,
+                        fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (layout.showSubtitle) Text(state.installedVersionName?.let { "边狱巴士 · $it" } ?: "边狱巴士汉化启动器",
+                        color = C.Muted, style = MaterialTheme.typography.bodySmall, fontSize = 12.sp, lineHeight = 16.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (layout.showSubtitle) Text("汉化版", color = C.Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+            Spacer(Modifier.height(layout.sectionGap.dp))
+            if (layout.sideBySide) {
+                Row(Modifier.width(layout.contentWidth.dp).weight(1f), horizontalArrangement = Arrangement.spacedBy(layout.sectionGap.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds)
+                    launchControl(Modifier.width(layout.actionWidth.dp).fillMaxHeight())
+                }
+            } else {
+                NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds)
+                Spacer(Modifier.height(layout.sectionGap.dp))
+                Spacer(Modifier.weight(1f))
+                launchControl(Modifier.width(layout.contentWidth.dp))
+            }
         }
     }
 }
 
 private data class HomeFeature(
+    val key: String,
     val title: String,
     val glyph: Glyph,
     val onClick: () -> Unit,
@@ -152,21 +172,39 @@ private data class HomeFeature(
 )
 
 @Composable
-private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolean, modifier: Modifier) {
+private fun NeumorphicFeatures(
+    features: List<HomeFeature>, surface: Color, dark: Boolean, layout: HomeLayout, modifier: Modifier,
+    onFeatureBounds: (String, Rect) -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(layout.cardGap.dp)) {
+        features.chunked(layout.columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(layout.cardGap.dp)) {
+                row.forEach { feature ->
+                    NeumorphicFeature(feature, surface, dark, layout, Modifier.weight(1f).height(layout.cardHeight.dp)
+                        .onGloballyPositioned { coordinates -> onFeatureBounds(feature.key, coordinates.boundsInRoot()) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolean, layout: HomeLayout, modifier: Modifier) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     Box(modifier.graphicsLayer {
         alpha = if (feature.enabled) 1f else .45f
         scaleX = if (pressed) .97f else 1f
         scaleY = scaleX
-    }.softRelief(surface, dark, 22.dp).clip(RoundedCornerShape(22.dp))
+    }.softRelief(surface, dark, (layout.cardHeight / 2).dp).clip(RoundedCornerShape((layout.cardHeight / 2).dp))
         .clickable(enabled = feature.enabled, interactionSource = press, indication = null, role = Role.Button, onClick = feature.onClick)
         .semantics { if (feature.update) stateDescription = "有可用更新" }, contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            LauncherGlyph(feature.glyph, C.Accent, Modifier.size(30.dp))
-            Text(feature.title, color = C.Ink, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LauncherGlyph(feature.glyph, C.Accent, Modifier.size(20.dp))
+            Text(feature.title, color = C.Ink, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
+                fontSize = layout.featureFontSize.sp, lineHeight = layout.featureLineHeight.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (feature.update) UpdateDot(Modifier.align(Alignment.TopEnd).padding(18.dp))
+        if (feature.update) UpdateDot(Modifier.align(Alignment.TopEnd).padding(10.dp))
     }
 }
 

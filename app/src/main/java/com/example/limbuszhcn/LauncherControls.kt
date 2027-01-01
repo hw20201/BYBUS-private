@@ -2,6 +2,7 @@ package com.example.limbuszhcn
 
 import com.example.limbuszhcn.ui.theme.PressKind
 import com.example.limbuszhcn.ui.theme.craftPress
+import com.example.limbuszhcn.ui.theme.neumorphicSurface
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -31,7 +32,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 @Composable
 internal fun HomeSummaryCard(onClick: () -> Unit, modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit) {
-    Surface(onClick = onClick, modifier = modifier, color = C.Panel, contentColor = C.Ink,
+    Surface(onClick = onClick, modifier = modifier.neumorphicSurface(C.Panel, 24.dp), color = C.Panel, contentColor = C.Ink,
         shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), content = content)
     }
@@ -65,12 +66,14 @@ internal fun IconTile(icon: Glyph, accent: Boolean = false, modifier: Modifier =
 internal fun <T> SourceTabs(options: List<T>, selected: T, label: (T) -> String, description: String,
     onSelect: (T) -> Unit, trackColor: Color = C.Background) {
     Row(Modifier.fillMaxWidth().guideTarget(description).height(IntrinsicSize.Min).clip(RoundedCornerShape(16.dp))
-        .background(trackColor).padding(4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        .background(trackColor).padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { option ->
             val active = option == selected
             val background by animateColorAsState(if (active) C.AccentSoft else trackColor, tween(180), label = "source background")
             val foreground by animateColorAsState(if (active) C.Accent else C.Muted, tween(180), label = "source label")
-            Box(Modifier.weight(1f).fillMaxHeight().guideTarget(label(option)).craftPress(PressKind.Chip,shape=RoundedCornerShape(12.dp)).background(background)
+            Box(Modifier.weight(1f).fillMaxHeight().guideTarget(label(option))
+                .then(if (active) Modifier.neumorphicSurface(background, 12.dp) else Modifier)
+                .craftPress(PressKind.Chip,shape=RoundedCornerShape(12.dp)).background(background, RoundedCornerShape(12.dp))
                 .selectable(active,remember { androidx.compose.foundation.interaction.MutableInteractionSource() },null,role=Role.Tab) { if (!active) onSelect(option) }
                 .semantics {
                     contentDescription = "$description：${label(option)}"

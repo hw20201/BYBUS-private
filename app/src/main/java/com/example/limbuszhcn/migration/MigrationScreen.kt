@@ -40,9 +40,9 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
     onMigrate: () -> Unit, onSelectFile: () -> Unit, onOpenLegacy: () -> Unit, onFinish: () -> Unit,
     onExport: () -> Unit = {}, onCancelExport: () -> Unit = {},
     onRootImport: () -> Unit = {}, onCancelRootImport: () -> Unit = {},
-    onImportGame: () -> Unit = {}, onExportGame: () -> Unit = {}, quick:Boolean = false) {
+    onImportGame: () -> Unit = {}, onExportGame: () -> Unit = {}, quick:Boolean = false, embedded:Boolean = false) {
     var exporting by rememberSaveable { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = C.Background, contentColor = C.Ink) {
+    Surface(Modifier.fillMaxSize(), color = if (embedded) C.Panel else C.Background, contentColor = C.Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().then(if(quick)Modifier else Modifier.safeDrawingPadding()), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight && LocalDensity.current.fontScale <= 1.3f
             val inset = if (quick) 0.dp else if (maxWidth < 400.dp) 20.dp else 28.dp
@@ -51,9 +51,13 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                 Row(Modifier.fillMaxWidth().padding(top=6.dp),verticalAlignment=Alignment.CenterVertically) {
                     if (!quick) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation=180f,
                         modifier=Modifier.clip(CircleShape).background(C.Panel))
-                    com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder,"数据迁移",Modifier.weight(1f)) {
+                    if (!embedded) com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder,"数据迁移",Modifier.weight(1f)) {
                         if (!state.done) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
                             enabled=!state.busy, busy=state.busy && state.operation==MigrationOperation.Inspect)
+                    }
+                    else {
+                        Spacer(Modifier.weight(1f))
+                        if (!state.done) TextButton(onClick = onRefresh, enabled = !state.busy) { Text("重新检测") }
                     }
                 }
                 CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
@@ -110,7 +114,7 @@ private fun RootResourceCard(onImport: () -> Unit, modifier: Modifier = Modifier
 
 @Composable
 private fun MigrationPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), color = C.Panel, shape = RoundedCornerShape(24.dp)) {
+    com.example.limbuszhcn.WorkspaceSheet(modifier) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
     }
 }

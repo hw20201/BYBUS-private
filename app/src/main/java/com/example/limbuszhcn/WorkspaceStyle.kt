@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import com.example.limbuszhcn.ui.theme.craftPress
 import com.example.limbuszhcn.ui.theme.PressKind
+import com.example.limbuszhcn.ui.theme.neumorphicSurface
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -28,17 +29,14 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
 internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
 
-/** A quick page uses the launcher's own paper. A detail sheet is already one level higher. */
+/** Every workspace uses the home capsules' soft raised material. */
 @Composable internal fun WorkspaceSheet(
     modifier: Modifier = Modifier, highlighted: Boolean = false, content: @Composable () -> Unit
 ) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
-        color = when {
-            highlighted -> C.AccentSoft
-            LocalQuickWorkspace.current -> C.Panel
-            else -> C.Background
-        }, contentColor = if (highlighted) C.OnAccentSoft else C.Ink,
-        border = BorderStroke(.75.dp, if (highlighted) C.Accent.copy(.12f) else C.Line.copy(.46f)),
+    val fill = if (highlighted) C.AccentSoft else C.Panel
+    Surface(modifier.fillMaxWidth().neumorphicSurface(fill), shape = RoundedCornerShape(22.dp),
+        color = fill, contentColor = if (highlighted) C.OnAccentSoft else C.Ink, tonalElevation = 0.dp,
+        border = BorderStroke(.5.dp, if (highlighted) C.Accent.copy(.08f) else C.Line.copy(.18f)),
         content = content)
 }
 
@@ -47,7 +45,7 @@ internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
 ) {
     Row(modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=2.dp,vertical=4.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(C.AccentSoft),contentAlignment=Alignment.Center) {
+        Box(Modifier.size(38.dp).neumorphicSurface(C.Panel, 19.dp).clip(CircleShape).background(C.Panel),contentAlignment=Alignment.Center) {
             LauncherGlyph(icon,C.OnAccentSoft,Modifier.size(22.dp))
         }
         ControlText(title,Modifier.weight(1f).semantics{ heading() },color=C.Ink,

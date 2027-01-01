@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,9 +27,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -38,16 +43,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
+internal val LocalDetailDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** Fixed header and a bounded scrolling body on both tablets and compact windows. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     onDismiss: () -> Unit, onBack: (() -> Unit)? = null, compactContent: Boolean = false,
+    sourceBounds: Rect? = null,
     navigation: @Composable (String) -> Unit = {},
     footer: @Composable (String) -> Unit = {}, content: @Composable (String) -> Unit) {
     // Loaded pages share a stable height; first-load placeholders use a compact bounded panel.
@@ -61,16 +72,25 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
     val currentDismiss by rememberUpdatedState(onDismiss)
     var closing by remember { mutableStateOf(false) }
     val presentation = remember { Animatable(0f) }
-    val requestDismiss: () -> Unit = { closing = true }
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+    var overlayReady by remember { mutableStateOf(false) }
+    val requestDismiss: () -> Unit = remember { { closing = true } }
     androidx.activity.compose.BackHandler(onBack = onBack ?: requestDismiss)
-    LaunchedEffect(closing) {
+    LaunchedEffect(closing, overlayReady) {
+        if (!overlayReady) return@LaunchedEffect
         presentation.animateTo(if (closing) 0f else 1f,
-            tween(if (closing) 160 else 220, easing = FastOutSlowInEasing))
+            tween(if (closing) 300 else 420, easing = FastOutSlowInEasing))
         if (closing) currentDismiss()
     }
     val body: @Composable (DetailPanelDrag, Dp) -> Unit = { drag, contentHeight ->
       val compact = layout.compactHeight || contentHeight < 480.dp
-      val bodyDrag = remember(drag) {
+      val settleDrag: (Float) -> Unit = remember(drag, contentHeight) { { velocity ->
+          if (DetailPanelDragPolicy.dismiss(drag.offset / density, contentHeight.value, velocity / density)) {
+              drag.stop()
+              requestDismiss()
+          } else drag.settle(velocity)
+      } }
+      val bodyDrag = remember(drag, settleDrag) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
                 if (source == NestedScrollSource.Drag && available.y < 0 && drag.offset > 0)
@@ -82,7 +102,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (drag.offset == 0f) return Velocity.Zero
-                drag.settle(available.y)
+                settleDrag(available.y)
                 return Velocity(0f, available.y)
             }
         }
@@ -90,7 +110,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         Column(Modifier.fillMaxWidth().height(contentHeight)) {
             Column(Modifier.fillMaxWidth().draggable(rememberDraggableState { drag.drag(it) },
                 Orientation.Vertical, startDragImmediately = drag.offset > 0,
-                onDragStarted = { drag.stop() }, onDragStopped = { drag.settle(it) })) {
+                onDragStarted = { drag.stop() }, onDragStopped = settleDrag)) {
                 Box(Modifier.fillMaxWidth().height(if (compact) 12.dp else 22.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(C.Line)
                         .semantics { contentDescription = "下拉关闭面板" })
@@ -104,6 +124,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                         NetworkPartner.PAGE -> NetworkPartner.NAME
                         "portal" -> "上游 BYBUS 账号"; "feedback" -> "问题反馈"
                         "game-font" -> "游戏字体"
+                        "migration" -> "数据迁移"
                         "maintenance" -> "维护与关于"; "accounts" -> "账号与后台"; "game-accounts" -> "游戏账号"; "mods" -> "Mod 与音乐"
                         "tools" -> "设置与工具"; "status" -> "运行状态"; "error" -> "准备未完成"
                         "project" -> "翻译项目"; "coverage" -> "汉化覆盖"; "updates" -> "游戏更新"; "app-update" -> "应用更新"
@@ -115,12 +136,13 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                 ActionIconButton(Glyph.Close, "关闭面板", requestDismiss)
                 }
             }
-            HorizontalDivider(color = C.Line)
+            HorizontalDivider(Modifier.padding(horizontal = layout.detailPadding.dp), color = C.Line.copy(alpha = .55f))
             if (!compact) navigation(page)
             // A child page starts at its top; returning restores its parent's scroll and disclosure state.
             Crossfade(page, animationSpec = tween(180), modifier = Modifier.weight(1f).fillMaxWidth()
                 .nestedScroll(bodyDrag), label = "detail page") { active ->
-                CompositionLocalProvider(LocalOverscrollConfiguration provides null,LocalGuideArea provides active) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null,LocalGuideArea provides active,
+                    LocalDetailDismiss provides requestDismiss) {
                     pageStates.SaveableStateProvider(active) {
                         // Keep edge drags inside an opaque viewport; do not stretch the scrolling layer.
                         Column(Modifier.fillMaxSize().background(C.Panel).clipToBounds()
@@ -137,7 +159,10 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
             if (!compact) footer(page)
         }
     }
-    Box(Modifier.fillMaxSize().semantics { paneTitle = "详情面板" }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+        overlayOrigin = coordinates.positionInRoot()
+        overlayReady = true
+    }.semantics { paneTitle = "详情面板" }) {
         // Keep the account sheet anchored to the real window. The editor
         // scrolls within the remaining space instead of moving the title.
         val safeInsets = if(accountForm) WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
@@ -154,30 +179,61 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
             val surfaceHeight = contentHeight + if (layout.centeredDetails) 0.dp else safeBottom
             val travel = (DetailPanelDragPolicy.travel(maxHeight.value, surfaceHeight.value, layout.centeredDetails) - centerShift.value) * density
             val drag = remember(contentHeight, density, travel) {
-                DetailPanelDrag(contentHeight.value * density, density, scope, travel) { currentDismiss() }
+                DetailPanelDrag(contentHeight.value * density, density, scope, travel, requestDismiss)
             }
             LaunchedEffect(page, drag) { drag.reset() }
             Box(Modifier.matchParentSize().drawBehind {
                 drawRect(Color.Black.copy(alpha = .24f * drag.scrimFraction * presentation.value))
             }.pointerInput(requestDismiss) { detectTapGestures { requestDismiss() } })
-            val panel = if (layout.centeredDetails) Modifier.align(Alignment.Center)
-                .padding(start = 24.dp + systemPadding.calculateStartPadding(direction),
-                    end = 24.dp + systemPadding.calculateEndPadding(direction), top = 16.dp, bottom = 16.dp)
-                .widthIn(max = layout.panelWidth.dp).fillMaxWidth()
-                else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            Surface(panel.graphicsLayer {
-                val distance = if (layout.centeredDetails) 18f else surfaceHeight.value
-                translationY = drag.offset + centerShift.value * density + (1f - presentation.value) * distance * density
-                alpha = if (layout.centeredDetails) presentation.value else 1f
-            }.semantics { dismiss { requestDismiss(); true } },
-                shape = if (layout.centeredDetails) RoundedCornerShape(28.dp)
-                else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = C.Panel, contentColor = C.Ink, tonalElevation = 0.dp,
-                shadowElevation = if (layout.centeredDetails) 8.dp else 0.dp) {
+            val availableWidth = (maxWidth - systemPadding.calculateStartPadding(direction) -
+                systemPadding.calculateEndPadding(direction) - 48.dp).coerceAtLeast(0.dp)
+            val targetWidth = if (layout.centeredDetails) minOf(layout.panelWidth.dp, availableWidth) else maxWidth
+            val targetLeft = if (layout.centeredDetails) (maxWidth - targetWidth) / 2 +
+                (systemPadding.calculateLeftPadding(direction) - systemPadding.calculateRightPadding(direction)) / 2 else 0.dp
+            val targetTop = if (layout.centeredDetails) (maxHeight - surfaceHeight) / 2 + centerShift
+                else maxHeight - surfaceHeight
+            val destination = PanelMorphBounds(targetLeft.value * density, targetTop.value * density + drag.offset,
+                targetWidth.value * density, surfaceHeight.value * density)
+            val source = sourceBounds?.takeIf { it.width > 0f && it.height > 0f }?.let { bounds ->
+                PanelMorphBounds(bounds.left, bounds.top, bounds.width, bounds.height)
+                    .relativeTo(overlayOrigin.x, overlayOrigin.y)
+            } ?: PanelMorphBounds(
+                destination.left + (destination.width - minOf(destination.width, 184f * density)) / 2,
+                destination.top + destination.height - minOf(destination.height, 48f * density),
+                minOf(destination.width, 184f * density), minOf(destination.height, 48f * density))
+            val frame = PanelMorph.frame(source, destination, presentation.value, 28f * density)
+            val shape = RoundedCornerShape((frame.cornerRadius / density).dp)
+            // The body is measured at its final size while its surface morphs. Keep
+            // that invisible geometry out of hit testing and accessibility until settled.
+            val transitioning = presentation.value < 1f || closing
+            Layout(modifier = Modifier.offset {
+                IntOffset(frame.bounds.left.roundToInt(), frame.bounds.top.roundToInt())
+            }.graphicsLayer {
+                this.shape = shape
+                clip = true
+                shadowElevation = (3f + 9f * presentation.value) * density
+                alpha = if (overlayReady) 1f else 0f
+            }.background(C.Panel).border(.5.dp, C.Line.copy(alpha = .25f), shape)
+                .then(if (transitioning) Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            .changes.forEach { it.consume() }
+                    }
+                }.clearAndSetSemantics { } else Modifier)
+                .semantics { dismiss { requestDismiss(); true } }, content = {
                 val padding = if (layout.centeredDetails) Modifier else Modifier.padding(systemPadding)
-                // The panel bounds already reserve these insets. Descendant editors must not
-                // add the same keyboard space again through imePadding().
-                Column(padding.consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
+                CompositionLocalProvider(LocalContentColor provides C.Ink) {
+                    Column(Modifier.fillMaxSize().graphicsLayer { alpha = PanelMorph.contentAlpha(presentation.value) }
+                        .then(padding).consumeWindowInsets(safeInsets)) { body(drag, contentHeight) }
+                }
+            }) { measurables, constraints ->
+                val contentWidth = destination.width.roundToInt().coerceAtLeast(0)
+                val contentHeightPixels = destination.height.roundToInt().coerceAtLeast(0)
+                val placeable = measurables.single().measure(Constraints.fixed(contentWidth, contentHeightPixels))
+                layout(frame.bounds.width.roundToInt().coerceIn(0, constraints.maxWidth),
+                    frame.bounds.height.roundToInt().coerceIn(0, constraints.maxHeight)) {
+                    placeable.place(0, 0)
+                }
             }
         }
     }

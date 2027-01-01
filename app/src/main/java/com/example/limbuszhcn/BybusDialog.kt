@@ -19,6 +19,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
+import com.example.limbuszhcn.ui.theme.neumorphicSurface
 
 /** Shared bounded prompt: body scrolls independently; equally sized action areas stay visible. */
 @Composable
@@ -29,7 +30,7 @@ internal fun BybusDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
     containerColor: Color = C.Panel, properties: DialogProperties = DialogProperties(), destructive: Boolean = false, guide:String? = null) {
     val deck = LocalGamePanel.current
     val body: @Composable (Modifier, Boolean) -> Unit = { bounds, inline ->
-        Surface(bounds,
+        Surface(bounds.neumorphicSurface(containerColor, 26.dp),
             shape = shape, color = containerColor, tonalElevation = 0.dp) {
             Column(Modifier.padding(if (inline) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (inline) 10.dp else 16.dp)) {
                 icon?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { it() } }

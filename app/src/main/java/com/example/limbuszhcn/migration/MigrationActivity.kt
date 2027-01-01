@@ -457,7 +457,7 @@ open class MigrationActivity : ComponentActivity() {
         setContent {
             LimbusZhCNTheme(firstVisits=true) {
                 Box(Modifier.fillMaxSize()) {
-                    TransferFlow(model, quick=false, front=true, ::prepareTarget, ::leaveMigration)
+                    TransferFlow(model, quick=false, front=true, prepareTarget=::prepareTarget, leave=::leaveMigration)
                     com.example.limbuszhcn.automation.CruiseShelfHost()
                 }
             }
@@ -475,7 +475,8 @@ open class MigrationActivity : ComponentActivity() {
 /** Do not initialise the migration worker for a neighbour the pager is merely measuring.
  * Recovery may close an old game, so a running game gates the launcher entry separately. */
 @Composable
-internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean, onFinished:()->Unit, leave:()->Unit) {
+internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean, onFinished:()->Unit,
+    embedded:Boolean=false, leave:()->Unit) {
     val model=remember(application) { MigrationModel.get(application) }
     val state=model.state
     val finish by rememberUpdatedState(onFinished)
@@ -489,16 +490,16 @@ internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean
         if(front && state.done)finish()
     }
     if(allowed || state.busy || state.done) {
-        TransferFlow(model, quick=true, front=front, prepareTarget={true}) {
+        TransferFlow(model, quick=true, front=front, prepareTarget={true}, embedded=embedded) {
             if(model.state.done)model.refresh()
             leave()
         }
-    } else MigrationUnavailable()
+    } else MigrationUnavailable(embedded)
 }
 
-@Composable internal fun MigrationUnavailable() {
+@Composable internal fun MigrationUnavailable(embedded:Boolean=false) {
     androidx.compose.foundation.layout.Column {
-        com.example.limbuszhcn.WorkspaceTitle(com.example.limbuszhcn.Glyph.Folder,"数据迁移")
+        if (!embedded) com.example.limbuszhcn.WorkspaceTitle(com.example.limbuszhcn.Glyph.Folder,"数据迁移")
         com.example.limbuszhcn.DetailCard {
             androidx.compose.material3.Text("请先结束游戏或等待当前操作完成。")
         }
@@ -506,7 +507,7 @@ internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean
 }
 
 @Composable private fun ComponentActivity.TransferFlow(
-    model:MigrationModel, quick:Boolean, front:Boolean, prepareTarget:()->Boolean, leave:()->Unit
+    model:MigrationModel, quick:Boolean, front:Boolean, prepareTarget:()->Boolean, embedded:Boolean=false, leave:()->Unit
 ) {
     val state = model.state
     var confirmation by rememberSaveable { mutableStateOf<ConfirmedOperation?>(null) }
@@ -544,7 +545,7 @@ internal fun ComponentActivity.MigrationWorkspace(front:Boolean, allowed:Boolean
         }
     }
     if (!quick) BackHandler { leave() }
-    MigrationScreen(state = state, quick = quick, onBack = leave, onRefresh = model::refresh,
+    MigrationScreen(state = state, quick = quick, embedded = embedded, onBack = leave, onRefresh = model::refresh,
         onMigrate = { confirmation = ConfirmedOperation.Migrate },
         onImportGame = {
             wholeGame = true
