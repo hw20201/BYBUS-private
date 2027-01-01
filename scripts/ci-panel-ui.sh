@@ -35,8 +35,9 @@ printf '\nhw.lcd.width=720\nhw.lcd.height=1440\nhw.lcd.density=320\nhw.mainKeys=
 emulator -version > "$evidence/emulator-version.txt"
 emulator -accel-check > "$evidence/acceleration.txt"
 adb start-server
+# Emulator 37.3.10 crashes with SwiftShader during the scrolling glass tests.
 emulator -avd guitu-panel-ui -port 5554 -accel on -memory 2048 -cores 2 \
-  -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
+  -no-window -no-audio -no-snapshot -no-boot-anim -gpu lavapipe \
   -camera-back none -camera-front none > "$evidence/emulator.log" 2>&1 &
 emulator_pid=$!
 cleanup() {
