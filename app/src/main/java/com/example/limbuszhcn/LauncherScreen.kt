@@ -289,7 +289,7 @@ internal fun LauncherScreen(
                     if (selected.kind == "ai" && (selected.independent || selected.baseId != null && selected.baseId != "zero"))
                         openAiEntries(selected.id)
                     else if (selected.kind == "ai") onUpdate() else confirmation = ConfirmedOperation.Translation
-                }, layout.detailPadding.dp)
+                })
                 "project" -> if (!state.sources.selected.isOfficial) UpdateActionCard(null, Glyph.Translation,
                     busy = false, description = "选择都市零协会汉化", progressDescription = "",
                     horizontalPadding = layout.detailPadding.dp, action = "使用此汉化源",

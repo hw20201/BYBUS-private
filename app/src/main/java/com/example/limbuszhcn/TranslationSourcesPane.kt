@@ -189,8 +189,13 @@ internal fun TranslationSourcesPane(state: LauncherUiState, actions: Translation
                 !state.busy && (!selected.isOfficial || state.sources.officialDownloaded || state.translation != null),
                 destructive = true, onClick = { remove = true })
         }
-        state.sources.message?.let { Text(it, color = C.Muted, style = MaterialTheme.typography.bodySmall) }
-        if (state.failed && !state.busy) Text(state.message, color = C.Error, style = MaterialTheme.typography.bodyMedium)
+        // The update card already displays its result and keeps long messages scrollable.
+        state.sources.message?.takeUnless { state.showsTranslationUpdate && it == state.message }?.let {
+            Text(it, color = C.Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (state.failed && !state.busy && !state.showsTranslationUpdate) {
+            Text(state.message, color = C.Error, style = MaterialTheme.typography.bodyMedium)
+        }
     }
     if (updateLink) SourceUpdateLinkDialog(selected, !state.busy, { updateLink = false }) { url, automatic ->
         updateLink = false; actions.saveUpdateLink(selected.id, url, automatic)

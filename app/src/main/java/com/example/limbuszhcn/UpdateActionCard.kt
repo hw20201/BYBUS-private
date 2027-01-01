@@ -1,8 +1,8 @@
 package com.example.limbuszhcn
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,13 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -33,13 +27,19 @@ internal fun UpdateActionCard(
     frostedAction: Boolean = false,
     onAction: () -> Unit = {}, onCancel: (() -> Unit)? = null
 ) {
-    Box(Modifier.fillMaxWidth().padding(start = horizontalPadding, end = horizontalPadding,
-        top = 8.dp, bottom = 16.dp)) {
-        Surface(color = C.Background, contentColor = C.Ink, shape = RoundedCornerShape(24.dp),
+    val outer = if (frostedAction) Modifier else Modifier.padding(start = horizontalPadding,
+        end = horizontalPadding, top = 8.dp, bottom = 16.dp)
+    Box(Modifier.fillMaxWidth().then(outer)) {
+        Surface(color = if (frostedAction) Color.Transparent else C.Background,
+            contentColor = C.Ink, shape = RoundedCornerShape(if (frostedAction) glassRadius else 24.dp),
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = description }) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(if (frostedAction) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (frostedAction) 0.dp else 12.dp)) {
                 if (!message.isNullOrBlank()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    val messageArea = if (frostedAction) Modifier.heightIn(max = 88.dp)
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)
+                    else Modifier
+                    Row(Modifier.fillMaxWidth().then(messageArea), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LauncherGlyph(icon, if (failed) C.Error else C.Muted, Modifier.size(20.dp))
                         Text(message, color = if (failed) C.Error else C.Muted,
@@ -55,7 +55,9 @@ internal fun UpdateActionCard(
                     }
                 }
                 if (busy) {
-                    val track = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
+                    val track = Modifier.fillMaxWidth()
+                        .then(if (frostedAction) Modifier.padding(horizontal = 22.dp, vertical = 12.dp) else Modifier)
+                        .height(4.dp).clip(CircleShape)
                         .semantics { contentDescription = progressDescription }
                     if (progress == null) {
                         LinearProgressIndicator(modifier = track, color = C.Accent, trackColor = C.Line)
@@ -65,10 +67,9 @@ internal fun UpdateActionCard(
                     }
                 }
                 if (action != null) {
-                    val actionShape = RoundedCornerShape(16.dp)
+                    val actionShape = RoundedCornerShape(if (frostedAction) glassRadius else 16.dp)
                     FilledTonalButton(onClick = onAction, enabled = actionEnabled,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .then(if (frostedAction) frostedUpdateAction(actionShape) else Modifier),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = if (frostedAction) 56.dp else 52.dp),
                         shape = actionShape,
                         colors = if (frostedAction) ButtonDefaults.filledTonalButtonColors(
                             containerColor = Color.Transparent,
@@ -77,42 +78,14 @@ internal fun UpdateActionCard(
                             disabledContentColor = C.Muted)
                         else ButtonDefaults.filledTonalButtonColors(
                             containerColor = C.AccentSoft, contentColor = C.Accent)) {
+                        if (frostedAction) {
+                            LauncherGlyph(icon, LocalContentColor.current, Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Text(action)
                     }
                 }
             }
         }
     }
-}
-
-/** A thin diffuse tint and fine matte grain; labels stay sharp above the material. */
-@Composable
-private fun frostedUpdateAction(shape: RoundedCornerShape): Modifier {
-    val dark = C.Background.luminance() < .5f
-    val tint = C.Panel.copy(alpha = .5f)
-    val glow = Color.White.copy(alpha = if (dark) .06f else .46f)
-    val edge = C.Line.copy(alpha = .65f)
-    val grain = C.Muted.copy(alpha = .045f)
-    return Modifier.clip(shape).background(Brush.verticalGradient(listOf(glow, tint)), shape)
-        .border(BorderStroke(.5.dp, edge), shape).drawWithCache {
-            val step = 4.dp.toPx()
-            val points = mutableListOf<Offset>()
-            var row = 0
-            var y = step / 2
-            while (y < size.height) {
-                var column = 0
-                var x = step / 2
-                while (x < size.width) {
-                    val jitter = ((row * 17 + column * 11) % 7 - 3) * step / 12
-                    points.add(Offset(x + jitter, y + jitter / 2))
-                    column++
-                    x += step
-                }
-                row++
-                y += step
-            }
-            onDrawBehind {
-                drawPoints(points, PointMode.Points, grain, strokeWidth = .45.dp.toPx(), cap = StrokeCap.Round)
-            }
-        }
 }

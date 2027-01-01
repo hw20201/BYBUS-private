@@ -166,19 +166,22 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                                 if (compact) footer(active)
                             }
                         } else {
-                            PanelScrollRegion(viewport, viewportModifier = Modifier.testTag("detail-scroll-viewport")) {
+                            val translation = active == "translation"
+                            PanelScrollRegion(viewport, viewportModifier = Modifier.testTag("detail-scroll-viewport"),
+                                progressiveBlur = translation, footerInset = layout.detailPadding.dp,
+                                glassFooter = if (translation) { { footer(active) } } else null) {
                                 // A short window must keep the body reachable even with tall actions.
                                 if (compact) navigation(active)
                                 Column(Modifier.fillMaxWidth().padding(start = layout.detailPadding.dp,
                                     top = layout.detailPadding.dp, end = layout.detailPadding.dp,
                                     bottom = layout.detailPadding.dp + 8.dp)) { content(active) }
-                                if (compact) footer(active)
+                                if (compact && !translation) footer(active)
                             }
                         }
                     }
                 }
             }
-            if (!compact) footer(page)
+            if (!compact && page != "translation") footer(page)
         }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { coordinates ->

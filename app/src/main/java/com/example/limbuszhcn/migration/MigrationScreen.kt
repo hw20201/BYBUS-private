@@ -52,16 +52,14 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
             val inset = if (quick) 0.dp else if (maxWidth < 400.dp) 20.dp else 28.dp
             Column(Modifier.widthIn(max = if (wide) 960.dp else 640.dp).fillMaxSize()
                 .padding(horizontal = inset)) {
-                Row(Modifier.fillMaxWidth().padding(top=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if (!quick) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation=180f,
-                        modifier=Modifier.clip(CircleShape).background(C.Panel))
-                    if (!embedded) com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder,"数据迁移",Modifier.weight(1f)) {
-                        if (!state.done) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
-                            enabled=!state.busy, busy=state.busy && state.operation==MigrationOperation.Inspect)
-                    }
-                    else {
-                        Spacer(Modifier.weight(1f))
-                        if (!state.done) TextButton(onClick = onRefresh, enabled = !state.busy) { Text("重新检测") }
+                if (!embedded) {
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!quick) ActionIconButton(Glyph.Chevron, "返回上一页", onBack, rotation = 180f,
+                            modifier = Modifier.clip(CircleShape).background(C.Panel))
+                        com.example.limbuszhcn.WorkspaceTitle(Glyph.Folder, "数据迁移", Modifier.weight(1f)) {
+                            if (!state.done) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
+                                enabled = !state.busy, busy = state.busy && state.operation == MigrationOperation.Inspect)
+                        }
                     }
                 }
                 CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
@@ -69,7 +67,7 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                     LaunchedEffect(state.busy, state.done, state.failed, state.pending, state.operation, exporting) {
                         scroll.scrollTo(0)
                     }
-                    PanelScrollRegion(Modifier.fillMaxWidth().weight(1f), scrollState = scroll,
+                    PanelScrollRegion(Modifier.fillMaxWidth().weight(1f), scrollState = scroll, progressiveBlur = true,
                         viewportModifier = Modifier.testTag("migration-scroll-viewport"),
                         background = if (embedded) C.Panel else C.Background,
                         contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
@@ -77,8 +75,18 @@ internal fun MigrationScreen(state: MigrationState, onBack: () -> Unit, onRefres
                         if (state.busy || state.done) {
                             MigrationTransferCard(state, onFinish, onCancelExport, onCancelRootImport)
                         } else {
-                            if (!state.pending) SourceTabs(listOf(false, true), exporting,
-                                { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
+                            if (embedded || !state.pending) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(Modifier.weight(1f)) {
+                                        if (state.pending) Text("待迁移数据", style = MaterialTheme.typography.titleMedium)
+                                        else SourceTabs(listOf(false, true), exporting,
+                                            { if (it) "迁出" else "迁入" }, "迁移方向", { exporting = it })
+                                    }
+                                    if (embedded) ActionIconButton(Glyph.Refresh, "重新检测", onRefresh,
+                                        modifier = Modifier.clip(CircleShape).background(C.Background))
+                                }
+                            }
                             if (!state.pending) FullGameCard(state, exporting, if (exporting) onExportGame else onImportGame)
                             if (state.failed) MigrationFailure(state)
                             state.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

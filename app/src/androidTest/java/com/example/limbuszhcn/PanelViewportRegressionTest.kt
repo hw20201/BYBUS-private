@@ -1,5 +1,6 @@
 package com.example.limbuszhcn
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -22,6 +27,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import com.example.limbuszhcn.container.ContainerStatus
 import com.example.limbuszhcn.migration.MigrationScreen
 import com.example.limbuszhcn.migration.MigrationState
@@ -43,11 +49,19 @@ class PanelViewportRegressionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun migrationImportAndExportKeepTheWholeLastParagraphReachable() {
+        var refreshes = 0
         showCompactPanel("migration") {
-            MigrationScreen(MigrationState(), onBack = {}, onRefresh = {}, onMigrate = {},
+            MigrationScreen(MigrationState(), onBack = {}, onRefresh = { refreshes++ }, onMigrate = {},
                 onSelectFile = {}, onOpenLegacy = {}, onFinish = {}, quick = true, embedded = true)
         }
 
+        val refresh = compose.onNodeWithContentDescription("重新检测")
+        val tabs = compose.onNodeWithContentDescription("迁移方向：迁出").getBoundsInRoot()
+        val icon = refresh.getBoundsInRoot()
+        assertTrue("Refresh and direction must share one row", icon.left > tabs.right &&
+            icon.top < tabs.bottom && icon.bottom > tabs.top && icon.width >= 48.dp)
+        refresh.assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, refreshes) }
         assertFullText(compose.onNodeWithText("完整游戏", useUnmergedTree = true), MigrationViewport)
         compose.onNodeWithTag(MigrationViewport).performTouchInput { swipeUp() }
         compose.waitForIdle()
@@ -66,6 +80,23 @@ class PanelViewportRegressionTest {
         assertViewportHasSafeBottomEdge()
     }
 
+    @Test fun pendingMigrationKeepsRefreshBesideTheTitleUntilInspectionStarts() {
+        var state by mutableStateOf(MigrationState(pending = true, hasLegacy = true))
+        showCompactPanel("migration") {
+            MigrationScreen(state, onBack = {}, onRefresh = { state = state.copy(busy = true) },
+                onMigrate = {}, onSelectFile = {}, onOpenLegacy = {}, onFinish = {},
+                quick = true, embedded = true)
+        }
+        val refresh = compose.onNodeWithContentDescription("重新检测")
+        val title = compose.onNodeWithText("待迁移数据").getBoundsInRoot()
+        val icon = refresh.getBoundsInRoot()
+        assertTrue(icon.left > title.right && icon.top < title.bottom && icon.bottom > title.top)
+        compose.onNodeWithContentDescription("迁移方向：迁出").assertDoesNotExist()
+        refresh.performTouchInput { click() }
+        refresh.assertDoesNotExist()
+        compose.onNodeWithText("正在检测").assertIsDisplayed()
+    }
+
     @Test fun translationCenterKeepsFirstCoverageAndLastTextWholeAtLargeFontScale() {
         val selected = TranslationSources.OFFICIAL
         var checks = 0
@@ -74,7 +105,7 @@ class PanelViewportRegressionTest {
                 TranslationSource("local-viewport-$index", "自定义汉化源 $index")
             }, message = TranslationTail, officialDownloadTimes = mapOf(1L to 1L)))
         showCompactPanel("translation", footer = {
-            TranslationUpdateControls(state, { checks++ }, 16.dp)
+            TranslationUpdateControls(state, { checks++ })
         }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
@@ -92,6 +123,9 @@ class PanelViewportRegressionTest {
         }
         scrollToEdge(DetailViewport, end = true)
         assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), DetailViewport)
+        val tail = compose.onNodeWithText(TranslationTail, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("Last paragraph must clear the floating button",
+            tail.bottom < compose.onNodeWithText(UpdateAction).getBoundsInRoot().top)
         compose.onNodeWithText(UpdateAction).assertIsEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, checks) }
         scrollToEdge(DetailViewport, end = false)
@@ -102,7 +136,7 @@ class PanelViewportRegressionTest {
         val state = LauncherUiState(container = ContainerStatus(true, true, ""))
         var checks = 0
         showCompactPanel("translation", height = 640.dp, footer = {
-            TranslationUpdateControls(state, { checks++ }, 16.dp)
+            TranslationUpdateControls(state, { checks++ })
         }) {
             TranslationSourcesPane(state, TranslationActions(), onAi = {})
         }
@@ -112,9 +146,90 @@ class PanelViewportRegressionTest {
         assertFullText(compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true), DetailViewport)
         assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), MorphShell)
         assertEquals(initial, button.getBoundsInRoot())
-        assertTrue(initial.top >= compose.onNodeWithTag(DetailViewport).getBoundsInRoot().bottom)
+        val viewport = compose.onNodeWithTag(DetailViewport).getBoundsInRoot()
+        val last = compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("Scroll layer must extend behind the glass", viewport.bottom > initial.bottom)
+        assertTrue("Last action must scroll clear of the glass", last.bottom < initial.top)
         button.assertIsEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, checks) }
+    }
+
+    @Test fun shortTranslationWindowScrollsTheActionIntoViewWithoutCoveringTheLastRow() {
+        val state = LauncherUiState(container = ContainerStatus(true, true, ""))
+        var checks = 0
+        showCompactPanel("translation", height = 340.dp, footer = {
+            TranslationUpdateControls(state, { checks++ })
+        }) {
+            TranslationSourcesPane(state, TranslationActions(), onAi = {})
+        }
+        val button = compose.onNodeWithText(UpdateAction)
+        button.assertIsNotDisplayed()
+        scrollToEdge(DetailViewport, end = true)
+        assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), DetailViewport)
+        val last = compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(last.bottom < button.getBoundsInRoot().top)
+        button.assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, checks) }
+    }
+
+    @Test fun translationFeedbackResizesTheGlassAndKeepsRetryReachable() {
+        var state by mutableStateOf(LauncherUiState(container = ContainerStatus(true, true, ""),
+            stage = "检查汉化包更新", busy = true, message = "正在检查汉化包",
+            workProgress = WorkProgress(1, 2)))
+        var retries = 0
+        showCompactPanel("translation", footer = {
+            TranslationUpdateControls(state) { retries++ }
+        }) {
+            TranslationSourcesPane(state, TranslationActions(), onAi = {})
+        }
+        compose.onNodeWithContentDescription("汉化更新进度").assertIsDisplayed()
+        compose.onNodeWithText(UpdateAction).assertDoesNotExist()
+        val glass = compose.onNodeWithContentDescription("汉化更新操作")
+        val before = glass.getBoundsInRoot()
+        val failure = "未能连接汉化源，请检查网络后重试。".repeat(4)
+        compose.runOnIdle { state = state.copy(busy = false, failed = true, message = failure) }
+        scrollToEdge(DetailViewport, end = true)
+        compose.onNodeWithText(failure, useUnmergedTree = true).assertIsDisplayed()
+        val after = glass.getBoundsInRoot()
+        assertTrue("Feedback must grow upward", after.bottom == before.bottom && after.top < before.top)
+        val last = compose.onNodeWithText("卸载汉化文件", useUnmergedTree = true)
+        assertFullText(last, DetailViewport)
+        assertTrue(last.getBoundsInRoot().bottom < after.top)
+        assertFullText(compose.onNodeWithText(UpdateAction, useUnmergedTree = true), DetailViewport)
+        compose.onNodeWithText(UpdateAction).assertIsEnabled().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun glassBendsAStripeAndProgressivelySoftensTheTopEdge() {
+        compose.setContent {
+            val density = LocalDensity.current
+            val effect = with(density) {
+                rememberPanelEffect(IntSize(300.dp.roundToPx(), 300.dp.roundToPx()),
+                    IntSize(240.dp.roundToPx(), 56.dp.roundToPx()), blurTop = true)
+            }
+            Canvas(Modifier.requiredSize(300.dp, 300.dp).testTag("glass-probe").graphicsLayer {
+                renderEffect = effect
+            }) {
+                drawRect(Color.White)
+                drawRect(Color.Black, size = Size(size.width / 2, 100.dp.toPx()))
+                // The pill starts at y=236dp. Its top bevel should lift this stripe into white space.
+                drawRect(Color.Black, Offset(0f, 245.dp.toPx()), Size(size.width, 7.dp.toPx()))
+            }
+        }
+        val pixels = compose.onNodeWithTag("glass-probe").captureToImage().toPixelMap()
+        fun value(x: Int, y: Int) = pixels[x * pixels.width / 300, y * pixels.height / 300].red
+        fun bleed(y: Int) = (144..149).map { value(it, y) }.average()
+        val top = bleed(2)
+        val middle = bleed(16)
+        val clear = bleed(40)
+        assertTrue("Blur must decrease toward body: $top, $middle, $clear",
+            top > middle && middle > clear && clear < .02)
+        val rim = value(180, 240)
+        val outside = value(298, 240)
+        assertTrue("Lens should bend the black stripe inward at the rim: $rim vs $outside",
+            rim < .4f && outside > .9f)
     }
 
     @Test fun shellClipsTouchToMovingRoundedBoundsWithoutReflowingText() {

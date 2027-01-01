@@ -22,3 +22,12 @@
 - 滚动内容使用独立安全留白和有方向的边缘渐隐，首尾文字可完整滚入可见区。
 
 纯几何/透明度测试和 Compose 逐帧、快速反向及滚动回归随代码维护。静态核对不能代替真实设备的视觉流畅度确认；构建与运行结果以本次 CI 和发布记录为准。
+
+## build.463 的汉化更新玻璃与滚动上沿
+
+对照代理应用的 Prism UI 底栏，关注背景在玻璃下滚动、边缘折射和标签独立绘制。Android 端核对了 [AndroidLiquidGlass 的底栏](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)、[圆角镜片](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/backdrop/src/commonMain/kotlin/com/kyant/backdrop/effects/Lens.kt) 和 [Haze 的渐进模糊](https://github.com/chrisbanes/haze/blob/bb3757251505b1f1c350a1da0dfe9ebc4f3925b0/haze/src/commonMain/kotlin/dev/chrisbanes/haze/HazeProgressive.kt)。复用分层、圆角距离场和分区采样思路，在现有 Compose 版本上自行实现，未引入其他项目的代码或着色器。
+
+- 列表占满可视区，底部操作浮在其上，按实际测量高度留出末行可滚动空间。可视区低于 240 dp 时按钮跟随正文滚动。
+- Android 13 起对可见滚动层应用 AGSL。圆角边缘向内弯折采样，边缘少量色散，中心扩大采样半径。上沿仅在上方还有内容时渐进模糊。标题、按钮文字、点击反馈和首页形变都在滤镜之外。
+- Android 12 在可见滚动层用渐变蒙版混合原图和模糊结果。Android 8 到 11 保留高遮盖率底色。全部路径不截取窗口，也不生成整张长列表位图。
+- Android 35 设备用黑白分界和横条检查真实渲染像素，另测三种高度的按钮点击、末行留白、迁移方向与重新检测同排。真机耗电和帧率仍需实测。
