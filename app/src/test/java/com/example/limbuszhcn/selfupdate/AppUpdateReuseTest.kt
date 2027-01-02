@@ -112,7 +112,7 @@ class AppUpdateReuseTest {
         assertEquals(1, completeReads); assertTrue(requests > 0)
         repo.download(release, base, null, plan) {}
         assertEquals(requests, rangeReads); assertEquals(1, completeReads)
-        assertEquals(listOf("BYBUS-Android.apk"), cache.list()!!.toList())
+        assertEquals(listOf("GuituBus-Android.apk"), cache.list()!!.toList())
     }
 
     @Test fun cancelledAndRateLimitedRangesNeverFallBackToFullDownload() {

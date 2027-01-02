@@ -97,6 +97,19 @@ class AppUpdateDeltaTest {
         assertNull(repo.selectDelta(f.release, 48, f.base))
     }
 
+    @Test fun legacyCacheIsVerifiedAndMigratedWithoutAnotherDownload() {
+        val f = fixture()
+        val cache = temporary.newFolder()
+        val old = f.target.copyTo(File(cache, "BYBUS-Android.apk"))
+        val repo = AppUpdateRepository(cache, AppUpdateTransport { _, _, _ -> fail("Unexpected download") })
+        val result = repo.download(f.release, null, null) {}
+        assertEquals("GuituBus-Android.apk", result.name)
+        assertArrayEquals(f.target.readBytes(), result.readBytes())
+        assertFalse(old.exists())
+        repo.clear()
+        assertTrue(cache.list()!!.isEmpty())
+    }
+
     @Test fun downloadsPatchThenReusesVerifiedCacheWithoutNetwork() {
         val f = fixture(); val cache = temporary.newFolder(); val requested = mutableListOf<String>()
         val repo = AppUpdateRepository(cache, AppUpdateTransport { url, _, consume ->
@@ -110,7 +123,7 @@ class AppUpdateDeltaTest {
         assertTrue(stages.any { it.message == "正在合成安装包" && it.percent == 100 })
         assertEquals(result, repo.download(f.release, f.base, f.delta) {})
         assertEquals(1, requested.size)
-        assertEquals(listOf("BYBUS-Android.apk"), cache.list()!!.toList())
+        assertEquals(listOf("GuituBus-Android.apk"), cache.list()!!.toList())
     }
 
     @Test fun corruptPatchFallsBackExactlyOnceAndCleansTemporaryFiles() {
@@ -124,7 +137,7 @@ class AppUpdateDeltaTest {
         assertArrayEquals(f.target.readBytes(), repo.download(f.release, f.base, f.delta, stages::add).readBytes())
         assertEquals(listOf(f.delta.asset.url, f.release.apk.url), requested)
         assertTrue(stages.any { it.delta == null && it.message.contains("完整包") })
-        assertEquals(listOf("BYBUS-Android.apk"), cache.list()!!.toList())
+        assertEquals(listOf("GuituBus-Android.apk"), cache.list()!!.toList())
     }
 
     @Test fun reconstructionFailureAlsoFallsBackAndFailedFullDownloadLeavesNoApk() {

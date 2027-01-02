@@ -24,6 +24,7 @@ internal class AppUpdateRepository @JvmOverloads constructor(private val directo
         File(directory, "public-manifest.json").toPath(), AppReleases.NOTICE, 30_000, 32 * 1024,
         { AppRelease.fromManifest(JSONObject(it)) }) else null
     private val apk get() = File(directory, AppReleases.APK)
+    private val legacyApk get() = File(directory, AppReleases.LEGACY_APK)
     private val history = if (transport == null) com.example.limbuszhcn.update.PublicMetadataCache(
         File(directory, "release-history.json").toPath(), AppUpdateHistory.URL, 30_000, AppUpdateHistory.MAX_BYTES,
         { AppUpdateHistory.parse(it) }) else null
@@ -70,6 +71,13 @@ internal class AppUpdateRepository @JvmOverloads constructor(private val directo
         val pending = File(directory, "download.part")
         val patch = File(directory, "update.delta.part")
         AppUpdateStorage.delete(pending); AppUpdateStorage.delete(patch)
+        // Migrate the old cache under the same lock. Both names still go through
+        // the normal size and digest checks before the installer gets a file.
+        if (!apk.exists() && legacyApk.isFile) {
+            AppUpdateStorage.run { AtomicFiles.move(legacyApk.toPath(), apk.toPath()) }
+        } else {
+            AppUpdateStorage.delete(legacyApk)
+        }
         if (apk.isFile && apk.length() == release.apk.size && hash(apk) == release.sha256) return@synchronized apk
         AppUpdateStorage.delete(apk)
         try {
@@ -135,7 +143,7 @@ internal class AppUpdateRepository @JvmOverloads constructor(private val directo
     }
 
     fun clear() = synchronized(stagingLock) {
-        apk.delete(); File(directory, "download.part").delete(); File(directory, "update.delta.part").delete()
+        apk.delete(); legacyApk.delete(); File(directory, "download.part").delete(); File(directory, "update.delta.part").delete()
     }
 
     companion object {

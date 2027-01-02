@@ -11,7 +11,7 @@ internal object AppReleases {
     const val API = "https://api.github.com$API_PATH"
     const val PACKAGE = "io.github.gravere.bybus"
     const val APK = "GuituBus-Android.apk"
-    private const val LEGACY_APK = "BYBUS-Android.apk"
+    const val LEGACY_APK = "BYBUS-Android.apk"
     fun isApkName(name: String) = name == APK || name == LEGACY_APK
     const val MANIFEST = "bybus-app-update.json"
     const val NOTICE = "$PAGE/download/$MANIFEST"
