@@ -9,17 +9,37 @@ import java.net.URL
 import java.time.Instant
 import java.util.concurrent.CancellationException
 
-/** Prefer the upstream release page. Use the same repository's API if the page is unavailable or changes. */
+/** Prefer the official JSON endpoint. A page fallback does not consume REST quota. */
 internal object ZeroUpstreamRelease {
     data class Page(val url: String, val text: String)
 
-    fun latest(read: (String) -> Page = ::read): String {
-        try {
-            return fetch(read).also { GitHubSnapshotCodec.parseResponse(it, System.currentTimeMillis()) }
-        } catch (error: Exception) {
-            if (error is CancellationException || Thread.currentThread().isInterrupted ||
-                error is UpdateHttpException && error.retryAfterMillis > 0) throw error
+    fun latest(report: (String) -> Unit = {}, read: (String) -> Page = ::read): String {
+        val started = System.nanoTime()
+        fun log(message: String) {
+            runCatching { report("$message elapsedMs=${(System.nanoTime() - started) / 1_000_000}") }
         }
+        val primary = try {
+            return apiRelease(read).also { log("api=ok") }
+        } catch (error: Exception) {
+            if (error is CancellationException || Thread.currentThread().isInterrupted) throw error
+            log("api=${error.javaClass.simpleName} status=${(error as? UpdateHttpException)?.status ?: 0}")
+            error
+        }
+        try {
+            return fetch(read).also {
+                GitHubSnapshotCodec.parseResponse(it, System.currentTimeMillis())
+                log("page=ok")
+            }
+        } catch (error: Exception) {
+            if (error is CancellationException || Thread.currentThread().isInterrupted) throw error
+            log("page=${error.javaClass.simpleName} status=${(error as? UpdateHttpException)?.status ?: 0}")
+            if (error is UpdateHttpException && error.retryAfterMillis > 0) throw error
+            if (primary !== error) primary.addSuppressed(error)
+            throw primary
+        }
+    }
+
+    private fun apiRelease(read: (String) -> Page): String {
         val response = read(ZeroGitHub.API)
         require(response.url == ZeroGitHub.API)
         val snapshot = GitHubSnapshotCodec.parseResponse(response.text, System.currentTimeMillis())
@@ -70,9 +90,9 @@ internal object ZeroUpstreamRelease {
         }.toString()
     }
 
-    private fun read(address: String): Page {
+    internal fun read(address: String): Page {
         val api = address == ZeroGitHub.API
-        var url = com.example.limbuszhcn.update.FreshMetadataRequest.address(address)
+        var url = if (api) address else com.example.limbuszhcn.update.FreshMetadataRequest.address(address)
         val deadline = System.nanoTime() + 20_000_000_000L
         repeat(4) {
             val original = com.example.limbuszhcn.update.FreshMetadataRequest.original(url)
@@ -80,13 +100,16 @@ internal object ZeroUpstreamRelease {
             else require(original.matches(Regex(Regex.escape(ZeroGitHub.RELEASES) + "/(?:latest|tag/[0-9]{1,18}|expanded_assets/[0-9]{1,18})")))
             val connection = URL(url).openConnection() as HttpURLConnection
             try {
-                connection.instanceFollowRedirects = false; connection.useCaches = false
-                connection.connectTimeout = 5_000; connection.readTimeout = 7_000
+                connection.requestMethod = "GET"
+                connection.instanceFollowRedirects = false
+                connection.useCaches = false
+                connection.connectTimeout = if (api) 8_000 else 5_000
+                connection.readTimeout = if (api) 12_000 else 7_000
                 connection.setRequestProperty("Cache-Control", "no-cache")
-                connection.setRequestProperty("User-Agent", "BYBUS-PublicUpdates/2")
+                connection.setRequestProperty("User-Agent", ZeroGitHub.USER_AGENT)
                 connection.setRequestProperty("Accept", if (api) "application/vnd.github+json" else "text/html")
                 val status = connection.responseCode
-                if (status in listOf(301, 302, 303, 307, 308)) {
+                if (!api && status in listOf(301, 302, 303, 307, 308)) {
                     url = URL(URL(url), connection.getHeaderField("Location") ?: throw IOException("发布地址失效")).toString()
                     return@repeat
                 }

@@ -1,5 +1,6 @@
 package com.example.limbuszhcn.update
 
+import com.example.limbuszhcn.tracking.ZeroGitHub
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.junit.Assert.assertEquals
@@ -16,6 +17,35 @@ import kotlin.io.path.exists
  * 验证 GitHub Releases 汉化更新、缓存复用和补丁清单解析。
  */
 class TranslationUpdateManagerTest {
+    @Test fun apiArchiveUsesBinaryGetAndRetriesTheIdenticalAssetAfterTimeout() {
+        val content = byteArrayOf(1, 2, 3)
+        val digest = content.sha256()
+        val name = "LimbusLocalize_123.7z"
+        val url = "${ZeroGitHub.RELEASES}/download/123/$name"
+        val api = "${ZeroGitHub.API_RELEASES}/assets/456"
+        val json = """{"tag_name":"123","assets":[{"name":"$name","id":456,
+            "browser_download_url":"$url","digest":"sha256:$digest"}]}"""
+        val client = GitHubTranslationReleaseClient(ZeroGitHub.API)
+        val release = client.parseRelease(json)
+        assertEquals(456L, release.apiAssetId)
+        assertEquals(null, client.parseRelease(json.replace("/download/123/", "/download/999/")).apiAssetId)
+        val calls = mutableListOf<String>()
+        val http = object : HttpTransport {
+            override fun execute(request: HttpRequest): HttpResponse {
+                calls += request.url
+                assertEquals("GET", request.method)
+                assertEquals("application/octet-stream", request.headers["Accept"])
+                assertEquals(ZeroGitHub.USER_AGENT, request.headers["User-Agent"])
+                if (request.url == api) throw java.net.SocketTimeoutException()
+                return HttpResponse(200, content.size.toLong(), content.inputStream())
+            }
+        }
+        val result = TranslationPackageDownloader(http).download(DownloadRequest(url, "123", release.sha256,
+            Files.createTempDirectory("retry-translation"), release.apiAssetId))
+        assertEquals(listOf(api, url), calls)
+        assertEquals(digest, result.file.sha256())
+    }
+
     @Test fun emptyCacheAndDamagedArchiveHaveDifferentRecoveryMessages() {
         val root = Files.createTempDirectory("translation-offline")
         val repository = TranslationRepository(root)

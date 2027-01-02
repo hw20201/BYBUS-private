@@ -109,7 +109,8 @@ internal class LaunchCoordinator private constructor(application: Application) {
     }
 
     val github = com.example.limbuszhcn.tracking.GitHubProjectRepository(
-        app.filesDir.toPath().resolve("project-tracker/github.json"))
+        app.filesDir.toPath().resolve("project-tracker/github.json"),
+        report = { result -> PersistentDiagnosticLog.info(TAG, "translation_metadata $result ${gameNetworkSnapshot(app)}") })
     private val gameCompatibility = com.example.limbuszhcn.container.GameLaunchCompatibility(app)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "limbus-launcher") }
@@ -1640,7 +1641,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
             val metadata = if (update == null && (selectedSource.isOfficial || followsOfficial))
                 releaseCheck.start(when {
                     selectedSource.kind=="ai" -> 4_000
-                    !localCandidate -> 15_000
+                    !localCandidate -> 30_000
                     state.translation?.indexActivated==true && !prepareResources -> 500
                     else -> 4_000
                 }) else null

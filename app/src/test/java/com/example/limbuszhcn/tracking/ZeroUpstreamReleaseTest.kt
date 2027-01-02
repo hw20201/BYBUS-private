@@ -36,7 +36,7 @@ class ZeroUpstreamReleaseTest {
         }
     }
 
-    @Test fun ambiguousPageOrFailedRequestUsesOnlyTheOfficialCheckedAsset() {
+    @Test fun apiUsesOnlyTheOfficialCheckedAsset() {
         val valid = JSONObject(response("2026112801"))
         val asset = valid.getJSONArray("assets").getJSONObject(0).put("size", 12345)
         valid.getJSONArray("assets").put(JSONObject().put("name", "unrelated.zip"))
@@ -47,25 +47,46 @@ class ZeroUpstreamReleaseTest {
                 """<relative-time datetime="2026-09-01T00:00:00Z"><relative-time datetime="2026-10-01T00:00:00Z">""")
         }
         val json = valid.toString()
-        for (failed in listOf(false, true))
-            assertEquals("2026112801", JSONObject(fallback(json, failed)).getString("tag_name"))
+        val direct = ZeroUpstreamRelease.latest { url ->
+            assertEquals(ZeroGitHub.API, url)
+            ZeroUpstreamRelease.Page(url, json)
+        }
+        assertEquals("2026112801", JSONObject(direct).getString("tag_name"))
         for (bad in listOf(json.replace("sha256:", "broken:"), json.replace("LocalizeLimbusCompany", "other"),
             json.replace("12345", "0"), json.replace("download", "wrong"),
             JSONObject(json).put("prerelease", true).toString())) {
-            assertThrows(Exception::class.java) { fallback(bad) }
+            for (offline in listOf(true, false)) assertThrows(Exception::class.java) { fallback(bad, offline) }
         }
         valid.getJSONArray("assets").put(asset)
         assertThrows(Exception::class.java) { fallback(valid.toString()) }
     }
 
-    @Test fun cancellationAndQuotaWaitDoNotTriggerMoreRequests() {
-        for (failure in listOf(java.util.concurrent.CancellationException(),
+    @Test fun apiOutageOrRestQuotaCanUseTheOfficialWebPage() {
+        val tag = "2026112801"
+        for (failure in listOf(java.io.IOException("offline"),
             com.example.limbuszhcn.selfupdate.UpdateHttpException(429, 60_000))) {
-            var calls = 0
-            assertSame(failure, assertThrows(Exception::class.java) {
-                ZeroUpstreamRelease.latest { calls++; throw failure }
-            })
-            assertEquals(1, calls)
+            val seen = mutableListOf<String>()
+            val release = ZeroUpstreamRelease.latest { url ->
+                seen += url
+                when (url) {
+                    ZeroGitHub.API -> throw failure
+                    "${ZeroGitHub.RELEASES}/latest" -> ZeroUpstreamRelease.Page("${ZeroGitHub.RELEASES}/tag/$tag",
+                        """released this <relative-time datetime="2026-11-28T05:51:27Z">""")
+                    else -> ZeroUpstreamRelease.Page(url,
+                        """<li><a href="/LocalizeLimbusCompany/LocalizeLimbusCompany/releases/download/$tag/LimbusLocalize_$tag.7z">file</a><clipboard-copy value="sha256:${"a".repeat(64)}"></clipboard-copy></li>""")
+                }
+            }
+            assertEquals(tag, JSONObject(release).getString("tag_name"))
+            assertEquals(listOf(ZeroGitHub.API, "${ZeroGitHub.RELEASES}/latest",
+                "${ZeroGitHub.RELEASES}/expanded_assets/$tag"), seen)
         }
+    }
+
+    @Test fun cancellationDoesNotTriggerAFallback() {
+        var calls = 0
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            ZeroUpstreamRelease.latest { calls++; throw java.util.concurrent.CancellationException() }
+        }
+        assertEquals(1, calls)
     }
 }

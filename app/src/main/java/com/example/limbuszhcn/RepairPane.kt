@@ -25,7 +25,7 @@ internal fun RepairPane(state: LauncherUiState, onRepair: () -> Unit, onExport: 
             IconTile(Glyph.Repair, accent = true)
             Text("修复汉化与启动文件",Modifier.guideTarget("修复汉化与启动文件"), style = MaterialTheme.typography.titleMedium)
         }
-        Text("修复时会关闭游戏，账号和已下载的游戏资源会保留。", style = MaterialTheme.typography.bodyMedium)
+        Text("请先保存进度。点击修复会关闭游戏并重建汉化，账号和已下载的游戏资源会保留。", style = MaterialTheme.typography.bodyMedium)
         DetailCard {
             listOf("重新同步游戏", "校验中文字体", "重建汉化文件").forEachIndexed { index, title ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,

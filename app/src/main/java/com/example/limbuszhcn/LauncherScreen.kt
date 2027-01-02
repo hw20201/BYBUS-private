@@ -340,7 +340,7 @@ internal fun LauncherScreen(
                 } else if (active == "game-font") {
                     GameFontPane()
                 } else if (active == "repair") {
-                    RepairPane(state, { confirmation = ConfirmedOperation.Repair }, onExport)
+                    RepairPane(state, onRepair, onExport)
                 } else if (active == "clear-data") {
                     ClearDataPane(state) { confirmation = ConfirmedOperation.ClearResources }
                 } else if (active == "google") {
@@ -515,7 +515,6 @@ internal fun LauncherScreen(
         OperationConfirmation(operation, enabled = !state.busy, onDismiss = { confirmation = null }) {
             confirmation = null
             if (!state.busy) when (operation) {
-                ConfirmedOperation.Repair -> onRepair()
                 ConfirmedOperation.ClearResources -> onClearGameResources()
                 ConfirmedOperation.Translation -> onUpdate()
                 else -> Unit
