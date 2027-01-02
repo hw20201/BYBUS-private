@@ -10,7 +10,9 @@ internal object AppReleases {
     private const val API_PATH = "/repositories/$REPOSITORY_ID/releases"
     const val API = "https://api.github.com$API_PATH"
     const val PACKAGE = "io.github.gravere.bybus"
-    const val APK = "BYBUS-Android.apk"
+    const val APK = "GuituBus-Android.apk"
+    private const val LEGACY_APK = "BYBUS-Android.apk"
+    fun isApkName(name: String) = name == APK || name == LEGACY_APK
     const val MANIFEST = "bybus-app-update.json"
     const val NOTICE = "$PAGE/download/$MANIFEST"
     const val MAX_APK_BYTES = 256L * 1024 * 1024
@@ -30,7 +32,7 @@ internal object AppReleases {
             "api.github.com" -> uri.path == "$API_PATH/latest" ||
                 uri.path.matches(Regex("$API_PATH/assets/[1-9][0-9]*"))
             "github.com" -> com.example.limbuszhcn.update.FreshMetadataRequest.original(url) == NOTICE ||
-                (uri.rawQuery == null && uri.path.matches(Regex("/$REPOSITORY/releases/download/v[0-9]+(?:\\.[0-9]+){1,2}-build\\.[1-9][0-9]*/(?:${Regex.escape(MANIFEST)}|${Regex.escape(APK)}|BYBUS-update-[1-9][0-9]*-to-[1-9][0-9]*\\.delta)")))
+                (uri.rawQuery == null && uri.path.matches(Regex("/$REPOSITORY/releases/download/v[0-9]+(?:\\.[0-9]+){1,2}-build\\.[1-9][0-9]*/(?:${Regex.escape(MANIFEST)}|${Regex.escape(APK)}|${Regex.escape(LEGACY_APK)}|BYBUS-update-[1-9][0-9]*-to-[1-9][0-9]*\\.delta)")))
             "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com" -> true
             else -> false
         }
@@ -58,11 +60,12 @@ internal data class AppRelease(val tag: String, val versionName: String, val ver
             val version = manifest.getString("versionName")
             val tag = "$version-build.$code"
             val size = manifest.getLong("size")
-            val url = "https://github.com/${AppReleases.REPOSITORY}/releases/download/$tag/${AppReleases.APK}"
+            val name = manifest.getString("apkName")
+            val url = "https://github.com/${AppReleases.REPOSITORY}/releases/download/$tag/$name"
             require(AppReleases.allowed(url))
             return AppRelease(tag, version, code, manifest.getInt("minSdk"),
                 manifest.getString("sha256").lowercase(java.util.Locale.ROOT),
-                ReleaseAsset(0, AppReleases.APK, size, url), manifest.optString("notes").take(3000),
+                ReleaseAsset(0, name, size, url), manifest.optString("notes").take(3000),
                 reuse = parseReuse(manifest, size))
         }
 
@@ -85,8 +88,7 @@ internal data class AppRelease(val tag: String, val versionName: String, val ver
             require(code > 0 && version.matches(Regex("v[0-9]+(?:\\.[0-9]+){1,2}")) && tag == "$version-build.$code") {
                 "更新版本信息不一致"
             }
-            require(manifest.getString("apkName") == AppReleases.APK) { "更新安装包名称异常" }
-            val apk = asset(release, AppReleases.APK)
+            val apk = asset(release, manifest.getString("apkName"))
             require(apk.size in 1..AppReleases.MAX_APK_BYTES && apk.size == manifest.getLong("size")) { "安装包大小不一致" }
             val sha = manifest.getString("sha256").lowercase(java.util.Locale.ROOT)
             require(sha.matches(Regex("[a-f0-9]{64}"))) { "缺少有效的安装包校验值" }
@@ -106,7 +108,7 @@ internal data class AppRelease(val tag: String, val versionName: String, val ver
             require(code > 0 && manifest.getString("versionName").matches(Regex("v[0-9]+(?:\\.[0-9]+){1,2}"))) {
                 "更新版本信息不一致"
             }
-            require(manifest.getString("apkName") == AppReleases.APK &&
+            require(AppReleases.isApkName(manifest.getString("apkName")) &&
                 manifest.getLong("size") in 1..AppReleases.MAX_APK_BYTES && manifest.getInt("minSdk") in 26..100 &&
                 manifest.getString("sha256").matches(Regex("[a-fA-F0-9]{64}"))) { "更新描述不完整" }
             return code

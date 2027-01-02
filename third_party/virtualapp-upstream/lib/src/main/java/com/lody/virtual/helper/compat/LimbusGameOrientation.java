@@ -12,6 +12,9 @@ import java.util.WeakHashMap;
 /** Only the game surface opts in. Login, billing and host activities keep their own orientation. */
 public final class LimbusGameOrientation {
     private static final Map<IBinder, Integer> REQUESTS = Collections.synchronizedMap(new WeakHashMap<>());
+    // Activity lifecycle callbacks run on the main thread. Consume a manifest
+    // fallback once, never again when returning from login or the background.
+    private static final Map<IBinder, Integer> FIRST_RESUME = new WeakHashMap<>();
     private LimbusGameOrientation() { }
 
     // Only the short, private launch handoff uses portrait. It is not a game
@@ -290,15 +293,22 @@ public final class LimbusGameOrientation {
                 || preference == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ? preference : original;
     }
 
+    // A default Unity launch may request a different direction during onCreate
+    // or onResume. Don't rotate the stub to USER_LANDSCAPE in the meantime.
+    public static int initialDirection(String pkg, String name, int manifest, int preference) {
+        if (!isGameSurface(pkg, name)) return manifest;
+        return select(pkg, name, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, preference);
+    }
+
     public static int resolve(ActivityInfo info) {
         if (info == null) return ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
         if (!isGameSurface(info)) return info.screenOrientation;
         if (pending()) return homeDirection();
         try {
-            return select(info.packageName, info.name, info.screenOrientation,
+            return initialDirection(info.packageName, info.name, info.screenOrientation,
                     VirtualCore.getConfig().getLimbusGameOrientation());
         } catch (RuntimeException e) {
-            return info.screenOrientation;
+            return ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
         }
     }
 
@@ -336,6 +346,7 @@ public final class LimbusGameOrientation {
     public static void forget(IBinder token) {
         if (token != null) {
             REQUESTS.remove(token);
+            FIRST_RESUME.remove(token);
             Handoff start=STARTS.remove(token);
             if(start!=null)start.stopWatching();
         }
@@ -349,20 +360,35 @@ public final class LimbusGameOrientation {
         if (requested != null) args[1] = requested;
     }
 
+    /** Returning true also suppresses the generic stub's blocking rotation workaround. */
     public static boolean apply(Activity activity) {
+        return apply(activity, false);
+    }
+
+    public static boolean apply(Activity activity, boolean resumed) {
         try {
             ActivityInfo info = mirror.android.app.Activity.mActivityInfo.get(activity);
             if (!isGameSurface(info)) return false;
-            int requested = STARTS.containsKey(mirror.android.app.Activity.mToken.get(activity))
-                    ? homeDirection()
-                    : select(info.packageName, info.name, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-                    VirtualCore.getConfig().getLimbusGameOrientation());
-            if (requested == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) return false;
-            if (activity.getRequestedOrientation() != requested) activity.setRequestedOrientation(requested);
+            IBinder token = mirror.android.app.Activity.mToken.get(activity);
+            applyDirection(activity, info, token, VirtualCore.getConfig().getLimbusGameOrientation(), resumed);
             return true;
         } catch (RuntimeException e) {
             VLog.w("GameOrientation", "Unable to apply game orientation: %s", e.getClass().getSimpleName());
             return false;
+        }
+    }
+
+    static void applyDirection(Activity activity, ActivityInfo info, IBinder token, int preference, boolean resumed) {
+        Integer fallback = resumed ? FIRST_RESUME.remove(token) : null;
+        int requested = STARTS.containsKey(token) ? homeDirection()
+                : initialDirection(info.packageName, info.name, info.screenOrientation, preference);
+        if (requested == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+            if (!resumed && token != null) FIRST_RESUME.put(token, info.screenOrientation);
+            if (fallback != null && fallback != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    && activity.getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+                activity.setRequestedOrientation(fallback);
+        } else if (activity.getRequestedOrientation() != requested) {
+            activity.setRequestedOrientation(requested);
         }
     }
 

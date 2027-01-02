@@ -42,6 +42,19 @@ class GameOrientationStoreTest {
         }
     }
 
+    @Test fun defaultLaunchDoesNotRequestManifestThenRotateAgainForUnity() {
+        val game = "com.ProjectMoon.LimbusCompany"
+        for (surface in listOf("$game.LimbusCompanyActivity", "com.unity3d.player.UnityPlayerActivity")) {
+            for (preference in listOf(-1, 1, 999)) {
+                assertEquals(-1, LimbusGameOrientation.initialDirection(game, surface, 11, preference))
+            }
+            for (fixed in listOf(0, 6, 8))
+                assertEquals(fixed, LimbusGameOrientation.initialDirection(game, surface, 11, fixed))
+        }
+        assertEquals(1, LimbusGameOrientation.initialDirection(game, "Login", 1, 8))
+        assertEquals(1, LimbusGameOrientation.initialDirection("other", "com.unity3d.player.UnityPlayerActivity", 1, 8))
+    }
+
     @Test fun hostLoginAndBillingKeepTheirOrientation() {
         for (packageName in listOf("io.github.gravere.bybus", "com.google.android.gms", "com.android.vending", "other")) {
             assertEquals(1, LimbusGameOrientation.select(packageName, "com.unity3d.player.UnityPlayerActivity", 1, 8))

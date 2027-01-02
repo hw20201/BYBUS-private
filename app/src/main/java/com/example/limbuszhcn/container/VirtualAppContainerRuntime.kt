@@ -92,7 +92,7 @@ class VirtualAppContainerRuntime(
     override fun stopGame() = bridge.stopExistingGameProcess(LocalContainerRuntime.GAME_PACKAGE)
 
     override fun hasRunningGame(): Boolean = if (!bridge.available) false else runCatching {
-        VirtualAppSession(context).snapshot().resumableTasks.isNotEmpty()
+        VirtualAppSession(context).hasResumableTask()
     }.onFailure { Log.w(TAG, "Unable to inspect existing game session", it) }.getOrDefault(false)
 
     override fun resumeGameIfRunning(allowMove: () -> Boolean): Boolean {
@@ -143,7 +143,6 @@ class VirtualAppContainerRuntime(
         TranslationRedirectGate(context).close()
         ensureGameInstalledInVirtualApp()
         val googlePackages = measureStartup("google_components") { bridge.ensureGoogleAppsInstalled() }
-        measureStartup("google_registration") { GooglePaymentSetup(context).awaitRegistration() }
         Log.i(TAG, "launchGame ensured Google packages=$googlePackages")
         bridge.logGamePackageDiagnostics(LocalContainerRuntime.GAME_PACKAGE)
         bridge.ensureGameLocalizeRoot(LocalContainerRuntime.GAME_PACKAGE)
@@ -171,6 +170,9 @@ class VirtualAppContainerRuntime(
                 Log.w(TAG, "Mod validation failed; launching with original game resources")
             }
         }
+        // ensureEnabled() already started check-in. Let file preparation overlap
+        // the same deadline, then confirm registration before the final build check.
+        measureStartup("google_registration") { GooglePaymentSetup(context).awaitRegistration() }
         measureStartup("game_launch_libraries") {
             val apks = installed?.apks?.map { it.path } ?: fallback.importedSplitApkPaths()
             bridge.ensureGameLaunchLibraries(apks)

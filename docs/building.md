@@ -6,7 +6,7 @@
 
 归途巴士证书 SHA-256 为 `d80a06d634a879b7346b33068be034cfa8eb0e6d925809e612abda2a7cdc4d45`。CI 在打包时核对该公开指纹，拒绝错误签名；私钥仍仅在受限备份和 Secrets 中保存。
 
-CI 产物的内部文件名保留 `BYBUS-Android.apk` 以兼容现有工具；应用名称为归途巴士。本分支关闭上游异签名 APK 更新，下载本仓库同签名 APK 后手动覆盖安装。
+发布目录、CI 产物和 GitHub Release 只提供一个安装包 `GuituBus-Android.apk`。本分支关闭上游异签名 APK 更新，下载本仓库同签名 APK 后手动覆盖安装。
 
 ## 环境
 
@@ -97,7 +97,7 @@ c++ -std=c++17 -I/path/to/temp scripts/native-legacy-font-tests.cpp -o /path/to/
 
 在本地 `signing/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，然后运行 `:app:assembleRelease`。本分支覆盖升级必须沿用归途巴士的固定签名，不能使用上游 BYBUS 签名或临时调试签名。
 
-正式构建不要传入 `android.injected.build.abi` 等设备调试参数。它们可能让签名后的 APK 带上 `android:testOnly`，导致系统安装器报错 -15。请用系统安装器或 `adb install -r BYBUS-Android.apk` 验收最终文件，勿加允许安装测试包的 `-t`。发布脚本会检查 APK 内的清单，拦截仅供测试或允许调试的构建。
+正式构建不要传入 `android.injected.build.abi` 等设备调试参数。它们可能让签名后的 APK 带上 `android:testOnly`，导致系统安装器报错 -15。请用系统安装器或 `adb install -r GuituBus-Android.apk` 验收最终文件，勿加允许安装测试包的 `-t`。发布脚本会检查 APK 内的清单，拦截仅供测试或允许调试的构建。
 
 只有发布新 APK 时才需要在 `app/build.gradle.kts` 设置版本；普通源码提交和文档维护不升版。`docs/release-notes.md` 只填写本次更新内容，版本标题、下载地址和附件列表由脚本生成：
 
@@ -105,7 +105,7 @@ c++ -std=c++17 -I/path/to/temp scripts/native-legacy-font-tests.cpp -o /path/to/
 python scripts/prepare-release.py --apk app/build/outputs/apk/release/app-release.apk --output dist/release --aapt "$env:ANDROID_HOME/build-tools/35.0.0/aapt.exe"
 ```
 
-脚本检查 APK 的版本、签名与安装器配置，输出主下载文件 GuituBus-Android.apk、更新器兼容别名 BYBUS-Android.apk、bybus-app-update.json、SHA256SUMS.txt 和 release-notes.md。两个 APK 内容完全相同；保留兼容名以免旧版更新器失效。带版本号的本地 APK 是同一文件的硬链接，不需要重复上传。
+脚本校验版本、签名与安装器配置，生成 `GuituBus-Android.apk`、`bybus-app-update.json`、`SHA256SUMS.txt` 和 `release-notes.md`。重复打包时会清理旧脚本在输出目录生成的 APK 别名。
 
 脚本仅从当前已签名 APK 生成通用内容复用描述，嵌入 `bybus-app-update.json`，不依赖旧 APK，也不再逐版本生成 `.delta`。发布前检查签名与完整下载、增量下载两种路径。协议与文件约定见[应用更新与发布](app-updates.md)。
 

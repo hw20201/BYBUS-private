@@ -2,7 +2,12 @@
 
 The host stores the selected game direction atomically in `files/game-orientation`.
 The guest reads it once per process; changing the option takes effect after restarting
-the game. The default passes through the game's own orientation requests.
+the game. The default lets Unity choose the direction during creation and first resume.
+The host defers the game's manifest orientation until that first resume finishes
+and applies it only if the window still has no request. This avoids an intermediate
+user-landscape rotation before a reverse-landscape request, and skips the generic
+stub's 800 ms sleep. The private portrait handoff and explicit preferences still
+take effect before creation. The fallback is consumed once per Activity token.
 
 Only the game package's `com.ProjectMoon.LimbusCompany.LimbusCompanyActivity` and its
 older `com.unity3d.player.UnityPlayerActivity` entry opt in. Matching only the Unity

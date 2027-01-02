@@ -135,7 +135,7 @@ jobs:
             migration-core/build/test-results/test migration-core/build/reports/tests/test \
             app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest \
             "${device_reports[@]}"
-          gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
+          gh release upload "$TAG" dist/release/GuituBus-Android.apk \
             dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
             dist/guitu-build-evidence.tar.gz --clobber
       - name: Upload build evidence and APK

@@ -18,6 +18,21 @@ class VirtualAppSessionTest {
         }
     }
 
+    @Test fun coldHomeSkipsProcessQueriesButMatchingTasksStillRequireALiveGame() {
+        var queries = 0
+        fun lookup(tasks: List<SessionTask>, live: Boolean = false) = resumeCandidate(game, tasks) {
+            queries++
+            SessionSnapshot(game, if (live) setOf(123) else emptySet(), it)
+        }
+        assertNull(lookup(emptyList()))
+        assertNull(lookup(listOf(task(activities = 0), task(pkg = "com.google.android.gms"),
+            SessionTask(1, 1, null, "com.example.limbuszhcn.MainActivity", null))))
+        assertEquals(0, queries)
+        assertNull(lookup(listOf(task())))
+        assertEquals(task(), lookup(listOf(task()), live = true))
+        assertEquals(2, queries)
+    }
+
     @Test fun returnsSameGameTaskWithoutRecreatingIt() {
         val access = Access(SessionSnapshot(game, setOf(123), listOf(task())))
         assertTrue(VirtualAppSession(access).resume())

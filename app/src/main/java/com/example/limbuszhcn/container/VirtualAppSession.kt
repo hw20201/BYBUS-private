@@ -27,8 +27,17 @@ internal data class SessionSnapshot(val packageName: String, val pids: Set<Int>,
     }
 }
 
+// No game task means no possible resume. Avoid waking the container process
+// on a cold desktop entry. Diagnostics still request the complete snapshot.
+internal fun resumeCandidate(packageName: String, tasks: List<SessionTask>,
+    loadProcesses: (List<SessionTask>) -> SessionSnapshot): SessionTask? {
+    if (tasks.none { it.canResume(packageName) }) return null
+    return loadProcesses(tasks).resumableTasks.firstOrNull()
+}
+
 internal interface SessionTaskAccess {
     fun snapshot(): SessionSnapshot
+    fun candidate(): SessionTask? = snapshot().resumableTasks.firstOrNull()
     /** False when Android removed the game task. Other platform failures propagate. */
     fun moveToFront(taskId: Int): Boolean
 }
@@ -40,10 +49,12 @@ internal class VirtualAppSession(private val access: SessionTaskAccess) {
 
     fun snapshot(): SessionSnapshot = access.snapshot()
 
+    fun hasResumableTask(): Boolean = access.candidate() != null
+
     fun resume(allowMove: () -> Boolean = { true }): Boolean {
-        if (snapshot().resumableTasks.isEmpty() || !allowMove()) return false
+        if (!hasResumableTask() || !allowMove()) return false
         // A process can exit or Android can replace its task during the entry decision.
-        val task = snapshot().resumableTasks.firstOrNull() ?: return false
+        val task = access.candidate() ?: return false
         if (!allowMove()) return false
         return access.moveToFront(task.id)
     }
@@ -52,14 +63,18 @@ internal class VirtualAppSession(private val access: SessionTaskAccess) {
 private class AndroidSessionTaskAccess(private val context: Context, private val packageName: String) : SessionTaskAccess {
     private val manager = requireNotNull(context.getSystemService(ActivityManager::class.java))
 
-    override fun snapshot(): SessionSnapshot {
+    override fun candidate(): SessionTask? =
+        resumeCandidate(packageName, manager.appTasks.mapNotNull(::readTask), ::loadProcesses)
+
+    override fun snapshot() = loadProcesses(manager.appTasks.mapNotNull(::readTask))
+
+    private fun loadProcesses(tasks: List<SessionTask>): SessionSnapshot {
         val ownPids = requireNotNull(manager.runningAppProcesses) { "无法读取当前游戏进程" }
             .filter { it.uid == Process.myUid() && it.pid > 0 }.map { it.pid }.toSet()
         val guests = VActivityManager.get().getRunningAppProcesses(packageName, 0)
             .filter { it.packageName == packageName && it.pid in ownPids }
         val pids = guests.map { it.pid }.toSet()
         val servicePids = guests.filter { it.processName != packageName }.map { it.pid }.toSet()
-        val tasks = manager.appTasks.mapNotNull(::readTask)
         return SessionSnapshot(packageName, pids, tasks, servicePids)
     }
 

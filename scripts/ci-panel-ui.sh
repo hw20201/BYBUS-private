@@ -71,7 +71,7 @@ adb shell settings put global animator_duration_scale 1
 adb logcat -c
 result=0
 bash gradlew :app:connectedDebugAndroidTest -PuiInstrumentation=true \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest,com.example.limbuszhcn.update.PlayPatchDeviceTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest,com.example.limbuszhcn.update.PlayPatchDeviceTest,com.example.limbuszhcn.GameOrientationDeviceTest \
   --max-workers=2 -Dorg.gradle.jvmargs='-Xmx3g -Dfile.encoding=UTF-8' \
   -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt" || result=$?
 

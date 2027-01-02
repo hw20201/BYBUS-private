@@ -562,7 +562,7 @@ public final class AppInstrumentation extends InstrumentationDelegate implements
                 && Build.VERSION.SDK_INT >= 31) {
             installActivityClientProxyIfNeeded();
         }
-        com.lody.virtual.helper.compat.LimbusGameOrientation.apply(activity);
+        com.lody.virtual.helper.compat.LimbusGameOrientation.apply(activity, true);
         Intent intent = activity.getIntent();
         if (intent != null) {
             Bundle bundle = intent.getBundleExtra("_VA_|_sender_");

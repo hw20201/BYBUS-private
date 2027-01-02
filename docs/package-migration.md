@@ -20,7 +20,7 @@ BYBUS 使用 `io.github.gravere.bybus`，可与上游 `com.example.limbuszhcn` �
 
 助手通过 Activity alias 保留旧 `MainActivity` 启动组件，已有桌面图标和安装返回入口仍有效；不能同时声明两个桌面入口。
 
-独立版使用 `BYBUS-Android.apk` 与 `bybus-app-update.json`。版本化完整安装包指向独立版。首次下载始终指向独立版；迁移附件标明仅供旧更新器使用。两个清单分别校验自己的包名、签名与文件摘要。
+本分支只发布 `GuituBus-Android.apk`，并以 `bybus-app-update.json` 记录包名、版本和文件摘要。旧版更新器需要的迁移附件仅见历史发行版。
 
 ## 数据边界
 

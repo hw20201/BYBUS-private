@@ -15,6 +15,18 @@ class AppReleaseTest {
         .put("sha256", "a".repeat(64)).put("size", 1000L).put("notes", "保留数据升级")
     private fun rejects(action: () -> Unit) { assertThrows(Exception::class.java, action) }
 
+    @Test fun singleBrandedApkMustMatchTheManifestExactly() {
+        val name = "GuituBus-Android.apk"
+        val data = manifest().put("apkName", name)
+        val remote = release()
+        rejects { AppRelease.parse(remote, data) }
+        remote.getJSONArray("assets").getJSONObject(0).put("name", name)
+        assertEquals(name, AppRelease.parse(remote, data).apk.name)
+        assertTrue(AppRelease.fromManifest(data).apk.url.endsWith("/$name"))
+        rejects { AppRelease.parse(remote, manifest()) }
+        rejects { AppRelease.fromManifest(data.put("apkName", "../$name")) }
+    }
+
     @Test fun usesMonotonicBuildCodeEvenWhenDisplayVersionIsUnchanged() {
         val parsed = AppRelease.parse(release(), manifest())
         assertTrue(parsed.newerThan(40)); assertFalse(parsed.newerThan(41)); assertFalse(parsed.newerThan(42))
