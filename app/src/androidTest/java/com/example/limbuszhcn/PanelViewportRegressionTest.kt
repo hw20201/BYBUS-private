@@ -543,7 +543,9 @@ class PanelViewportRegressionTest {
         compose.onNodeWithText("Google Play 增量更新").assertExists()
         compose.onNodeWithText("检查 Google Play 更新").assertDoesNotExist()
         compose.onNodeWithText("完整下载", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("导入安装包创建副本").performScrollTo().performClick()
+        val importGame = compose.onNodeWithText("导入安装包创建副本").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(PanelHost).screenshot("game-local-import")
+        importGame.performClick()
         compose.runOnIdle { assertEquals(1, imports) }
     }
 

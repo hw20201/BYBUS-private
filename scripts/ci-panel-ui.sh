@@ -85,7 +85,7 @@ if [ -d "$output" ]; then
 fi
 if [ "$result" -ne 0 ]; then exit "$result"; fi
 grep -Fx 'alarm' "$screenshots/stamina-delivery.txt"
-for frame in migration-import translation-start translation-end translation-retry app-update stamina-reminder game-direct-update game-play-update \
+for frame in migration-import translation-start translation-end translation-retry app-update stamina-reminder game-local-import game-play-update \
              header-rest header-drag fade-start fade-first-pixel fade-half fade-full fade-return \
              button-stripe button-clear rows-full glass-contrast glass-face top-blur; do
   test -s "$screenshots/$frame.png" || { echo "Missing panel screenshot: $frame"; exit 1; }
