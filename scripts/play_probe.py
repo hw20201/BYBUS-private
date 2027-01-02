@@ -94,7 +94,7 @@ def find(*targets, scroll=False, limit=10):
         tree = ui()
         if i in [0, 3, limit-1]:
             log_labels(tree)
-        skip = next((s for s in ("跳过开屏动画", "跳过引导") if s in tree), None)
+        skip = next((s for s in ("关闭新手教程", "跳过开屏动画", "跳过引导") if s in tree), None)
         if skip:
             tap(tree, skip)
             continue
@@ -156,13 +156,19 @@ def desktop():
 
 def markers(create=False):
     # Two synthetic markers in VirtualApp's empty game profile. No login or real save data.
-    names = {"files": f"{PROFILE}/files", "resource": f"{PROFILE}/files/UnityCache/Shared"}
     if create:
-        require(sh(f"test -d {PROFILE} && echo yes", check=False) == "yes", "VirtualApp profile absent")
+        if sh(f"test -d {PROFILE} && echo yes", check=False) != "yes":
+            note("VirtualApp profile not created yet; using disposable host files for markers")
+            REPORT["marker_scope"] = "host"
+        else:
+            REPORT["marker_scope"] = "virtual-game"
+    profile = PROFILE if REPORT["marker_scope"] == "virtual-game" else HOME + "/files/probe473"
+    names = {"files": f"{profile}/files", "resource": f"{profile}/files/UnityCache/Shared"}
+    if create:
         uid = sh(f"stat -c %u {HOME}")
         require(uid.isdigit() and int(uid) >= 10000, "No app UID")
-        for subdir in ("files", "files/UnityCache", "files/UnityCache/Shared"):
-            p = f"{PROFILE}/{subdir}"
+        for subdir in ("", "files", "files/UnityCache", "files/UnityCache/Shared"):
+            p = f"{profile}/{subdir}"
             sh(f"if [ ! -d {p} ]; then mkdir {p} && chown {uid}:{uid} {p}; fi")
         for label, path in names.items():
             p = path + "/probe473.bin"
@@ -191,7 +197,7 @@ def update(code):
     open_panel()
     require(state().get("versionCode") == code, "Copy lost after restart")
     for attempt in range(3):
-        tree, name = find("检查 Google Play 更新", limit=7)
+        tree, name = find("检查 Google Play 更新", limit=12)
         shot("02-before-check")
         tap(tree, name)
         deadline = time.monotonic()+145
@@ -309,12 +315,15 @@ def main():
     while time.monotonic() < end:
         if state().get("source") == "independent":
             break
-        if int(end-time.monotonic()) % 20 < 4:
+        if int(end-time.monotonic()) % 16 < 3:
             tree = ui()
             log_labels(tree)
             if any("失败" in t for t in tree) and "从桌面创建副本" in tree:
                 raise RuntimeError("Copy creation failed")
         time.sleep(2)
+    if state().get("source") != "independent":
+        log_labels(ui())
+        raise RuntimeError("No active independent copy after import")
     REPORT["copy_before"] = active(code)
     require(REPORT["copy_before"] == KNOWN[code], "Copy does not match original")
     note("Verified independent copy against all original splits")
