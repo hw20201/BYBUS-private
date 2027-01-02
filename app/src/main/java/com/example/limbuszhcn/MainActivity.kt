@@ -1030,7 +1030,8 @@ private fun shortStack(): String =
         .joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
 
 internal fun Throwable.userMessage(): String {
-    if (this is com.example.limbuszhcn.translation.AiTranslationException) return message.orEmpty()
+    if (this is TranslationPreparationFailure || this is com.example.limbuszhcn.translation.AiTranslationException)
+        return message.orEmpty()
     if (this is IllegalArgumentException && message?.contains("ARM64") == true) return message.orEmpty().take(900)
     val chain = generateSequence(this) { it.cause }.toList()
     return chain.joinToString(separator = "\n") { error ->

@@ -143,12 +143,23 @@ internal class GitHubProjectRepository(
         if (!force && current.issue == null && age != null && age in 0 until 5 * 60_000) return publish(current)
         publish(current.copy(loading = true, issue = null, retryAtMillis = null))
         lastAttempt = elapsed()
-        val response = try { fetch?.invoke() ?: ZeroUpstreamRelease.fetch() } catch (error: Exception) {
+        val response = try { fetch?.invoke() ?: ZeroUpstreamRelease.latest() } catch (error: Exception) {
+            if (error is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) {
+                publish(current)
+                throw error
+            }
             val http = error as? com.example.limbuszhcn.selfupdate.UpdateHttpException
             val failure = error as? ProjectFetchException ?: http?.takeIf { it.retryAfterMillis > 0 }?.let {
                 ProjectFetchException(ProjectIssue.RateLimited, clock() + it.retryAfterMillis)
             }
-            val issue = failure?.issue ?: ProjectIssue.Network
+            val issue = failure?.issue ?: when (error) {
+                is java.io.IOException -> ProjectIssue.Network
+                is com.example.limbuszhcn.selfupdate.UpdateHttpException -> when (error.status) {
+                    401, 403 -> ProjectIssue.Restricted
+                    else -> ProjectIssue.Unavailable
+                }
+                else -> ProjectIssue.InvalidData
+            }
             val retryAt = if (issue == ProjectIssue.RateLimited) {
                 rateLimitAttempts = (rateLimitAttempts + 1).coerceAtMost(7)
                 val backoff = (60_000L shl (rateLimitAttempts - 1)).coerceAtMost(3_600_000L)

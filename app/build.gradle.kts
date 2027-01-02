@@ -112,8 +112,8 @@ android {
         // must also pass ABI, kernel page-size and structural qualification.
         minSdk = 26
         targetSdk = 35
-        versionCode = 474
-        versionName = "v1.8.16-playtest"
+        versionCode = 475
+        versionName = "v1.8.17-playtest"
         buildConfigField("boolean", "PUBLIC_APP_UPDATES", "false")
         buildConfigField("boolean", "CRUISE_AVAILABLE", "false")
         buildConfigField("boolean", "MODS_AVAILABLE", "true")

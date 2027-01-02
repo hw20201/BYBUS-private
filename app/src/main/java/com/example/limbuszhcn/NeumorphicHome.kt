@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +89,8 @@ internal fun NeumorphicHome(
                 enabled = !state.busy && !state.probing && !state.canResumeGame && !state.gameInstallPending && !state.ai.hasPendingTask),
             HomeFeature("tools", "设置与工具", Glyph.Settings, onSettings, update = appUpdateAvailable)
         )
+        val ready = state.launchReady()
+        val statusLabel = state.readiness(ready)
         val launchControl: @Composable (Modifier) -> Unit = { controlModifier ->
             val action = when {
                 state.busy -> "处理中"
@@ -96,65 +99,33 @@ internal fun NeumorphicHome(
                 state.installedVersion == null && state.container != null -> "导入游戏"
                 else -> "启动游戏"
             }
-            val ready = state.launchReady()
-            val statusLabel = state.readiness(ready)
             val press = remember { MutableInteractionSource() }
             val pressed by press.collectIsPressedAsState()
-            val statusPress = remember { MutableInteractionSource() }
-            val statusPressed by statusPress.collectIsPressedAsState()
             val source = PanelMorphSource(action,
                 if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play,
                 if (layout.buttonSize < 112f) 12f else 14f, 18f,
                 launchControl = true, busy = state.busy)
-            val statusSize = (layout.buttonSize * .34f).coerceIn(36f, 44f)
-            val statusSource = PanelMorphSource(statusLabel, Glyph.Info, 0f, 0f, busy = state.busy || state.probing,
-                badgeSize = statusSize, failed = state.failed, ready = ready)
-            val transition = panelMorph.takeIf { morphSourceKey == "status" }
             val launchTransition = panelMorph.takeIf { morphSourceKey == "launch" }
-            SideEffect {
-                transition?.source = statusSource
-                launchTransition?.source = source
-            }
+            SideEffect { launchTransition?.source = source }
             Column(controlModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Box(contentAlignment = Alignment.BottomEnd) {
-                    Box(Modifier.size(layout.buttonSize.dp)
-                        .onGloballyPositioned { onFeatureBounds("launch", it.boundsInRoot()) }
-                        .morphSourceVisibility(launchTransition)
-                        .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
-                        .softRelief(surface, dark, (layout.buttonSize / 2).dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(
-                            if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
-                        .clickable(interactionSource = press, indication = null, role = Role.Button, enabled = !state.busy) {
-                            when {
-                                state.canResumeGame -> onLaunch()
-                                hasUpdate || (state.installedVersion == null && state.container != null) -> onLaunchUpdates()
-                                state.failed && !ready -> onRefresh()
-                                else -> onLaunch()
-                            }
-                        }.semantics { stateDescription = statusLabel },
-                        contentAlignment = Alignment.Center) {
-                        HomeCapsuleContent(source, Modifier.fillMaxSize())
-                    }
-                    Box(Modifier.size(statusSize.dp)
-                        .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
-                        .graphicsLayer { scaleX = if (statusPressed) .94f else 1f; scaleY = scaleX }
-                        .morphSourceVisibility(transition)
-                        .softRelief(surface, dark, (statusSize / 2).dp)
-                        .clip(CircleShape)
-                        .background(statusSource.badgeColor())
-                        .clickable(interactionSource = statusPress, indication = null, role = Role.Button, onClick = onStatus)
-                        .semantics {
-                            contentDescription = when {
-                                state.busy || state.ai.hasPendingTask -> "查看当前任务"
-                                state.failed -> "查看失败原因"
-                                else -> "查看运行状态"
-                            }
-                            stateDescription = statusLabel
-                        },
-                        contentAlignment = Alignment.Center) {
-                        HomeCapsuleContent(statusSource, Modifier.fillMaxSize())
-                    }
+                Box(Modifier.size(layout.buttonSize.dp)
+                    .onGloballyPositioned { onFeatureBounds("launch", it.boundsInRoot()) }
+                    .morphSourceVisibility(launchTransition)
+                    .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
+                    .softRelief(surface, dark, (layout.buttonSize / 2).dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(
+                        if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
+                    .clickable(interactionSource = press, indication = null, role = Role.Button, enabled = !state.busy) {
+                        when {
+                            state.canResumeGame -> onLaunch()
+                            hasUpdate || (state.installedVersion == null && state.container != null) -> onLaunchUpdates()
+                            state.failed && !ready -> onRefresh()
+                            else -> onLaunch()
+                        }
+                    }.semantics { stateDescription = statusLabel },
+                    contentAlignment = Alignment.Center) {
+                    HomeCapsuleContent(source, Modifier.fillMaxSize())
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "有可用的游戏更新" else statusLabel,
@@ -188,7 +159,37 @@ internal fun NeumorphicHome(
                 NeumorphicFeatures(features, surface, dark, layout, Modifier.width(layout.gridWidth.dp), onFeatureBounds, panelMorph, morphSourceKey)
                 Spacer(Modifier.height(layout.sectionGap.dp))
                 Spacer(Modifier.weight(1f))
-                launchControl(Modifier.width(layout.contentWidth.dp))
+                launchControl(Modifier.width(layout.statusTextWidth.dp))
+            }
+        }
+        // Position in the inset-safe window, independently of the centered launch action.
+        val status = PanelMorphSource(statusLabel, Glyph.Info, 0f, 0f,
+            busy = state.busy || state.probing, badgeSize = HomeStatus.Face,
+            failed = state.failed, ready = ready)
+        val transition = panelMorph.takeIf { morphSourceKey == "status" }
+        SideEffect { transition?.source = status }
+        val press = remember { MutableInteractionSource() }
+        val pressed by press.collectIsPressedAsState()
+        Box(Modifier.align(AbsoluteAlignment.BottomRight)
+            .absolutePadding(right = HomeStatus.Margin.dp, bottom = HomeStatus.Margin.dp)
+            .size(HomeStatus.Touch.dp)
+            .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = onStatus)
+            .semantics {
+                contentDescription = when {
+                    state.busy || state.ai.hasPendingTask -> "查看当前任务"
+                    state.failed -> "查看失败原因"
+                    else -> "查看运行状态"
+                }
+                stateDescription = statusLabel
+            }, contentAlignment = Alignment.Center) {
+            // Animate from the visible circle, not its larger touch target.
+            Box(Modifier.size(status.badgeSize.dp)
+                .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
+                .graphicsLayer { scaleX = if (pressed) .94f else 1f; scaleY = scaleX }
+                .morphSourceVisibility(transition)
+                .softRelief(surface, dark, (status.badgeSize / 2).dp)
+                .clip(CircleShape).background(status.badgeColor())) {
+                HomeCapsuleContent(status, Modifier.fillMaxSize())
             }
         }
     }

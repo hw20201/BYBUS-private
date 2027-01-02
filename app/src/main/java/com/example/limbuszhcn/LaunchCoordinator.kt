@@ -353,15 +353,24 @@ internal class LaunchCoordinator private constructor(application: Application) {
             if (!source.isOfficial) {
                 val prepared = translationSources.prepare(source)
                 patch.activateImported(prepared.directory, prepared.manifest, repair)
-            } else if (repair) runCatching { patch.verifyCachedForLaunch(forceRebuild = true) }.getOrElse {
-                if (it is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) throw it
-                patch.installFromGitHub(RELEASE_URL, forceRebuild = true)
-            } else runCatching { patch.installFromGitHub(RELEASE_URL) }.getOrElse { error ->
-                if (error is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) throw error
-                if (!allowCached) throw IllegalStateException("${error.updateFailureLabel()}，本地汉化未更新", error)
-                val cached = runCatching { patch.verifyCachedForLaunch() }
-                cached.getOrNull()?.also { PersistentDiagnosticLog.warn(TAG, "Update unavailable; verified cached translation", error) }
-                    ?: throw IllegalStateException("${error.updateFailureLabel()}；本地汉化未通过完整校验", cached.exceptionOrNull() ?: error)
+            } else {
+                try {
+                    if (repair) patch.verifyCachedForLaunch(forceRebuild = true)
+                    else patch.installFromGitHub(RELEASE_URL)
+                } catch (first: Exception) {
+                    if (first is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) throw first
+                    if (!allowCached) throw TranslationPreparationFailure(first, null)
+                    try {
+                        if (repair) patch.installFromGitHub(RELEASE_URL, forceRebuild = true)
+                        else patch.verifyCachedForLaunch().also {
+                            PersistentDiagnosticLog.warn(TAG, "Update unavailable; verified cached translation", first)
+                        }
+                    } catch (second: Exception) {
+                        if (second is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) throw second
+                        throw if (repair) TranslationPreparationFailure(second, first)
+                            else TranslationPreparationFailure(first, second)
+                    }
+                }
             }
         }
         runCatching { translationSources.pruneUnused() }.onFailure {
@@ -1719,11 +1728,14 @@ internal class LaunchCoordinator private constructor(application: Application) {
             progress(1, "正在校验中文字体")
             com.lody.virtual.helper.compat.LimbusTranslationAssets.prepare(app)
             progress(2, "正在重建汉化文件")
-            val patch = installer(onProgress = { progress(2, it) })
+            val patch = installer(metadata = github::releaseForManualCheck, onProgress = { progress(2, it) })
             val summary = prepareTranslation(patch, repair = true)
             check(summary.liveResourcesReady) { "汉化文件尚未准备完成，请联网后重试" }
-            preparationPreferences.edit().remove("pending").apply()
             val active = patch.activeInstallSummary()
+            check(active != null && active.version == summary.version && active.liveResourcesReady) {
+                "汉化目录未能激活，请重新检查汉化包"
+            }
+            preparationPreferences.edit().remove("pending").apply()
             publish { it.copy(translation = active, resourcePreparation = null) }
             "文件修复完成，回到首页启动游戏即可检查效果。"
         }
@@ -1898,19 +1910,4 @@ private fun PatchInstallSummary.description(): String = when {
     previousIndexPreserved -> "${pendingReason ?: "资源尚未完整"}；继续使用现有汉化"
     startupIndexAvailable -> "启动页索引可用，完整汉化包仍需校验"
     else -> "汉化包尚未准备完成，请重新检查"
-}
-
-private fun Throwable.updateFailureLabel(): String = when (this) {
-    is com.example.limbuszhcn.tracking.ProjectFetchException -> when (issue) {
-        com.example.limbuszhcn.tracking.ProjectIssue.RateLimited -> "GitHub 限流等待中"
-        com.example.limbuszhcn.tracking.ProjectIssue.InvalidData -> "汉化发布信息格式异常"
-        else -> "更新连接失败"
-    }
-    is java.io.InterruptedIOException -> "更新检查超时"
-    is com.example.limbuszhcn.update.TranslationProtocolException -> "汉化发布信息格式异常"
-    is com.example.limbuszhcn.update.DownloadValidationException -> "汉化包校验失败"
-    is com.example.limbuszhcn.update.ArchiveValidationException -> "汉化包内容无效"
-    is java.nio.file.FileSystemException -> "汉化文件读写失败"
-    is java.io.IOException -> "更新连接失败"
-    else -> "汉化更新未完成"
 }

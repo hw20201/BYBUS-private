@@ -5,6 +5,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
 
+internal class MissingTranslationArchive : IllegalStateException("本机还没有下载零协汉化包")
+
 /** Owns downloaded releases and verified persistent cache, independently of activation. */
 internal class TranslationRepository(
     private val root: Path,
@@ -88,6 +90,7 @@ internal class TranslationRepository(
                 lastError = error
             }
         }
+        if (lastError == null && !hasLaunchCandidate()) throw MissingTranslationArchive()
         throw IllegalStateException("没有通过完整校验的本地汉化包，请联网后重试", lastError)
     }
 

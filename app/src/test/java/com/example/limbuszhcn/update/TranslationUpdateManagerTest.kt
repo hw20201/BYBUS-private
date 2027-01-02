@@ -5,6 +5,8 @@ import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.nio.file.Files
@@ -14,6 +16,23 @@ import kotlin.io.path.exists
  * 验证 GitHub Releases 汉化更新、缓存复用和补丁清单解析。
  */
 class TranslationUpdateManagerTest {
+    @Test fun emptyCacheAndDamagedArchiveHaveDifferentRecoveryMessages() {
+        val root = Files.createTempDirectory("translation-offline")
+        val repository = TranslationRepository(root)
+        val missing = assertThrows(MissingTranslationArchive::class.java) {
+            repository.verifiedForLaunch(null)
+        }
+        val cause = com.example.limbuszhcn.tracking.ProjectFetchException(com.example.limbuszhcn.tracking.ProjectIssue.Network)
+        val failure = com.example.limbuszhcn.TranslationPreparationFailure(cause, missing)
+        assertTrue(failure.message!!.contains("还没有下载"))
+        assertSame(cause, failure.cause)
+        Files.write(Files.createDirectories(root.resolve("downloads")).resolve("LimbusLocalize_123.7z"), byteArrayOf(1))
+        val invalid = assertThrows(IllegalStateException::class.java) {
+            repository.verifiedForLaunch(null)
+        }
+        assertFalse(invalid is MissingTranslationArchive)
+    }
+
     @Test
     fun checksLatestReleaseOnEveryLaunchAndKeepsVerifiedFilesAfterNetworkFailure() {
         val root = Files.createTempDirectory("limbus-persistent-update")

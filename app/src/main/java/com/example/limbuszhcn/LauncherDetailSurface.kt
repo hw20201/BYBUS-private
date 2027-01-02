@@ -148,7 +148,9 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                     }, style = if(compact || layout.panelWidth<376) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall)
                 }
                 if (page == "migration") migrationAction.value?.invoke()
-                GuideButton(GuideBook.detail(page), automatic = page != NetworkPartner.PAGE && page != "updates")
+                if (page != "repair") {
+                    GuideButton(GuideBook.detail(page), automatic = page != NetworkPartner.PAGE && page != "updates")
+                }
                 ActionIconButton(Glyph.Close, "关闭面板", requestDismiss)
                 }
             }

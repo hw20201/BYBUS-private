@@ -1,5 +1,12 @@
 package com.example.limbuszhcn
 
+internal object HomeStatus {
+    const val Face = 32f
+    const val Touch = 48f
+    const val Margin = 8f
+    const val Clearance = Touch + Margin
+}
+
 internal data class HomeLayout(
     val columns: Int,
     val sideBySide: Boolean,
@@ -13,6 +20,7 @@ internal data class HomeLayout(
     val gridWidth: Float,
     val cardHeight: Float,
     val buttonSize: Float,
+    val statusTextWidth: Float,
     val statusHeight: Float,
     val statusLines: Int,
     val featureFontSize: Float,
@@ -42,7 +50,9 @@ internal fun homeLayout(width: Float, height: Float, fontScale: Float): HomeLayo
     val desiredButtonSize = if (!sideBySide && height >= 600f) 136f else 112f
     val minimumButtonSize = (24f + 4f + 18f * scale + 16f).coerceAtLeast(96f)
     val sideButtonSize = minOf(desiredButtonSize, (bodyHeight - statusHeight - 6f).coerceAtLeast(1f))
-    val gridWidth = if (sideBySide) (contentWidth - sideButtonSize - 24f - sectionGap).coerceAtLeast(1f) else contentWidth
+    val statusSpace = (HomeStatus.Clearance - (width - contentWidth) / 2f).coerceAtLeast(0f)
+    val statusTextWidth = (contentWidth - 2f * statusSpace).coerceAtLeast(1f)
+    val gridWidth = if (sideBySide) (contentWidth - sideButtonSize - 24f - sectionGap - statusSpace).coerceAtLeast(1f) else contentWidth
     val columns = if (gridWidth >= if (sideBySide) 420f else 552f) 3 else 2
     val rows = 6 / columns
     val cardWidth = (gridWidth - cardGap * (columns - 1)) / columns
@@ -58,6 +68,6 @@ internal fun homeLayout(width: Float, height: Float, fontScale: Float): HomeLayo
     val buttonSize = if (sideBySide) sideButtonSize else minOf(desiredButtonSize,
         (bodyHeight - sectionGap - gridHeight - statusHeight - 6f).coerceAtLeast(1f))
     return HomeLayout(columns, sideBySide, horizontalPadding, verticalPadding, sectionGap, cardGap,
-        headerHeight, contentWidth, bodyHeight, gridWidth, cardHeight, buttonSize, statusHeight, statusLines,
+        headerHeight, contentWidth, bodyHeight, gridWidth, cardHeight, buttonSize, statusTextWidth, statusHeight, statusLines,
         featureFontSize, showSubtitle)
 }
