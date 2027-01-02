@@ -2,10 +2,6 @@
 
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.LocalGuideReview
-
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 
 import androidx.compose.foundation.BorderStroke
@@ -60,11 +56,7 @@ internal object CruiseEgoNames {
 @Composable internal fun CruiseEgoEditor(initial:CruiseBattleOptions,members:List<FormationMember>,onDismiss:()->Unit,onChange:(CruiseBattleOptions)->Unit) {
     val context=LocalContext.current
     var rules by remember{mutableStateOf(initial.egoRules)}
-    val review=LocalGuideReview.current?.topic=="ego"
-    var edited by remember { mutableStateOf(if(review)
-        members.firstOrNull{it.identity>0 && it.egos.any{e->e>0}}?.let{m->
-            CruiseEgoRule(m.identity,m.egos.first{it>0})
-        } else null) }
+    var edited by remember { mutableStateOf<CruiseEgoRule?>(null) }
     var editIndex by remember{mutableIntStateOf(-1)}
     var packs by remember{mutableStateOf(false)}
     var names by remember{mutableStateOf<Map<Int,String>>(emptyMap())}
@@ -77,17 +69,9 @@ internal object CruiseEgoNames {
                 Column(Modifier.widthIn(max=1040.dp).fillMaxSize()) {
                     Box(Modifier.padding(horizontal=20.dp)){CruiseHeader(if(edited==null)"指定 E.G.O" else "E.G.O 规则",{if(edited!=null)edited=null else onDismiss()}){
                         TextButton({val rule=edited;if(rule==null){onChange(initial.copy(egoRules=rules));onDismiss()}
-                            else {rules=if(editIndex<0)rules+rule else rules.toMutableList().apply{set(editIndex,rule)};edited=null}},Modifier.guideTarget(if(edited==null)"完成" else "保存")){Text(if(edited==null)"完成" else "保存")}
+                            else {rules=if(editIndex<0)rules+rule else rules.toMutableList().apply{set(editIndex,rule)};edited=null}},Modifier){Text(if(edited==null)"完成" else "保存")}
                     }}
                     val list=androidx.compose.foundation.lazy.rememberLazyListState()
-                    val step=com.example.limbuszhcn.guideStep("ego")
-                    LaunchedEffect(step,edited!=null){
-                        if(step>=0){
-                            val i=if(edited!=null) {if(step==0)0 else 2}
-                                else list.layoutInfo.totalItemsCount-1
-                            list.scrollToItem(i.coerceAtLeast(0))
-                        }
-                    }
                     LazyColumn(Modifier.weight(1f),state=list,contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         val rule=edited
                         if(rule==null) {
@@ -107,10 +91,10 @@ internal object CruiseEgoNames {
                                     IconButton({rules=rules.filterIndexed{n,_->n!=i}}){CruiseGlyph(CruiseIcon.Trash,C.Muted)}
                                 }
                             }}
-                            item{FilledTonalButton(::start,Modifier.fillMaxWidth().guideTarget("添加规则"),enabled=available.isNotEmpty()&&rules.size<24){Text(if(available.isEmpty())"请先同步或导入完整编队" else "添加规则")}}
+                            item{FilledTonalButton(::start,Modifier.fillMaxWidth(),enabled=available.isNotEmpty()&&rules.size<24){Text(if(available.isEmpty())"请先同步或导入完整编队" else "添加规则")}}
                         } else {
                             item{CruisePanel {
-                                Text("参战人格",Modifier.guideTarget("参战人格"),style=MaterialTheme.typography.titleSmall)
+                                Text("参战人格",Modifier,style=MaterialTheme.typography.titleSmall)
                                 LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {items(available,key={it.identity}){m->
                                     Surface(shape=RoundedCornerShape(16.dp),border=BorderStroke(2.dp,if(m.identity==rule.identity)C.Accent else C.Line)) {
                                         Column(Modifier.width(96.dp).rowPress{edited=rule.copy(identity=m.identity,ego=m.egos.first{it>0})}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -119,7 +103,7 @@ internal object CruiseEgoNames {
                                         }
                                     }
                                 }}
-                                Text("已装备的 E.G.O",Modifier.guideTarget("已装备的 E.G.O"),style=MaterialTheme.typography.titleSmall)
+                                Text("已装备的 E.G.O",Modifier,style=MaterialTheme.typography.titleSmall)
                                 val member=available.firstOrNull{it.identity==rule.identity}
                                 member?.egos?.forEachIndexed{tier,id->if(id>0) {
                                     FilterChip(rule.ego==id,{edited=rule.copy(ego=id)},modifier=Modifier.fillMaxWidth(),label={
@@ -133,7 +117,7 @@ internal object CruiseEgoNames {
                                 }}
                             }}
                             item{CruisePanel {
-                                OutlinedButton({packs=true},Modifier.fillMaxWidth().guideTarget("生效卡包")){Text("生效卡包",Modifier.weight(1f));Text(if(rule.themes.isEmpty())"全部" else "${rule.themes.size} 个")}
+                                OutlinedButton({packs=true},Modifier.fillMaxWidth()){Text("生效卡包",Modifier.weight(1f));Text(if(rule.themes.isEmpty())"全部" else "${rule.themes.size} 个")}
                                 ChoiceChips("战斗类型",CruiseEgoEncounter.entries.map{it.title},rule.encounter.ordinal){edited=rule.copy(encounter=CruiseEgoEncounter.entries[it])}
                                 CountOption("开始回合",rule.fromTurn,1..99,true){edited=rule.copy(fromTurn=it,toTurn=maxOf(it,rule.toTurn))}
                                 CountOption("截止回合",rule.toTurn,rule.fromTurn..99,true){edited=rule.copy(toTurn=it)}
@@ -178,15 +162,15 @@ internal object CruiseEgoNames {
     LaunchedEffect(Unit){runCatching{withContext(Dispatchers.IO){CruiseThemeCatalog.load(context)}}.onSuccess{themes=it}.onFailure{error="无法读取卡包目录"}}
     CruiseFullScreenDialog(onDismiss) {Surface(Modifier.fillMaxSize(),color=C.Background,contentColor=C.Ink) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Box(Modifier.padding(horizontal=20.dp)){CruiseHeader("生效卡包",onDismiss){TextButton({onSave(chosen)},Modifier.guideTarget("完成")){Text("完成")}}}
+            Box(Modifier.padding(horizontal=20.dp)){CruiseHeader("生效卡包",onDismiss){TextButton({onSave(chosen)},Modifier){Text("完成")}}}
             LazyVerticalGrid(GridCells.Adaptive(140.dp),Modifier.weight(1f),contentPadding=PaddingValues(20.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                item(span={GridItemSpan(maxLineSpan)}){OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().guideTarget("搜索卡包"),singleLine=true,placeholder={Text("搜索卡包")})}
-                item(span={GridItemSpan(maxLineSpan)}){FilterChip(chosen.isEmpty(),{chosen=emptySet()},modifier=Modifier.guideTarget("全部卡包"),label={Text("全部卡包")})}
+                item(span={GridItemSpan(maxLineSpan)}){OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("搜索卡包")})}
+                item(span={GridItemSpan(maxLineSpan)}){FilterChip(chosen.isEmpty(),{chosen=emptySet()},modifier=Modifier,label={Text("全部卡包")})}
                 error?.let{item(span={GridItemSpan(maxLineSpan)}){Text(it,color=C.Error)}}
                 items(themes.filter{query.isBlank()||it.name.contains(query,true)||it.english.contains(query,true)},key={it.id}){theme->
                     val selected=theme.id in chosen
                     Surface(shape=RoundedCornerShape(18.dp),color=if(selected)C.AccentSoft else C.Panel,border=BorderStroke(1.dp,if(selected)C.Accent else C.Line)) {
-                        Column(Modifier.then(if(themes.firstOrNull()?.id==theme.id)Modifier.guideTarget("可选卡包")else Modifier).rowPress{chosen=if(selected)chosen-theme.id else chosen+theme.id}.padding(12.dp)) {
+                        Column(Modifier.rowPress{chosen=if(selected)chosen-theme.id else chosen+theme.id}.padding(12.dp)) {
                             CruiseThemePicture(theme,Modifier.fillMaxWidth().height(160.dp))
                             Text(theme.name,Modifier.padding(top=8.dp).basicMarquee(),maxLines=1,style=MaterialTheme.typography.labelLarge)
                         }

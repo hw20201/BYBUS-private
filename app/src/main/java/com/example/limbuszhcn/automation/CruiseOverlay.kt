@@ -527,8 +527,7 @@ internal class CruiseOverlay(private val context:Context) {
                 }
             }
         }
-        val view=if(page!=FloatPage.Bar && page!=FloatPage.Stop && !folded && offer==null)OverlayGuide(context,content) else content
-        present(view,dp(spec.width),dp(spec.height),folded,
+        present(content,dp(spec.width),dp(spec.height),folded,
             !spec.vertical && !spec.stacked && !folded && page==FloatPage.Bar && offer==null,animate)
     }
 
@@ -545,12 +544,6 @@ internal class CruiseOverlay(private val context:Context) {
         label.maxLines=1;label.ellipsize=TextUtils.TruncateAt.END
         draggable(label,name){ }
         bar.addView(label,lp(0,dp(48),1f))
-        when(page){
-            FloatPage.Display->bar.tutorial("game-orientation")
-            FloatPage.Progress->bar.tutorial("run")
-            FloatPage.More->bar.tutorial("background")
-            else->Unit
-        }
         if(allowBack)bar.addView(button("close","收起巡航菜单"){show(FloatPage.Bar)})
         return bar
     }
@@ -564,7 +557,6 @@ internal class CruiseOverlay(private val context:Context) {
         val status=word(if(solo())"战斗领航" else if(active())"本次巡航" else "巡航待命",16f,ink,true)
         draggable(status,"拖动移动悬浮窗"){ }
         header.addView(status,lp(0,dp(48),1f))
-        header.tutorial("floating")
         header.addView(button("close","收起巡航菜单"){show(FloatPage.Bar)})
         parent.addView(header)
         val body=column()
@@ -728,7 +720,6 @@ internal class CruiseOverlay(private val context:Context) {
             val words=LinearLayout(context).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(8),0,0,0)}
             words.addView(text(item.title,13f).apply{scrollWhileRunning(item.state=="current");typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)})
             words.addView(text(item.detail,12f).apply{scrollWhileRunning(item.state=="current");setTextColor(0xFF66756B.toInt());setPadding(0,dp(4),0,0)})
-            if(list.childCount==0)row.tag="tour/首项状态"
             row.addView(words,LinearLayout.LayoutParams(0,-2,1f));list.addView(row,LinearLayout.LayoutParams(-1,dp(56)))
         }
     }

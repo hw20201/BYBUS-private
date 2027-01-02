@@ -46,7 +46,6 @@ class NetworkPartnerTest {
     }
 
     @Test fun copyIsProductScopedAndTheGuideIsSearchable() {
-        assertEquals(NetworkPartner.PAGE,GuideRoutes.panels[NetworkPartner.PAGE])
         assertEquals(NetworkPartner.NAME,GuideBook.find(NetworkPartner.PAGE).title)
         assertTrue(GuideBook.search("网络连接",false,false).any{it.key==NetworkPartner.PAGE})
         assertEquals(3,NetworkPartner.steps.size)

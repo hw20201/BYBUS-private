@@ -240,9 +240,7 @@ class CruiseFloatingTicketTest {
                     await("测试队伍")
                     await("确认开始")
                     capture("review")
-                    touch("新手教程 · 核对巡航")
-                    await("关闭新手教程")
-                    touch("关闭新手教程")
+                    ui { assertNull(find("新手教程 · 核对巡航")) }
                     await("测试队伍")
                     touch("取消")
                     await("开始巡航")
@@ -250,9 +248,7 @@ class CruiseFloatingTicketTest {
                     touch("展开巡航菜单")
                     await("缩小到首页")
                     capture("menu")
-                    touch("新手教程 · 悬浮窗")
-                    await("关闭新手教程")
-                    touch("关闭新手教程")
+                    ui { assertNull(find("新手教程 · 悬浮窗")) }
                     await("缩小到首页")
                     click("游戏画面")
                     await("帧率上限")

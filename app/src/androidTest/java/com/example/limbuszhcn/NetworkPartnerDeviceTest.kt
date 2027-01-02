@@ -27,21 +27,9 @@ import java.net.UnknownHostException
 class NetworkPartnerDeviceTest {
     @get:Rule val ui = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val prefs get()=instrumentation.targetContext.getSharedPreferences("home_experience",0)
-    private var previous:Boolean? = null
     private val clicks=mutableListOf<String>()
     private var resets=0
     private var games=0
-
-    @Before fun noAutoTour() {
-        previous = if (prefs.contains("welcome")) prefs.getBoolean("welcome",true) else null
-        prefs.edit().putBoolean("welcome",false).commit()
-    }
-    @After fun restore() {
-        val edit=prefs.edit()
-        previous?.let {edit.putBoolean("welcome",it)} ?: edit.remove("welcome")
-        edit.commit()
-    }
 
     private fun launch(state:LauncherUiState = LauncherUiState(),night:Boolean=false,scale:Float=1f){
         ui.setContent {
@@ -49,8 +37,7 @@ class NetworkPartnerDeviceTest {
                 LimbusZhCNTheme(darkTheme=night) {
                     LauncherScreen(state,ProjectTrackingState(),AppUpdateState(455,publicChannel=false),visible=true,
                         onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-                        onLaunch={games++},onRefresh={},onUpdate={},onCheckGameUpdate={},
-                        onSelectGameSource={},onOpenGamePage={},onOpenInstallSource={},onImportGame={},onInstallGame={},
+                        onLaunch={games++},onRefresh={},onUpdate={},onInstallGame={},
                         onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
                         onRefreshProject={},onSelectProjectSource={},onOpenLink={clicks.add(it)},onAcknowledgeProblem={resets++})
                 }
@@ -184,7 +171,7 @@ class NetworkPartnerDeviceTest {
                         val page=when(mode){0->"updates";1,2->"project";else->"app-update"}
                         LauncherDetailSurface(layout,page,{}) { showing ->
                             when(showing) {
-                                "updates" -> GameUpdatesPane(LauncherUiState(),{},{},{},{},{},{},{})
+                                "updates" -> GameUpdatesPane(LauncherUiState(),{},{})
                                 "project" -> ProjectDetails(ProjectTrackingState(github=GitHubTrackerState(
                                     issue=if(mode==1)ProjectIssue.Network else ProjectIssue.RateLimited)),{},{},{})
                                 else -> AppUpdatesPane(AppUpdateState(453,networkFailed=true,
@@ -196,7 +183,7 @@ class NetworkPartnerDeviceTest {
             }}
         }
         settle()
-        ui.onNodeWithTag("partner-tip-Download").performScrollTo().performClick()
+        ui.onNodeWithTag("partner-tip-Download").assertDoesNotExist()
         capture("game-update")
         ui.runOnIdle{mode=1}
         settle()
@@ -211,6 +198,6 @@ class NetworkPartnerDeviceTest {
         settle()
         ui.onNodeWithTag("partner-tip-Connection").assertDoesNotExist()
         ui.onNodeWithTag("partner-tip-Download").assertDoesNotExist()
-        assertEquals(3,opened)
+        assertEquals(2,opened)
     }
 }

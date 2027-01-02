@@ -76,8 +76,14 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
         if (!readyToAnimate || panelMorph.sliding) return@LaunchedEffect
         panelMorph.ownsSource = true
         settled = false
+        val fromBadge = (panelMorph.source?.badgeSize ?: 0f) > 0f
+        val stiffness = when {
+            fromBadge -> if (closing) 440f else 300f
+            closing -> 580f
+            else -> 400f
+        }
         presentation.animateTo(if (closing) 0f else 1f,
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = if (closing) 760f else 520f,
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness,
                 visibilityThreshold = .003f),
             initialVelocity = if (closing) panelMorph.exitVelocity else presentation.velocity)
         if (closing) {
@@ -142,7 +148,6 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
                     }, style = if(compact || layout.panelWidth<376) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall)
                 }
                 if (page == "migration") migrationAction.value?.invoke()
-                GuideButton(GuideBook.detail(page), automatic = page != NetworkPartner.PAGE)
                 ActionIconButton(Glyph.Close, "关闭面板", requestDismiss)
                 }
             }
@@ -150,7 +155,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
             // A child page starts at its top; returning restores its parent's scroll and disclosure state.
             Crossfade(page, animationSpec = tween(180), modifier = Modifier.weight(1f).fillMaxWidth()
                 .nestedScroll(bodyDrag), label = "detail page") { active ->
-                CompositionLocalProvider(LocalOverscrollConfiguration provides null,LocalGuideArea provides active,
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null,
                     LocalDetailDismiss provides requestDismiss, LocalMigrationAction provides migrationAction) {
                     pageStates.SaveableStateProvider(active) {
                         val viewport = Modifier.fillMaxSize().background(C.Panel)

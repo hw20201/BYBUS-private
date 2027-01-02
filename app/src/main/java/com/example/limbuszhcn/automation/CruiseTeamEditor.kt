@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -125,9 +123,8 @@ internal class CruiseTeamDraft(val profile:AutomationProfile, private val initia
                     else -> 2
                 }
                 Column(Modifier.fillMaxHeight().widthIn(max=1040.dp).fillMaxWidth()) {
-                    Box(Modifier.padding(horizontal=20.dp)){CruiseHeader(if(draft.creating)"新建队伍" else "队伍配置",::back,
-                        when(draft.page){1->"mirror";2->"team-helm";3->"opening";else->"team-edit"}){
-                        FilledTonalButton(::save,Modifier.guideTarget("保存"),enabled=!busy){Text("保存")}
+                    Box(Modifier.padding(horizontal=20.dp)){CruiseHeader(if(draft.creating)"新建队伍" else "队伍配置",::back){
+                        FilledTonalButton(::save,Modifier,enabled=!busy){Text("保存")}
                     }}
                     Box(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp)) {
                         DeckTabs(listOf("阵容","迷宫","战斗","奖励"),draft.page){draft.page=it}
@@ -152,7 +149,7 @@ internal class CruiseTeamDraft(val profile:AutomationProfile, private val initia
                         item("crew-title"){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Text(if(order.isEmpty())"点头像选人" else "已选 ${order.size} 人",Modifier.weight(1f),
                                 style=MaterialTheme.typography.titleMedium)
-                            TextButton({sorting=true},enabled=!busy && order.size>1){Text("排序",Modifier.guideTarget("排序"))}
+                            TextButton({sorting=true},enabled=!busy && order.size>1){Text("排序",Modifier)}
                             TextButton({order=emptyList()},enabled=!busy && order.isNotEmpty()){Text("重选")}
                         }}
                         (0..11).toList().chunked(columns).forEach {row->item("sinners-${row.first()}") {
@@ -262,7 +259,7 @@ internal class CruiseTeamDraft(val profile:AutomationProfile, private val initia
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ChoiceChips(title:String,choices:List<String>,value:Int,change:(Int)->Unit) {
-    Text(title,modifier=Modifier.guideTarget(title),style=MaterialTheme.typography.labelLarge)
+    Text(title,modifier=Modifier,style=MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){choices.forEachIndexed{i,label->FilterChip(value==i,{change(i)},label={Text(label)})}}
 }
 
@@ -272,18 +269,18 @@ internal class CruiseTeamDraft(val profile:AutomationProfile, private val initia
         Surface(Modifier.fillMaxSize(),color=C.Background,contentColor=C.Ink) {
             Box(Modifier.fillMaxSize().safeDrawingPadding(),contentAlignment=Alignment.TopCenter) {
                 Column(Modifier.widthIn(max=540.dp).fillMaxSize().padding(horizontal=18.dp)) {
-                    CruiseHeader("出战顺序",dismiss){TextButton({save(next)},Modifier.guideTarget("完成")){Text("完成")}}
+                    CruiseHeader("出战顺序",dismiss){TextButton({save(next)},Modifier){Text("完成")}}
                     LazyColumn(Modifier.fillMaxWidth()) {
                         items(next.size,key={next[it]}){index->
                             val name=CruiseSinners.names[next[index]]
-                            Row(Modifier.fillMaxWidth().then(if(index==0)Modifier.guideTarget("队首") else Modifier)
+                            Row(Modifier.fillMaxWidth()
                                 .heightIn(min=60.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text((index+1).toString(),Modifier.width(34.dp),color=C.Accent,style=MaterialTheme.typography.titleMedium)
                                 Text(name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                                 TextButton({next=CruiseLoadouts.move(next,index,index-1)},enabled=index>0,
-                                    modifier=Modifier.semantics{contentDescription="${name}提前"}){Text("提前",Modifier.guideTarget("提前"))}
+                                    modifier=Modifier.semantics{contentDescription="${name}提前"}){Text("提前",Modifier)}
                                 TextButton({next=CruiseLoadouts.move(next,index,index+1)},enabled=index<next.lastIndex,
-                                    modifier=Modifier.then(if(index==0)Modifier.guideTarget("后移首位")else Modifier).semantics{contentDescription="${name}后移"}){Text("后移",Modifier.guideTarget("后移"))}
+                                    modifier=Modifier.semantics{contentDescription="${name}后移"}){Text("后移",Modifier)}
                             }
                             HorizontalDivider(color=C.Line)
                         }

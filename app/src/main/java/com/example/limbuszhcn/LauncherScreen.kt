@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.tracking.ProjectTrackingState
 import com.example.limbuszhcn.tracking.ProjectSource
-import com.example.limbuszhcn.update.GameUpdateSource
 import kotlinx.coroutines.delay
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
@@ -38,11 +37,6 @@ internal fun LauncherScreen(
     onLaunch: () -> Unit,
     onRefresh: () -> Unit,
     onUpdate: () -> Unit,
-    onCheckGameUpdate: () -> Unit,
-    onSelectGameSource: (GameUpdateSource) -> Unit,
-    onOpenGamePage: (String) -> Unit,
-    onOpenInstallSource: () -> Unit,
-    onImportGame: () -> Unit,
     onInstallGame: () -> Unit,
     onCancelGameInstall: () -> Unit,
     onChangeGameMode: (Boolean) -> Unit = {},
@@ -67,7 +61,6 @@ internal fun LauncherScreen(
     dismissSheetsRequest: String? = null,
     onDismissRootImport: () -> Unit = {},
     onContinueRootLaunch: () -> Unit = {},
-    onCheckIndependent: () -> Unit = {},
     onCheckAurora: () -> Unit = {},
     onDownloadIndependent: (GameOffer) -> Unit = {},
     onCancelIndependent: () -> Unit = {},
@@ -192,38 +185,14 @@ internal fun LauncherScreen(
     val homePrefs=remember(context){context.getSharedPreferences("home_experience",android.content.Context.MODE_PRIVATE)}
     // Keep the chosen artwork across a configuration change. Only a fresh launch or
     // an explicit replay selects a new design. The idle state never draws a new lot.
-    val visits=LocalFirstVisits.current
     val fx=rememberSaveable(saver=androidx.compose.runtime.saveable.listSaver<HomeFx,String>(
-        save={listOf(it.style.name,it.silk.name,it.tour.toString())},
+        save={listOf(it.style.name,it.silk.name)},
         restore={saved->HomeFx(homePrefs,::close,BrandStyle.entries.firstOrNull{it.name==saved.getOrNull(0)},
-            Silk.entries.firstOrNull{it.name==saved.getOrNull(1)}).apply{
-                tour=saved.getOrNull(2)?.toIntOrNull()?:-1
-                if(visits!=null)first=tour<0 && !visits.seen(FirstVisits.HOME)
-            }}
-    )){HomeFx(homePrefs,::close).apply{if(visits!=null)first= !visits.seen(FirstVisits.HOME)}}
-    var reviewLesson by rememberSaveable{mutableStateOf<String?>(null)}
+            Silk.entries.firstOrNull{it.name==saved.getOrNull(1)})}
+    )){HomeFx(homePrefs,::close)}
     LaunchedEffect(Unit) {
         if (sheet in setOf("portal", "feedback", "game-orientation")) close()
         parentSheets = parentSheets.filterNot { it in setOf("portal", "feedback", "game-orientation") }
-        fx.tour = -1
-        fx.first = false
-        reviewLesson = null
-    }
-    LaunchedEffect(reviewLesson){
-        fx.teachingTabs=reviewLesson=="quick"
-        fx.teachingTicket=reviewLesson=="game" || reviewLesson=="floating"
-    }
-    val review:(GuideEntry)->Boolean={entry->
-        val key=entry.key
-        when {
-            key in setOf("home","quick","game","floating") -> false
-            key in GuideRoutes.panels -> {
-                val target=GuideRoutes.panels.getValue(key)
-                if(target!=sheet)openChild(target)
-                reviewLesson=key;true
-            }
-            else->false
-        }
     }
     val launchWhenReady=rememberTicketLaunch(fx,state,onLaunch,onTicketReturn)
     var queueLaunch by remember { mutableStateOf(false) }
@@ -264,24 +233,18 @@ internal fun LauncherScreen(
     val previewFailure=homeGame?.displayProblem
     val warning=if(!visible || state.busy || state.importReview!=null || state.aiUpstreamOffer!=null ||
         state.aiCancelPrompt!=null || state.rootImportOffer || state.gameInstallConfirmation!=null ||
-        state.gameInstallReview!=null || confirmation!=null || confirmZeroSource || reviewLesson!=null)null
+        state.gameInstallReview!=null || confirmation!=null || confirmZeroSource)null
         else currentFailure ?: previewFailure
-    val guideAllowed=warning==null && homeGame==null && sheet==null && !state.busy && !fx.locked && !state.rootImportOffer && state.importReview==null &&
-        state.aiCancelPrompt==null && state.aiUpstreamOffer==null && confirmation==null && !confirmZeroSource
-    if(guideAllowed && visible && fx.tour>=0 && visits!=null){
-        SideEffect { visits.mark(FirstVisits.HOME); fx.first=false }
-    }
     LaunchedEffect(homeGame,homeGame?.split) {
         if(homeGame!=null) {
-            fx.tour= -1
             fx.clock.snapTo(fx.style.duration.toFloat())
             homeGame.reveal(fx.style!=BrandStyle.Still)
         }
     }
-    val visitsAllowed=visible && warning==null && reviewLesson==null && fx.tour<0 &&
+    val visitsAllowed=visible && warning==null &&
         !fx.locked && !state.busy && !state.rootImportOffer && state.importReview==null &&
         state.aiCancelPrompt==null && state.aiUpstreamOffer==null && confirmation==null && !confirmZeroSource
-    CompositionLocalProvider(LocalHomeFx provides fx,LocalLessonRoute provides review,
+    CompositionLocalProvider(LocalHomeFx provides fx,
         LocalVisitVisible provides visitsAllowed, LocalPartnerPage provides ::openPartner) {
     Surface(Modifier.fillMaxSize(), color=C.Background) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -347,7 +310,7 @@ internal fun LauncherScreen(
                 } else if (active == "game-font") {
                     GameFontPane()
                 } else if (active == "repair") {
-                    RepairPane(state, { confirmation = ConfirmedOperation.Repair }, onExport)
+                    RepairPane(state, onRepair, onExport)
                 } else if (active == "clear-data") {
                     ClearDataPane(state) { confirmation = ConfirmedOperation.ClearResources }
                 } else if (active == "google") {
@@ -372,9 +335,8 @@ internal fun LauncherScreen(
                         }
                     }
                 } else if (active == "updates") {
-                    GameUpdatesPane(state, onCheckGameUpdate, onSelectGameSource, onOpenGamePage,
-                        onOpenInstallSource, onImportGame, onInstallGame, onCancelGameInstall, onChangeGameMode, onImportPrivate,
-                        onCheckIndependent, onDownloadIndependent, onCancelIndependent, onRemoveIndependent, onCheckAurora)
+                    GameUpdatesPane(state, onInstallGame, onCancelGameInstall, onChangeGameMode, onImportPrivate,
+                        onDownloadIndependent, onCancelIndependent, onRemoveIndependent, onCheckAurora)
                 } else if (active == "app-update") {
                     AppUpdatesPane(appUpdateState, onCheckAppUpdate, onOpenAppRelease, onAutomaticAppUpdates)
                 } else if (active == "translation") {
@@ -425,7 +387,7 @@ internal fun LauncherScreen(
                 },
                 onLaunch = startTicket,
                 onRefresh = onRefresh,
-                onLaunchUpdates = { open("updates"); rootPanelSource = "status" },
+                onLaunchUpdates = { open("updates"); rootPanelSource = "launch" },
                 onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->
@@ -451,14 +413,6 @@ internal fun LauncherScreen(
                                 }
                             }
                         }, footer = footer, content = body)
-                }
-            }
-            reviewLesson?.let{lesson->
-                if(visible) {
-                    val prep=GuideRoutes.beforeLaunch(lesson)
-                    if(prep!=null && homeGame==null) {
-                        if(fx.home)FeatureTour(GuideBook.find(lesson).copy(steps=prep),ticket=true){reviewLesson=null}
-                    } else LauncherReview(lesson){reviewLesson=null}
                 }
             }
         }
@@ -511,7 +465,7 @@ internal fun LauncherScreen(
         confirmZeroSource = false
         translationActions.select("zero")
     }
-    if (state.rootImportOffer) BybusDialog(guide="resource-preparation", onDismissRequest = onDismissRootImport,
+    if (state.rootImportOffer) BybusDialog(onDismissRequest = onDismissRootImport,
         title = { Text("可以导入原版资源") },
         text = { Text("检测到 Root 环境。若原版已下载资源，可到「数据迁移」授权导入，减少重复下载。此提醒只显示一次。") },
         confirmButton = { TextButton(enabled = !state.busy, onClick = {
@@ -523,7 +477,6 @@ internal fun LauncherScreen(
         OperationConfirmation(operation, enabled = !state.busy, onDismiss = { confirmation = null }) {
             confirmation = null
             if (!state.busy) when (operation) {
-                ConfirmedOperation.Repair -> onRepair()
                 ConfirmedOperation.ClearResources -> onClearGameResources()
                 ConfirmedOperation.Translation -> onUpdate()
                 else -> Unit
@@ -537,7 +490,7 @@ internal fun LauncherScreen(
 @Composable
 private fun TicketReadiness(fx:HomeFx,visible:Boolean,homeGame:HomeGame?) {
     val pendingRail=com.example.limbuszhcn.automation.LocalPendingCruise.current ?: return
-    val ticketReady=PassModel.canPresentPending(fx.paperAtRest,fx.tour>=0,fx.first && fx.home,fx.locked)
+    val ticketReady=PassModel.canPresentPending(fx.paperAtRest,fx.locked)
     LaunchedEffect(pendingRail,fx.replay,ticketReady,visible,homeGame) {
         pendingRail.ticketReady=false
         if(!visible || !ticketReady || homeGame!=null)return@LaunchedEffect

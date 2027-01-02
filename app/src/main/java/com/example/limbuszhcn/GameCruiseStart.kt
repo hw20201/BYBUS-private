@@ -76,7 +76,7 @@ import org.json.JSONObject
         if(!enabled&&!settings.acknowledged)risk=true
         else { if(!enabled)settings.enabled=true;prepare() }
     }
-    val action=modifier.guideTarget("开始巡航")
+    val action=modifier
     if(control!=null)control(action,ready&&!busy&&pending==null,busy,click)
     else DriveAction(action,"开始巡航",CruiseIcon.Start,ready&&!busy&&pending==null,
         tap=click,compact=compact,busy=busy)
@@ -100,7 +100,7 @@ import org.json.JSONObject
           onLimit={review=item.copy(request=req.withSettlementLimit(it))},replacesSolo=req.replacesSolo)
     }
     error?.let{message->
-        BybusDialog(guide="start",onDismissRequest={error=null},title={Text("启动前检查")},text={Text(message)},
+        BybusDialog(onDismissRequest={error=null},title={Text("启动前检查")},text={Text(message)},
             confirmButton={Button({error=null;openTasks()}){Text("任务设置")}},
             dismissButton={TextButton({error=null}){Text("取消")}})
     }

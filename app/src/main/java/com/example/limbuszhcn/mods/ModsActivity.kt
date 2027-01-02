@@ -65,7 +65,7 @@ internal fun changeExtension(context:android.content.Context, gate:ExtensionGate
 @Composable private fun ExtensionSwitch(gate:ExtensionGate, busy:Boolean=false,compact:Boolean=false) {
     ExtensionControl(gate) { checked, change ->
         Switch(checked=checked,enabled=!busy,onCheckedChange=change,
-            modifier=Modifier.padding(end=if(compact)0.dp else 16.dp).guideTarget(if(gate==ExtensionGate.MODS)"Mod 总开关" else "音乐总开关")
+            modifier=Modifier.padding(end=if(compact)0.dp else 16.dp)
                 .semantics { contentDescription=gate.label+"开关" })
     }
 }
@@ -113,7 +113,7 @@ class ModsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            LimbusZhCNTheme(firstVisits=true) { Box(Modifier.fillMaxSize()) {
+            LimbusZhCNTheme { Box(Modifier.fillMaxSize()) {
                     ModWorkspace(intent.getBooleanExtra("music",false),close=::finish)
                     com.example.limbuszhcn.automation.CruiseShelfHost()
                 } }
@@ -290,8 +290,8 @@ private class ModWorkspaceController(private val host:ComponentActivity) {
                     val importFile={picker.launch(arrayOf("*/*"))}
                     Column(Modifier.widthIn(max=if(quick&&!wide)680.dp else 1120.dp).fillMaxSize().padding(horizontal=gutter)
                         .quickPageBoundary(pager,quick && front && !busy)) {
-                        if(!quick)CruiseHeader(if(embedded)"Mod 与音乐" else "Mod 与背景音乐",close,if(showMusic)"music" else "mods",autoGuide=front && !pager.isScrollInProgress) {
-                            if (!showMusic && modsOn) FilledTonalButton(onClick=importFile,modifier=Modifier.guideTarget("导入 Mod"),enabled=!busy) {
+                        if(!quick)CruiseHeader(if(embedded)"Mod 与音乐" else "Mod 与背景音乐",close) {
+                            if (!showMusic && modsOn) FilledTonalButton(onClick=importFile,modifier=Modifier,enabled=!busy) {
                                 LauncherGlyph(Glyph.Import,C.Accent,Modifier.size(18.dp))
                                 Spacer(Modifier.width(7.dp));Text("导入")
                             }
@@ -304,7 +304,7 @@ private class ModWorkspaceController(private val host:ComponentActivity) {
                         val gate=if(showMusic)ExtensionGate.MUSIC else ExtensionGate.MODS
                         val enabled=if(showMusic)musicOn else modsOn
                         if(quick) {
-                            QuickModHeader(showMusic,!showMusic && modsOn,busy,front && !pager.isScrollInProgress,importFile){
+                            QuickModHeader(showMusic,!showMusic && modsOn,busy,importFile){
                                 ExtensionSwitch(gate,busy,compact=true)
                             }
                         } else Row(Modifier.fillMaxWidth().padding(top=if(embedded)0.dp else 12.dp),
@@ -312,10 +312,6 @@ private class ModWorkspaceController(private val host:ComponentActivity) {
                             Text(gate.label+if(enabled)"已启用" else "已关闭",Modifier.weight(1f),
                                 style=MaterialTheme.typography.titleMedium,color=C.Ink)
                             ExtensionSwitch(gate,busy)
-                        }
-                        val musicStep=com.example.limbuszhcn.guideStep("music")
-                        LaunchedEffect(musicStep){
-                            if(musicStep>=0 && showMusic && musicOn)musicGridState.scrollToItem(if(musicStep==2)1 else 0)
                         }
                         HorizontalPager(
                             state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -391,7 +387,7 @@ private class ModWorkspaceController(private val host:ComponentActivity) {
                                                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                                     TextButton(enabled=!busy,onClick={packages.find{it.id==issue.packageId}?.let { p ->
                                                         diagnosis=null; work("重新检查 Mod 兼容性") {checkCandidate(p)}
-                                                    }}) { Text("重新检测",Modifier.guideTarget("重新检测")) }
+                                                    }}) { Text("重新检测",Modifier) }
                                                     packages.find { it.id == issue.packageId }?.let { original ->
                                                         ModCompatibleCopy.option(original)?.let { label ->
                                                             TextButton(enabled = !busy, onClick = {
@@ -422,7 +418,7 @@ private class ModWorkspaceController(private val host:ComponentActivity) {
                                                             style=MaterialTheme.typography.bodyMedium,color=C.Muted)
                                                     }
                                                 }
-                                                Button(onClick=importFile,enabled=!busy){Text("导入 Mod",Modifier.guideTarget("导入 Mod"))}
+                                                Button(onClick=importFile,enabled=!busy){Text("导入 Mod",Modifier)}
                                             }
                                         }
                                         if(category!=ModCategory.Fonts && conflicts.isNotEmpty()) item(key="conflicts",span={GridItemSpan(maxLineSpan)}) {

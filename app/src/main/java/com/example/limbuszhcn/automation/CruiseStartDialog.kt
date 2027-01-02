@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -19,11 +17,11 @@ import org.json.JSONObject
     inventory: JSONObject?, dismiss: () -> Unit, start: (Boolean) -> Unit,
     openingWarning:String?=null, settlementLimit:Int=0,onLimit:((Int)->Unit)?=null,replacesSolo:Boolean=false,editTasks:(()->Unit)?=null) {
     var exit by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    BybusDialog(guide="start", onDismissRequest = dismiss,
+    BybusDialog(onDismissRequest = dismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CruiseIconTile(CruiseIcon.Compass)
-                Text("核对巡航任务",Modifier.guideTarget("核对巡航任务"), style = MaterialTheme.typography.titleMedium)
+                Text("核对巡航任务",Modifier, style = MaterialTheme.typography.titleMedium)
             }
         }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -78,7 +76,7 @@ import org.json.JSONObject
                 }
                 if (review.isNotEmpty()) {
                     HorizontalDivider(color = C.Line)
-                    Column(Modifier.guideTarget("资源预算"),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier,verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         review.forEach { line ->
                             if(line.value!=null)ResourceRow(line.label,line.value,line.warning)
                             else Text(line.label,style=MaterialTheme.typography.bodySmall,
@@ -93,7 +91,7 @@ import org.json.JSONObject
                 }
             }
         }, confirmButton = {
-            Button({start(exit)}, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text("确认开始",Modifier.guideTarget("确认开始")) }
+            Button({start(exit)}, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text("确认开始",Modifier) }
         }, dismissButton = {
             TextButton(dismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text("取消") }
         })

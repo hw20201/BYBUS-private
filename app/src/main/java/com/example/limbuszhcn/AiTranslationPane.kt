@@ -66,8 +66,6 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
     var cancelTask by remember { mutableStateOf(false) }
     LaunchedEffect(state.aiCancelPrompt) { if (state.aiCancelPrompt != null) cancelTask = false }
     var showConfiguration by remember { mutableStateOf(false) }
-    val reviewingConnection=guideStep("ai-key")>=0 || guideStep("ai-translation")>=0
-    val reviewingOptions=reviewingConnection || guideStep("ai-price")>=0
     var clear by remember { mutableStateOf<AiKeyChoice?>(null) }
     var undo by remember { mutableStateOf<com.example.limbuszhcn.translation.AiUndoPoint?>(null) }
     var prompt by remember(ai.config.prompt) { mutableStateOf(ai.config.prompt) }
@@ -113,7 +111,7 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
             }
             if (!showConfiguration) AiSettingsFeedback(ai, config(), key)
         }
-        if (!pending || showConfiguration || reviewingOptions) {
+        if (!pending || showConfiguration) {
         if (requestedEntries != null) DetailCard {
             Text("${requestedEntries.report.name} · ${requestedEntries.report.language.displayName}", style = MaterialTheme.typography.titleSmall)
             Text("已选 ${requestedEntries.count} 条，本次最多 ${minOf(limit, requestedEntries.count)} 条", style = MaterialTheme.typography.bodyMedium)
@@ -135,13 +133,13 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
                 }
                 TextButton({finishEditing();connectionOpen=!connectionOpen}){Text(if(connectionOpen)"收起" else "展开")}
             }
-            if(connectionOpen || reviewingConnection) {
+            if(connectionOpen) {
                 AiField("服务地址", endpoint, { if (it.length <= 2048) endpoint = it }, "https://api.openai.com/v1",
                     enabled, type = KeyboardType.Uri)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("API Key", color = C.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        if (ai.keys.isNotEmpty()) TextButton({ finishEditing(); selectingKey = true }, modifier=Modifier.guideTarget("切换密钥"),enabled = enabled,
+                        if (ai.keys.isNotEmpty()) TextButton({ finishEditing(); selectingKey = true }, modifier=Modifier,enabled = enabled,
                             contentPadding = PaddingValues(horizontal = 8.dp)) {
                             Text("切换密钥（${ai.keys.size}）", style = MaterialTheme.typography.labelMedium)
                         }
@@ -154,14 +152,14 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
                         trailing = if (key.isNotEmpty()) ({ TextButton({ reveal = !reveal }) { Text(if (reveal) "隐藏" else "显示") } }) else null)
                     if (key.isNotBlank()) {
                         FilledTonalButton({ finishEditing(); reveal = false; namingKey = true },
-                            enabled = enabled, modifier = Modifier.align(Alignment.End)) { Text("保存密钥",Modifier.guideTarget("保存密钥")) }
+                            enabled = enabled, modifier = Modifier.align(Alignment.End)) { Text("保存密钥",Modifier) }
                     }
                 }
                 HorizontalDivider(color = C.Line)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("模型", color = C.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        TextButton({ finishEditing(); actions.loadModels(endpoint.trim(), key) }, modifier=Modifier.guideTarget("获取模型"),
+                        TextButton({ finishEditing(); actions.loadModels(endpoint.trim(), key) }, modifier=Modifier,
                             enabled = enabled && !ai.models.loading && endpoint.isNotBlank(), contentPadding = PaddingValues(horizontal = 8.dp)) {
                             if (ai.models.loading) LauncherSpinner(Modifier.size(16.dp), strokeWidth = 1.6.dp)
                             else LauncherGlyph(Glyph.Refresh, LocalContentColor.current, Modifier.size(16.dp))
@@ -207,7 +205,7 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
                     FilledTonalButton({ finishEditing(); reveal = false; actions.saveAi(config(), key, false) },
                         enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("保存设置") }
                     TextButton({ finishEditing(); reveal = false; actions.saveAi(config(), key, true) },
-                        enabled = enabled && hasCredential, modifier = Modifier.weight(1f).guideTarget("测试翻译").heightIn(min = 48.dp)) { Text(if (ai.settingsBusy) "处理中" else "测试翻译") }
+                        enabled = enabled && hasCredential, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (ai.settingsBusy) "处理中" else "测试翻译") }
                 }
                 AiSettingsFeedback(ai, config(), key)
             }
@@ -263,14 +261,14 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
         if (!pending) {
             if (!missing && requestedEntries == null) {
                 Button({ finishEditing(); onEntries(null) }, enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().guideTarget("翻译范围").heightIn(min = 48.dp)) { Text("读取原文并选择范围") }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("读取原文并选择范围") }
             } else if (requestedEntries == null && (!state.coverage.current || state.coverage.report?.entryIndex == null)) {
                 FilledTonalButton({ finishEditing(); actions.inspectCoverage() }, enabled = enabled && state.canInspectCoverage,
-                    modifier = Modifier.fillMaxWidth().guideTarget("翻译范围").heightIn(min = 48.dp)) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(if (state.coverage.loading) "正在检查汉化覆盖" else "先检查汉化覆盖")
                 }
             } else Button({ finishEditing(); confirm = true }, enabled = enabled && hasCredential && coverageReady,
-                modifier = Modifier.fillMaxWidth().guideTarget("开始翻译").heightIn(min = 48.dp)) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(when {
                     coverageReady -> "生成并使用"
                     !missing && !state.coverage.independentReady -> "暂时无法读取独立翻译进度"
@@ -310,15 +308,15 @@ internal fun AiTranslationPane(state: LauncherUiState, actions: TranslationActio
     }
     if (cancelTask) AiTaskCancelDialog({ cancelTask = false }, { cancelTask = false; actions.cancelAi() },
         ai.task?.phase != com.example.limbuszhcn.translation.AiTaskPhase.Applying)
-    if (confirm) BybusDialog(guide="ai-translation", onDismissRequest = { confirm = false }, title = { Text("开始 AI 翻译？") },
+    if (confirm) BybusDialog(onDismissRequest = { confirm = false }, title = { Text("开始 AI 翻译？") },
         text = { val count = requestedEntries?.count ?: coverageRequest?.count ?: 0
             Text("${if (requestedEntries != null) "所选文本" else if (missing) scope.label else "尚未完成的可译文本"}共 $count 条，本次最多 ${minOf(limit, count)} 条。将关闭游戏，使用你的 API 翻译并计费。${if (requestedEntries != null) "仅翻译所选条目，其余译文保留。" else "已完成的译文保留。"}") },
         confirmButton = { TextButton({ confirm = false; reveal = false
             if (requestedEntries != null) actions.generateEntries(config(), key, requestedEntries)
             else coverageRequest?.let { actions.generateCoverage(config(), key, it) }
-        }, enabled = enabled && coverageReady) { Text("开始翻译",Modifier.guideTarget("开始翻译")) } },
+        }, enabled = enabled && coverageReady) { Text("开始翻译",Modifier) } },
         dismissButton = { TextButton({ confirm = false }) { Text("取消") } })
-    if (namingKey) BybusDialog(guide="ai-key", onDismissRequest = { namingKey = false }, title = { Text("保存密钥",Modifier.guideTarget("保存密钥")) },
+    if (namingKey) BybusDialog(onDismissRequest = { namingKey = false }, title = { Text("保存密钥",Modifier) },
         text = { AiField("密钥名称", newKeyName, { if (it.length <= 48) newKeyName = it },
             "可选，例如「个人账号」", enabled, KeyboardType.Text) },
         confirmButton = { TextButton({ namingKey = false; actions.saveKey(endpoint, model, key, newKeyName) },
@@ -480,7 +478,7 @@ private fun AiInput(value: String, onValue: (String) -> Unit, description: Strin
     val outline by animateColorAsState(if (focused) C.Accent else C.Line.copy(alpha = .6f), tween(140), label = "AI input focus")
     val shape = RoundedCornerShape(14.dp)
     val focus = LocalFocusManager.current
-    OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth().guideTarget(description).semantics { contentDescription = description },
+    OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
         placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
         enabled = enabled, shape = shape, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium,
         visualTransformation = transformation, interactionSource = interactions, trailingIcon = trailing,

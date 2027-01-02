@@ -88,8 +88,8 @@ private fun Modifier.pullTools(open: State<() -> Unit>, scroll: ScrollState? = n
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReturnToTicket(fx:HomeFx,pager:androidx.compose.foundation.pager.PagerState) {
-    LaunchedEffect(fx.replay,fx.startGuide) {
-        if((fx.replay>0 || fx.startGuide>0) &&
+    LaunchedEffect(fx.replay) {
+        if((fx.replay>0) &&
             (pager.currentPage!=0 || pager.currentPageOffsetFraction!=0f || pager.isScrollInProgress))
             pager.scrollToPage(0)
     }
@@ -120,7 +120,7 @@ internal fun ColumnScope.LauncherPager(
         val scope = rememberCoroutineScope()
         val rail=remember(fx){RailMotion()}
         val tabScroll=rememberScrollState()
-        rail.Run(fx,blocked || picking || fx.teachingTabs,pager.isScrollInProgress || tabScroll.isScrollInProgress)
+        rail.Run(fx,blocked || picking,pager.isScrollInProgress || tabScroll.isScrollInProgress)
         fun selectPage(index:Int) {
             rail.wake()
             if(index in pages.indices && !blocked && !picking)scope.launch {
@@ -149,7 +149,6 @@ internal fun ColumnScope.LauncherPager(
                 pager.scrollToPage(0)
             }
         }
-        LaunchedEffect(fx.teachingTicket){if(fx.teachingTicket)pager.scrollToPage(0)}
         ReturnToTicket(fx,pager)
         BackHandler(!blocked && !picking && pager.currentPage != 0) {
             scope.launch { pager.animateScrollToPage(0) }
@@ -168,7 +167,7 @@ internal fun ColumnScope.LauncherPager(
         CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides artwork) {
             Box(Modifier.fillMaxWidth().heightIn(min=56.dp),contentAlignment=Alignment.Center) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).spot("mark").craftPress(PressKind.Icon).clip(CircleShape)
+                    Box(Modifier.size(30.dp).craftPress(PressKind.Icon).clip(CircleShape)
                         .clickable(remember {androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,
                             role=Role.Button,onClickLabel="重播开屏动画",onClick={rail.wake();fx.preview()})
                         .semantics{contentDescription="归途巴士 标志"}) {
@@ -201,7 +200,7 @@ internal fun ColumnScope.LauncherPager(
                 // The ticket still exists for the whole peel and return. Keep
                 // its density fixed when the player attaches underneath it.
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides artwork,
-                    LocalVisitScope provides "player", LocalVisitVisible provides (LocalVisitVisible.current &&
+                    LocalVisitVisible provides (LocalVisitVisible.current &&
                         pager.settledPage==index && !pager.isScrollInProgress && !blocked && !picking)) {
                     val pane=if(game==null)Modifier.pullTools(tools,homeScroll) else Modifier
                     BoxWithConstraints(Modifier.fillMaxSize().then(pane),content=home)
@@ -237,7 +236,6 @@ internal fun ColumnScope.LauncherPager(
                     // real transfer form with inert actions until it takes focus.
                     CompositionLocalProvider(LocalQuickEdge provides if(front)go else null,
                         LocalStripOwner provides remember { StripOwner() },
-                        LocalVisitScope provides "quick",
                         LocalVisitVisible provides (LocalVisitVisible.current && front && !pager.isScrollInProgress),
                         LocalQuickWorkspace provides (page!=LauncherPage.Cruise)) {
                         when {
@@ -259,7 +257,7 @@ internal fun ColumnScope.LauncherPager(
                 var entered by remember { mutableStateOf(false) }
                 LaunchedEffect(settled){if(settled)entered=true}
                 if(arriving || entered || page in listOf(LauncherPage.Translation,LauncherPage.Orientation,LauncherPage.Google))
-                CompositionLocalProvider(LocalQuickWorkspace provides true, LocalVisitScope provides "quick",
+                CompositionLocalProvider(LocalQuickWorkspace provides true,
                     LocalVisitVisible provides (LocalVisitVisible.current && pager.settledPage==index &&
                         !pager.isScrollInProgress && !blocked && !picking)) {
                     BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
@@ -271,7 +269,7 @@ internal fun ColumnScope.LauncherPager(
                         Column(Modifier.weight(1f).widthIn(max = pageWidth).fillMaxWidth()
                             .verticalScroll(rememberScrollState()).padding(vertical=10.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WorkspaceTitle(page.icon,page.label,guide=GuideBook.quick(page))
+                            WorkspaceTitle(page.icon,page.label)
                             pageBody(if(page==LauncherPage.Google)"game-accounts" else page.id)
                             if(short)footer(page.id)
                         }
@@ -286,7 +284,7 @@ internal fun ColumnScope.LauncherPager(
               }
             }
         Box(railFrame.fillMaxWidth().height(48.dp).pullTools(tools),contentAlignment=Alignment.Center) {
-            TextButton(guide,Modifier.spot("guide").craftPress(PressKind.Chip,shape=CircleShape)) {
+            TextButton(guide,Modifier.craftPress(PressKind.Chip,shape=CircleShape)) {
                 Text("使用说明",color=C.Muted,style=MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.width(6.dp))
                 LauncherGlyph(Glyph.Chevron,C.Muted,Modifier.size(12.dp))
@@ -304,7 +302,7 @@ internal fun ColumnScope.LauncherPager(
 @Composable
 private fun BoxScope.RailWakeTarget(rail:RailMotion,step:(Int)->Unit) {
     val go by rememberUpdatedState(step)
-    Box(Modifier.matchParentSize().guideTarget("展开快速页面").semantics { contentDescription="展开快速页面" }
+    Box(Modifier.matchParentSize().semantics { contentDescription="展开快速页面" }
         .pointerInput(rail) {
             var moved=false
             detectHorizontalDragGestures(onDragStart={moved=false}) { change, dx ->
@@ -335,7 +333,7 @@ private fun PageRail(pages: List<LauncherPage>, selected: Int, position: () -> F
     val thumb=if(dark)Color(0xff3c493f) else Color.White
     // Content keeps its measured size, scroll position and tab geometry through the fold.
     // Only the empty sheet contracts. The label and the original ink stay undistorted.
-    Box(Modifier.spot("rail").guideTarget("快速页面").then(if(motion.dismissesOnly)Modifier.clearAndSetSemantics{} else Modifier),
+    Box(Modifier.then(if(motion.dismissesOnly)Modifier.clearAndSetSemantics{} else Modifier),
         contentAlignment=Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer {
             val t=motion.amount()
@@ -392,7 +390,7 @@ private fun PageRail(pages: List<LauncherPage>, selected: Int, position: () -> F
                 },horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically) {
                 pages.forEachIndexed { i,page->
                     val color by animateColorAsState(if(i==selected)accent else C.Muted,tween(140),label="page color")
-                    Box(Modifier.width(with(density){width.toDp()}).guideTarget(page.title).testTag("rail-"+page.id)
+                    Box(Modifier.width(with(density){width.toDp()}).testTag("rail-"+page.id)
                         .onGloballyPositioned {if(selected==i)motion.select(it)}
                         .graphicsLayer {
                             val pull=1f-RailMotion.tabs(motion.amount())
@@ -411,7 +409,7 @@ private fun PageRail(pages: List<LauncherPage>, selected: Int, position: () -> F
             Spacer(Modifier.width(4.dp))
             Box(Modifier.size(1.dp,16.dp).background(C.Line))
             Spacer(Modifier.width(3.dp))
-            Box(Modifier.size(30.dp).guideTarget("自选快速页面").craftPress(PressKind.Add).clip(CircleShape)
+            Box(Modifier.size(30.dp).craftPress(PressKind.Add).clip(CircleShape)
                 .clickable(role=Role.Button,onClick=add).semantics{contentDescription="自选快速页面"},
                 contentAlignment=Alignment.Center) {
                 Canvas(Modifier.size(16.dp)) {
@@ -429,8 +427,8 @@ private fun PagePicker(choices: List<LauncherPage>, pages: List<LauncherPage>, c
                        apply: (List<LauncherPage>) -> Unit) {
     var selection by rememberSaveable { mutableStateOf(LauncherPage.encode(pages)) }
     val draft = LauncherPage.restore(selection, choices)
-    BybusDialog(guide="quick", onDismissRequest = cancel, title = { Text("快速页面",Modifier.guideTarget("快速页面")) },
-        confirmButton = { Button({ apply(draft) }, Modifier.fillMaxWidth().guideTarget("确认快速页")) { Text("完成") } },
+    BybusDialog(onDismissRequest = cancel, title = { Text("快速页面",Modifier) },
+        confirmButton = { Button({ apply(draft) }, Modifier.fillMaxWidth()) { Text("完成") } },
         dismissButton = { TextButton(cancel, Modifier.fillMaxWidth()) { Text("取消") } },
         text = {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -442,7 +440,7 @@ private fun PagePicker(choices: List<LauncherPage>, pages: List<LauncherPage>, c
                                 val on = page in draft
                                 val color = if (on) C.Accent else C.Muted
                                 val shape = RoundedCornerShape(16.dp)
-                                Column(Modifier.weight(1f).fillMaxHeight().guideTarget("添加"+page.id).craftPress(PressKind.Chip,shape=shape)
+                                Column(Modifier.weight(1f).fillMaxHeight().craftPress(PressKind.Chip,shape=shape)
                                     .background(if (on) C.AccentSoft else C.Panel)
                                     .border(1.dp, if (on) C.Accent else C.Line, shape)
                                     .toggleable(on, role = Role.Checkbox) {

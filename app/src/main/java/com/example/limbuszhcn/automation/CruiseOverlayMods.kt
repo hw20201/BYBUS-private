@@ -88,12 +88,10 @@ internal class CruiseOverlayMods(
         toolbar.addView(label("Mod 与背景音乐", 15f).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LayoutParams(0, -2, 1f))
-        toolbar.tutorial("mods")
         addView(toolbar, LayoutParams(-1, -2))
         val actions=LinearLayout(context).apply { orientation=HORIZONTAL }
         for(gate in ExtensionGate.entries) {
             val button=label("",13f).apply {
-                tag=if(gate==ExtensionGate.MODS)"tour/模组开关" else "tour/音乐开关"
                 OverlayPaper.feedback(this)
                 gravity=Gravity.CENTER
                 setOnClickListener {
@@ -110,7 +108,6 @@ internal class CruiseOverlayMods(
         }
         addView(actions,LayoutParams(-1,-2))
         addView(status.apply {
-            tag="tour/模组状态"
             setPadding(dp(8), dp(6), dp(8), dp(6))
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END

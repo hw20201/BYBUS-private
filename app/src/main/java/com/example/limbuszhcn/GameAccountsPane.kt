@@ -24,19 +24,19 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 IconTile(Glyph.Account,true)
-                Column(Modifier.weight(1f).guideTarget("当前账号")) {
+                Column(Modifier.weight(1f)) {
                     Text(active?.name?:"读取中",style=MaterialTheme.typography.titleMedium)
                     Text((if(active?.name=="当前账号")"" else "当前账号 · ")+(active?.channel?.title?:"本机"),color=C.OnAccentSoft,style=MaterialTheme.typography.bodyMedium)
                 }
                 TextButton({
                     creating=false;label=active?.name.orEmpty();channel=active?.channel?:LoginChannel.Original;editing=true
-                },enabled=ready){Text("编辑",Modifier.guideTarget("编辑"))}
+                },enabled=ready){Text("编辑",Modifier)}
             }
             Text("登录、编队和任务相互独立，游戏资源、汉化和 Mod 共用。",color=C.OnAccentSoft,style=MaterialTheme.typography.bodyMedium)
             if(state.canResumeGame)Text("请先结束游戏再切换。收起画面仍会保留游戏进程。",color=C.Accent)
             if(state.failed)Text(state.stage,color=C.Error)
             Button({label="";channel=LoginChannel.Google;creating=true;editing=true},Modifier.fillMaxWidth(),enabled=ready) {
-                Text("添加游戏账号",Modifier.guideTarget("添加游戏账号"))
+                Text("添加游戏账号",Modifier)
             }
         }
     }
@@ -67,7 +67,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
             confirmButton={TextButton({
                 removal=null
                 change(ProfileAction(requireNotNull(active).id,row.id,remove=row))
-            },enabled=ready&&understood){Text("删除本机档案",Modifier.guideTarget("删除本机档案"),color=if(ready&&understood)C.Error else C.Muted)}},
+            },enabled=ready&&understood){Text("删除本机档案",Modifier,color=if(ready&&understood)C.Error else C.Muted)}},
             dismissButton={TextButton({removal=null}){Text("取消")}})
     }
     DetailDisclosure("登录和删除账号") {
@@ -77,7 +77,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
     }
     if(editing && active!=null) {
         val ok=label.isNotBlank() && data.all.none { (creating || it.id!=active.id) && it.name.equals(label.trim(),true) }
-        BybusDialog(guide="game-accounts", onDismissRequest={editing=false},title={Text(if(creating)"添加游戏账号" else "编辑本机名称")},
+        BybusDialog(onDismissRequest={editing=false},title={Text(if(creating)"添加游戏账号" else "编辑本机名称")},
             text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(label,{label=it.take(24)},Modifier.fillMaxWidth(),label={Text("本机名称")},singleLine=true,shape=RoundedCornerShape(16.dp))
                 SourceTabs(LoginChannel.entries.filterNot{it==LoginChannel.Original},channel,{it.title},"登录渠道",{channel=it})
@@ -89,7 +89,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
             dismissButton={TextButton({editing=false}){Text("取消")}})
     }
     pending?.let { row->
-        BybusDialog(guide="game-accounts", onDismissRequest={pending=null},title={Text("切换到「${row.name}」？")},
+        BybusDialog(onDismissRequest={pending=null},title={Text("切换到「${row.name}」？")},
             text={Text("当前档案将保留。下次启动游戏时使用所选档案，首次登录请在游戏内完成。")},
             confirmButton={TextButton({pending=null;change(ProfileAction(requireNotNull(active).id,row.id))},enabled=ready){Text("切换")}},
             dismissButton={TextButton({pending=null}){Text("取消")}})

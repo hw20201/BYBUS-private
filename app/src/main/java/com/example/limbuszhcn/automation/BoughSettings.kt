@@ -24,9 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.GuideButton
+
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
-import com.example.limbuszhcn.guideTarget
 
 /** A separate, scalable illustration for each power. No network image loading
  * or dependency on the game's asset cache when editing a plan offline. */
@@ -102,9 +101,8 @@ import com.example.limbuszhcn.guideTarget
 @Composable internal fun BoughSettings(value:List<BoughRule>,initiallyOpen:Boolean=false,update:(List<BoughRule>)->Unit) {
     var expanded by rememberSaveable{mutableStateOf(initiallyOpen)}
     var selected by rememberSaveable{mutableIntStateOf(0)}
-    val step=com.example.limbuszhcn.guideStep("branches")
-    val openPage=expanded || step>=0
-    val activeSelection=if(step>0 && selected==0)Bough.entries.first().key else selected
+    val openPage=expanded
+    val activeSelection=selected
     DeckGroup(Modifier.animateContentSize()) {
         DeckRow(CruiseIcon.Energy,"金枝",if(value.isEmpty())"未启用" else "已选 ${value.size} 种",
             true,openPage){expanded=!expanded}
@@ -112,13 +110,12 @@ import com.example.limbuszhcn.guideTarget
         Row(verticalAlignment=Alignment.CenterVertically){
             Text("次数每日重置。未解锁、当前战斗禁用或次数用尽时自动跳过。",
                 style=MaterialTheme.typography.bodyMedium,color=C.Muted,modifier=Modifier.weight(1f).padding(vertical=8.dp))
-            GuideButton("branches")
         }
         for(power in Bough.entries)key(power.key){
             val configured=value.firstOrNull{it.power==power}
             val open=activeSelection==power.key
             DeckLine()
-            Surface({selected=if(open)0 else power.key},Modifier.fillMaxWidth().then(if(power==Bough.entries.first())Modifier.guideTarget("金枝能力")else Modifier),color=Color.Transparent,
+            Surface({selected=if(open)0 else power.key},Modifier.fillMaxWidth(),color=Color.Transparent,
                 shape=RoundedCornerShape(12.dp)) {
                 Row(Modifier.padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -150,7 +147,7 @@ import com.example.limbuszhcn.guideTarget
     Column(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text(power.benefit,style=MaterialTheme.typography.bodyLarge,color=C.Ink)
         Text(power.note,style=MaterialTheme.typography.bodyMedium,color=C.Muted)
-        Row(Modifier.fillMaxWidth().guideTarget("使用回合"),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             ControlText("第 $turn 回合",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
             OutlinedButton({turn--},Modifier.size(48.dp),enabled=turn>1,contentPadding=PaddingValues(0.dp)){Text("−")}
             Spacer(Modifier.width(10.dp))
@@ -159,7 +156,7 @@ import com.example.limbuszhcn.guideTarget
         if(turn in occupied)Text("这一回合已选其他金枝，请换一个回合。",color=C.Error)
         if(power==Bough.Free)BoughEgoPicker(direct){direct=it}
         if(power.target){
-            Text("选择出战罪人",Modifier.guideTarget("选择出战罪人"),style=MaterialTheme.typography.titleSmall)
+            Text("选择出战罪人",Modifier,style=MaterialTheme.typography.titleSmall)
             val columns=if(LocalDensity.current.fontScale>1.15f)2 else 3
             (1..12).chunked(columns).forEach{ids->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -171,7 +168,7 @@ import com.example.limbuszhcn.guideTarget
             Choice("正面",!tails){tails=false};Choice("反面",tails){tails=true}
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button({save(BoughRule(power,turn,who,tails,direct))},Modifier.weight(1f).guideTarget("启用").heightIn(min=48.dp),
+            Button({save(BoughRule(power,turn,who,tails,direct))},Modifier.weight(1f).heightIn(min=48.dp),
                 enabled=turn !in occupied&&(!power.target||who>0),contentPadding=PaddingValues(6.dp)){
                 ControlText(if(prior==null)"启用" else "保存")
             }

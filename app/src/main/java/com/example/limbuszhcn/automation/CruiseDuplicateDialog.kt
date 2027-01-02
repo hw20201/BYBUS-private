@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.bybusTrailingAction
 
 import androidx.compose.animation.animateColorAsState
@@ -36,7 +34,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
         CruiseTeamDuplicates.FULL -> "游戏编队已满" to "新队伍已留在本机。请先在游戏中留出空位。"
         else -> null
     }
-    BybusDialog(guide="team-edit", onDismissRequest={if(!busy)dismiss()},title={Text(notice?.first?:if(full)"游戏编队已满" else if(game)"游戏已有相同编队" else "发现相同编队")},text={
+    BybusDialog(onDismissRequest={if(!busy)dismiss()},title={Text(notice?.first?:if(full)"游戏编队已满" else if(game)"游戏已有相同编队" else "发现相同编队")},text={
         Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=4.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -73,7 +71,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 @Composable internal fun CruiseDialogChoice(title:String,icon:CruiseIcon,enabled:Boolean=true,
     primary:Boolean=false,onClick:()->Unit) {
     val tint by animateColorAsState(if(enabled)C.Accent else C.Muted,label="choice-tint")
-    Surface(onClick=onClick,modifier=Modifier.guideTarget(title),enabled=enabled,shape=RoundedCornerShape(16.dp),
+    Surface(onClick=onClick,modifier=Modifier,enabled=enabled,shape=RoundedCornerShape(16.dp),
         color=if(primary)C.AccentSoft else C.Background,contentColor=tint) {
         Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=16.dp,vertical=12.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {

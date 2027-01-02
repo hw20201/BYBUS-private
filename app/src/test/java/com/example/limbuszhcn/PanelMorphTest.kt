@@ -11,6 +11,16 @@ class PanelMorphTest {
     private val capsule = PanelMorphBounds(24f, 168f, 156f, 48f)
     private val panel = PanelMorphBounds(0f, 48f, 392f, 728f)
 
+    @Test fun smallBadgeCrossfadeIsContinuousAndDoesNotFlashThePageAtTheEndpoint() {
+        val p = (0..100).map { PanelMorph.contentProgress(it / 100f, true) }
+        assertEquals(0f, p.first(), 0f)
+        assertEquals(1f, p.last(), 0f)
+        assertTrue(p.zipWithNext().all { (a, b) -> b >= a && b - a < .02f })
+        assertEquals(0f, PanelMorph.contentAlpha(p[30]), 0f)
+        assertTrue(p.all { PanelMorph.contentAlpha(it) + PanelMorph.sourceContentAlpha(it) >= .3f })
+        assertEquals(.3f, PanelMorph.contentProgress(.3f, false), 0f)
+    }
+
     @Test
     fun startsAtTheActualCapsuleBoundsAndRadius() {
         val frame = PanelMorph.frame(capsule, panel, 0f, 28f)

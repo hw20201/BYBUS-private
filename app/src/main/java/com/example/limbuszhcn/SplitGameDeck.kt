@@ -239,7 +239,7 @@ private val LocalDeckInMotion=staticCompositionLocalOf { false }
             scaleX=1+(full-1)*(1-u);scaleY=scaleX
             translationX=((wide-fit.left*full)/2-safeLeft-fit.edge).dp.toPx()*(1-u)
             translationY=((fit.height-fit.screen*full)/2-fit.edge).dp.toPx()*(1-u)
-        }.clip(videoShape).background(pine).guideTarget("实时游戏画面"),contentAlignment=Alignment.Center) {
+        }.clip(videoShape).background(pine),contentAlignment=Alignment.Center) {
             video(Modifier.fillMaxSize())
             if(!ready) {
                 val problem=player.displayProblem
@@ -254,7 +254,7 @@ private val LocalDeckInMotion=staticCompositionLocalOf { false }
                     val u=CraftEase.transform(PassModel.range(player.motionProgress(),.14f,1f))
                     translationY=maxOf(14.dp.toPx()*(1-u),bottomTravel.dp.toPx()*videoInset());alpha=u
                 }.clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xff214c41),pine,Color(0xff102f2a))))
-                .guideTarget("游戏控制区").padding(vertical=6.dp),verticalArrangement=Arrangement.Center) {
+                .padding(vertical=6.dp),verticalArrangement=Arrangement.Center) {
                 // At reduced video sizes the spare band shows actual session
                 // information. Collapse it before either control row would shrink.
                 val extra=available-screenH-fit.gap.dp-(2*fit.row+18).dp
@@ -290,13 +290,13 @@ private val LocalDeckInMotion=staticCompositionLocalOf { false }
                     SplitKey(key,"首页",Glyph.Apps,!blocked,fit.compact){owner.switchPlayerLayout(player,false)}
                 }
                 TicketRule(brass.copy(.36f))
-                Row(row.padding(horizontal=7.dp).height(fit.row.dp).guideTarget("分栏功能切换"),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                Row(row.padding(horizontal=7.dp).height(fit.row.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     for(tab in Tool.entries)SplitKey(Modifier.weight(1f).fillMaxHeight(),tab.caption,tab.glyph,!blocked,
                         fit.compact,tab=true,picked=tab==tool && finishing==null){choose(tab)}
                 }
             }
         }
-        Column(Modifier.offset(x+pad+gap,pad).width(fit.right.dp).height(available).guideTarget("分栏工具页")
+        Column(Modifier.offset(x+pad+gap,pad).width(fit.right.dp).height(available)
             .graphicsLayer {
                 val u=CraftEase.transform(PassModel.range(player.motionProgress(),.1f,.96f))
                 translationX=maxOf(22.dp.toPx()*(1-u),rightTravel.dp.toPx()*videoInset());alpha=u
@@ -313,8 +313,6 @@ private val LocalDeckInMotion=staticCompositionLocalOf { false }
                     Spacer(Modifier.width(6.dp))
                     ControlText(label,color=tone,style=MaterialTheme.typography.labelLarge)
                 }
-                if(workspace<0 && tool!=Tool.Tasks && tool!=Tool.Library && tool!=Tool.Display)
-                    GuideButton("game-split",automatic=live && !active && !open && tool==Tool.Progress)
             }
             TicketRule(C.Line)
             GamePanelHost(Modifier.fillMaxWidth().weight(1f).padding(horizontal=9.dp,vertical=4.dp),stack) {

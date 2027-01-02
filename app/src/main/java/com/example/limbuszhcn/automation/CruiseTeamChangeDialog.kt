@@ -93,7 +93,7 @@ internal data class CruiseTeamChangePrompt(val id:String,val task:Boolean,val na
     val changes=CruiseTeamChanges.differences(prompt.change.getJSONObject("savedTeam"),prompt.change.getString("current"))
     val display=LocalConfiguration.current
     val compactLandscape=display.screenHeightDp<480&&display.screenWidthDp>=520
-    BybusDialog(guide="team-edit", onDismissRequest={if(!busy)dismiss()},title={Text("游戏编队有变动")},text={
+    BybusDialog(onDismissRequest={if(!busy)dismiss()},title={Text("游戏编队有变动")},text={
         Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Surface(shape=RoundedCornerShape(18.dp),color=C.AccentSoft) {
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {

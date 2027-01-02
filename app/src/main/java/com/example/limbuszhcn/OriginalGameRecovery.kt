@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 internal fun OriginalGameRecovery(state: LauncherUiState, onUpdates: () -> Unit) {
     val installed = state.desktopVersion
     val hasUpdate = state.gameUpdate.newerSources(state.installedVersionName).isNotEmpty() ||
-        (state.independent && state.onlineGame?.updateFor(state.installedVersion ?: 0L, null) != null)
+        state.auroraGame?.updateFor(state.downloadTarget) != null
     val context = LocalContext.current
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()

@@ -63,14 +63,12 @@ class HomePassTest {
         assertTrue(PassModel.splitFramesReady(8,166L))
     }
 
-    @Test fun pendingDoesNotCutAcrossAnyIntroOrTheFirstTour() {
+    @Test fun pendingWaitsForIntroAndUnlockedHome() {
         for(style in BrandStyle.entries) {
             for(elapsed in 0 until style.duration)
-                assertFalse(PassModel.canPresentPending(elapsed>=style.duration,false,false,false))
-            assertTrue(PassModel.canPresentPending(true,false,false,false))
-            assertFalse(PassModel.canPresentPending(true,true,false,false))
-            assertFalse(PassModel.canPresentPending(true,false,true,false))
-            assertFalse(PassModel.canPresentPending(true,false,false,true))
+                assertFalse(PassModel.canPresentPending(elapsed>=style.duration,false))
+            assertTrue(PassModel.canPresentPending(true,false))
+            assertFalse(PassModel.canPresentPending(true,true))
         }
     }
 

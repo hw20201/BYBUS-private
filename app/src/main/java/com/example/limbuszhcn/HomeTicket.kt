@@ -207,7 +207,7 @@ internal fun HomeTicket(state:LauncherUiState, tracking:ProjectTrackingState, pi
                             style=MaterialTheme.typography.bodyMedium.copy(fontSize=14.sp,lineHeight=19.sp),fontWeight=FontWeight.Medium)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.spot("more")) {
+                    Box(Modifier) {
                         Box(Modifier.size(28.dp).craftPress(PressKind.Icon).clip(CircleShape)
                             .clickable(role=Role.Button){choose=true}.semantics {contentDescription="首页卡片显示"},
                             contentAlignment=Alignment.Center) {
@@ -219,17 +219,17 @@ internal fun HomeTicket(state:LauncherUiState, tracking:ProjectTrackingState, pi
             }
             Spacer(Modifier.height(if(split&&!roomy)2.dp else 11.dp))
             val checking=preparing && state.launchStep==1
-            VersionRoute(if(checking)"校验中" else localValue,channel,remote,if(checking)"校验中" else route,Modifier.spot("route").craftPress(PressKind.Row,shape=RoundedCornerShape(14.dp))
+            VersionRoute(if(checking)"校验中" else localValue,channel,remote,if(checking)"校验中" else route,Modifier.craftPress(PressKind.Row,shape=RoundedCornerShape(14.dp))
                 .clickable(role=Role.Button,onClickLabel="查看汉化源状态",onClick=action))
             Spacer(Modifier.height(if(split&&!roomy)10.dp else 20.dp))
             HorizontalDivider(color=hairline)
-            Row(Modifier.fillMaxWidth().spot("meta").padding(top=if(split&&!roomy)8.dp else 16.dp,bottom=if(split&&!roomy)10.dp else 19.dp), horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth().padding(top=if(split&&!roomy)8.dp else 16.dp,bottom=if(split&&!roomy)10.dp else 19.dp), horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 PassMetric("游戏",state.installedVersionName ?: state.installedVersion?.toString() ?: if(state.container==null)"检测中" else "未安装",
                     Alignment.Start,status,state.gameUpdate.newerSources(state.installedVersionName).isNotEmpty())
                 PassMetric("上次启动",if(preparing)"启动中" else PassModel.time(state.runtimeStatus.startedAtMillis,true),Alignment.CenterHorizontally,status)
                 PassMetric(if(para)"同步于" else "更新于",updated,Alignment.End,action)
             }
-            Row(Modifier.fillMaxWidth().spot("source").craftPress(PressKind.Row,shape=RoundedCornerShape(14.dp)).background(band)
+            Row(Modifier.fillMaxWidth().craftPress(PressKind.Row,shape=RoundedCornerShape(14.dp)).background(band)
                 .clickable(role=Role.Button,onClick=action).heightIn(min=42.dp).padding(horizontal=12.dp,vertical=10.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 TranslationSourceIcon(source,Modifier.size(22.dp))
@@ -252,7 +252,7 @@ internal fun HomeTicket(state:LauncherUiState, tracking:ProjectTrackingState, pi
                 // The feed clips and translates the ticket twice. A SurfaceView hole
                 // cannot follow those drawing-only transforms. Keep the light on
                 // the ticket until the final paper frame, including logo replays.
-                !fx.paperAtRest || game!=null || preparing || reviewing || fx.locked || fx.tour>=0 || !fx.home->Color.Unspecified
+                !fx.paperAtRest || game!=null || preparing || reviewing || fx.locked || !fx.home->Color.Unspecified
                 split->bg.copy(alpha=.48f).compositeOver(paper)
                 else->stub
             }

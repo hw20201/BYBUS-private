@@ -43,6 +43,21 @@ class HomeLayoutTest {
         }
     }
 
+    @Test fun independentStatusTargetDoesNotCoverLaunchOrItsText() {
+        assertTrue(HomeStatus.Face < 36f && HomeStatus.Touch >= 48f)
+        for ((width, height) in listOf(280f to 480f, 320f to 400f, 360f to 640f, 412f to 850f,
+            480f to 320f, 640f to 320f, 900f to 430f, 1280f to 720f)) {
+            for (scale in listOf(1f, 1.3f, 2f)) {
+                val layout = homeLayout(width, height, scale)
+                val textRight = if (layout.sideBySide)
+                    (width - layout.contentWidth) / 2f + layout.gridWidth + layout.sectionGap + layout.actionWidth
+                else (width + layout.statusTextWidth) / 2f
+                assertTrue(textRight <= width - HomeStatus.Clearance + .01f)
+                if (!layout.sideBySide) assertTrue(layout.statusTextWidth >= layout.buttonSize)
+            }
+        }
+    }
+
     private fun assertFits(width: Float, height: Float, layout: HomeLayout) {
         assertEquals(6, layout.rows * layout.columns)
         assertTrue(layout.cardWidth > 0f && layout.cardHeight >= 48f)

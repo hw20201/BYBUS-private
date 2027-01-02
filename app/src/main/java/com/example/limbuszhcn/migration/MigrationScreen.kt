@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.migration
 
-import com.example.limbuszhcn.guideTarget
-
 import android.text.format.Formatter
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
@@ -214,7 +212,7 @@ private fun ResourceActionCard(state: MigrationState, exporting: Boolean, onActi
     MigrationPanel(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconTile(if (exporting) Glyph.Export else Glyph.Import, accent = true)
-            Text("仅资源",Modifier.guideTarget("仅资源"), style = MaterialTheme.typography.titleMedium)
+            Text("仅资源",Modifier, style = MaterialTheme.typography.titleMedium)
         }
         Text(if (exporting) "只保存已下载的资源，换机后可直接导入。"
             else "导入已保存的资源包，减少重复下载。", style = MaterialTheme.typography.bodyMedium)

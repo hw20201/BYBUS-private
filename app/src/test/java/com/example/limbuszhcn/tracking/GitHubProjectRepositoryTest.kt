@@ -257,4 +257,15 @@ class GitHubProjectRepositoryTest {
             assertNull(projectHttpFailure(429, null, bad, bad, now).retryAtMillis)
         }
     }
+
+    @Test fun malformedReleaseIsNotReportedAsANetworkFailure() {
+        val file = folder.root.toPath().resolve("github.json")
+        val bad = GitHubProjectRepository(file, { throw IllegalArgumentException("layout") }, { now })
+        assertEquals(ProjectIssue.InvalidData, bad.refresh(true).issue)
+        val offline = GitHubProjectRepository(file, { throw IOException("offline") }, { now })
+        assertEquals(ProjectIssue.Network, offline.refresh(true).issue)
+        val cancelled = GitHubProjectRepository(file, { throw java.util.concurrent.CancellationException() }, { now })
+        assertThrows(java.util.concurrent.CancellationException::class.java) { cancelled.refresh(true) }
+        assertFalse(cancelled.cached().loading)
+    }
 }

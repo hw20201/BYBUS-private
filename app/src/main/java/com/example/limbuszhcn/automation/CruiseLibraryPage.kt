@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -38,9 +36,8 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
     onSelect:(AutomationProfile)->Unit,onDelete:(AutomationProfile)->Unit,canImport:Boolean,importing:String?,onImport:(CruisePost)->Unit,
     onFile:()->Unit,onCode:(Boolean)->Unit,onExport:(AutomationProfile)->Unit,onEdit:(AutomationProfile)->Unit,onGameSync:()->Unit,onGameRefresh:()->Unit,onClear:()->Unit,onRemark:(AutomationProfile)->Unit,onBackup:()->Unit={},onCreate:(()->Unit)?=null,inset:androidx.compose.ui.unit.Dp=16.dp,inFront:Boolean=true) {
 
-    val review=com.example.limbuszhcn.guideStep("discover")>=0
     var discovering by rememberSaveable { mutableStateOf(false) }
-    val showCommunity=discovering || review
+    val showCommunity=discovering
     androidx.activity.compose.BackHandler(discovering && inFront) { discovering=false }
     Column(Modifier.fillMaxSize()) {
         val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
@@ -73,11 +70,9 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
     val rows=result?.posts.orEmpty()
     val hasNext=result?.hasNext==true
     var details by remember(query){mutableStateOf<CruisePost?>(null)}
-    val tutorial=com.example.limbuszhcn.guideStep("discover")
     LaunchedEffect(inFront,tab,query,refresh) {
         if(tab!="发现队伍")return@LaunchedEffect
         if(!inFront) {
-            if(tutorial>=0)result=withContext(Dispatchers.IO){runCatching{remote.offline(query)}.getOrNull()}
             return@LaunchedEffect
         }
         loading=true
@@ -100,12 +95,12 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
         }finally{loading=false}
     }
     details?.let{post->
-        com.example.limbuszhcn.BybusDialog(guide="discover", onDismissRequest={details=null},title={Text(post.title)},
+        com.example.limbuszhcn.BybusDialog(onDismissRequest={details=null},title={Text(post.title)},
             text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(listOf(post.author,post.system,post.floor).filter{it.isNotBlank()}.joinToString(" · "),color=C.Accent)
                 if(post.portraits.isNotEmpty())CruiseRosterStrip(post.portraits)
                 Text(post.description.ifBlank{"作者未填写说明"})
-            }},confirmButton={TextButton({details=null;onImport(post)},enabled=canImport){Text("一键导入",Modifier.guideTarget("一键导入"))}},
+            }},confirmButton={TextButton({details=null;onImport(post)},enabled=canImport){Text("一键导入",Modifier)}},
             dismissButton={TextButton({details=null}){Text("取消")}})
     }
     val profiles=library.source
@@ -114,12 +109,6 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
     val visibleTeams=remember(teams,search){if(teams.size<=3||search.isBlank())teams else teams.filter{CruiseTeamLabels.matches(it,search)}}
     val state=rememberLazyGridState()
     var firstView by remember { mutableStateOf(true) }
-    LaunchedEffect(tutorial,rows.isEmpty()) {
-        if(tutorial>=0 && tab=="发现队伍"){
-            val offset=if(tutorial==2 && rows.isNotEmpty())4+(if(loading)1 else 0)+(if(message!=null)1 else 0) else 0
-            state.scrollToItem(offset)
-        }
-    }
     LaunchedEffect(tab,system,search,order,page) {
         if(!firstView)state.scrollToItem(0)
         firstView=false
@@ -133,7 +122,7 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
         if(tab=="我的队伍" && teams.isEmpty())item(span={GridItemSpan(maxLineSpan)}){
             Text("从游戏同步，或新建第一支队伍。",style=MaterialTheme.typography.bodyLarge,color=C.Muted,modifier=Modifier.padding(12.dp))
         }
-        if(tab!="我的队伍"||teams.size>3)item(span={GridItemSpan(maxLineSpan)}) {OutlinedTextField(search,{search=it.take(120);page=1},Modifier.fillMaxWidth().guideTarget(if(tab=="发现队伍")"搜索配置、作者或人格" else "搜索队伍"),singleLine=true,
+        if(tab!="我的队伍"||teams.size>3)item(span={GridItemSpan(maxLineSpan)}) {OutlinedTextField(search,{search=it.take(120);page=1},Modifier.fillMaxWidth(),singleLine=true,
             shape=RoundedCornerShape(14.dp),
             textStyle=MaterialTheme.typography.bodyMedium,placeholder={Text(if(tab=="发现队伍")"搜索配置、作者或人格" else "搜索队伍")},
             leadingIcon={CruiseGlyph(CruiseIcon.Search,C.Muted,Modifier.size(20.dp))})}
@@ -162,8 +151,7 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
             "发现队伍"->{
                 item(span={GridItemSpan(maxLineSpan)}) {Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("巡航配置",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-                    com.example.limbuszhcn.GuideButton("discover")
-                    TextButton({refresh++},Modifier.guideTarget("刷新配置"),enabled=!loading){Text("刷新")}
+                    TextButton({refresh++},Modifier,enabled=!loading){Text("刷新")}
                 }}
                 items(rows,key={it.id},contentType={"cruise-post"}) {post->
                     CruisePanel {
@@ -176,7 +164,7 @@ internal class CruiseLibraryIndex private constructor(val source:List<Automation
                         if(post.portraits.isNotEmpty())CruiseRosterStrip(post.portraits)
                         if(post.description.isNotBlank())Text(post.description,style=MaterialTheme.typography.bodyMedium,
                             maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        CruiseActionPair({m->Button({onImport(post)},m.then(if(post.id==rows.firstOrNull()?.id)Modifier.guideTarget("一键导入") else Modifier),enabled=canImport){
+                        CruiseActionPair({m->Button({onImport(post)},m,enabled=canImport){
                             Text(if(importing==post.id)"正在导入…" else "一键导入")
                         }},{m->OutlinedButton({details=post},m){Text("查看详情")}})
                     }

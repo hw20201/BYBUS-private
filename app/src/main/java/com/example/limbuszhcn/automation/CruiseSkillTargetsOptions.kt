@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +17,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
     val selected=shop.skillPersonalities
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         FilterChip(selected==null,{onChange(shop.copy(skillPersonalities=null,skillOverrides=emptyMap()))},enabled=editable,label={Text("按参战顺序")})
-        FilterChip(selected!=null,{onChange(shop.copy(skillPersonalities=selected?:emptyList()))},modifier=Modifier.guideTarget("指定人格"),enabled=editable,label={Text("指定人格")})
+        FilterChip(selected!=null,{onChange(shop.copy(skillPersonalities=selected?:emptyList()))},modifier=Modifier,enabled=editable,label={Text("指定人格")})
     }
     if(selected==null) {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {listOf(1,3,7,12).forEach {count->

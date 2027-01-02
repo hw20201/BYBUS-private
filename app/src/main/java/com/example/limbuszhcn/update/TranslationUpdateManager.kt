@@ -1,6 +1,7 @@
 package com.example.limbuszhcn.update
 
 import android.util.Log
+import com.example.limbuszhcn.tracking.ZeroGitHub
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -76,7 +77,8 @@ internal class TranslationUpdateManager(
                 url = release.assetUrl,
                 version = release.version.toString(),
                 expectedSha256 = release.sha256,
-                destinationDirectory = request.downloadCacheRoot
+                destinationDirectory = request.downloadCacheRoot,
+                apiAssetId = release.apiAssetId
             )
         )
 
@@ -124,7 +126,7 @@ internal class GitHubTranslationReleaseClient(
                 headers = mapOf(
                     "Accept" to "application/vnd.github+json",
                     "Cache-Control" to "no-cache",
-                    "User-Agent" to DEFAULT_USER_AGENT
+                    "User-Agent" to ZeroGitHub.USER_AGENT
                 ),
                 deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
             )
@@ -164,7 +166,10 @@ internal class GitHubTranslationReleaseClient(
             if (uri.scheme != "https" || uri.host != "github.com" || uri.rawUserInfo != null || uri.port !in setOf(-1, 443)) {
                 throw TranslationProtocolException("Invalid GitHub asset download URL")
             }
-            return GitHubTranslationRelease(version, url, digest?.removePrefix("sha256:")?.lowercase())
+            val apiAssetId = asset.optLong("id", 0L).takeIf {
+                it > 0L && digest != null && url == "${ZeroGitHub.RELEASES}/download/$version/$expected"
+            }
+            return GitHubTranslationRelease(version, url, digest?.removePrefix("sha256:")?.lowercase(), apiAssetId)
         } catch (error: org.json.JSONException) {
             throw TranslationProtocolException("Invalid GitHub release JSON: ${error.javaClass.simpleName}")
         }
@@ -202,9 +207,6 @@ internal class GitHubTranslationReleaseClient(
         throw TranslationProtocolException("Unsupported GitHub release URL")
     }
 
-    companion object {
-        private const val DEFAULT_USER_AGENT = "limbuszhcn-android"
-    }
 }
 
 /**
@@ -239,11 +241,15 @@ internal class TranslationPackageDownloader(
         repeat(maxAttempts) { attempt ->
             try {
                 tempFile.deleteIfExists()
+                // The ID is accepted only for a digest-pinned official asset. The remaining
+                // attempts can use its canonical download link if the API is unavailable.
+                val apiId = request.apiAssetId?.takeIf { attempt == 0 && request.expectedSha256 != null }
                 val response = bounded.execute(
                     HttpRequest(
-                        url = request.url,
+                        url = if (apiId != null) "${ZeroGitHub.API_RELEASES}/assets/$apiId" else request.url,
                         method = "GET",
-                        headers = mapOf("User-Agent" to "limbuszhcn-android")
+                        headers = mapOf("User-Agent" to ZeroGitHub.USER_AGENT,
+                            "Accept" to "application/octet-stream")
                     )
                 )
                 if (response.statusCode != HttpURLConnection.HTTP_OK) {
@@ -272,7 +278,8 @@ internal class TranslationPackageDownloader(
             } catch (error: Exception) {
                 lastError = error
                 tempFile.deleteIfExists()
-                if (error is java.io.InterruptedIOException || Thread.currentThread().isInterrupted) throw error
+                if (Thread.currentThread().isInterrupted || error is java.util.concurrent.CancellationException ||
+                    (error is java.io.InterruptedIOException && error !is java.net.SocketTimeoutException)) throw error
                 if (attempt == maxAttempts - 1) {
                     throw error
                 }
@@ -398,7 +405,8 @@ internal data class DownloadRequest(
     val url: String,
     val version: String,
     val expectedSha256: String?,
-    val destinationDirectory: Path
+    val destinationDirectory: Path,
+    val apiAssetId: Long? = null
 )
 
 /** 描述归档下载结果以及本次是否复用了已校验缓存。 */
@@ -411,7 +419,8 @@ internal data class DownloadResult(
 internal data class GitHubTranslationRelease(
     val version: Long,
     val assetUrl: String,
-    val sha256: String?
+    val sha256: String?,
+    val apiAssetId: Long? = null
 )
 
 /** 描述传输边界可执行的 HTTP 请求。 */

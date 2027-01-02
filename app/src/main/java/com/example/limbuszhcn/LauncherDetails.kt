@@ -89,7 +89,7 @@ internal fun LauncherDetails(page: String, state: LauncherUiState,
             }
             "status" -> RuntimeStatusPane(state, onGameStore, onTranslation, onRefresh)
             "error" -> {
-                Text(state.message, modifier=Modifier.guideTarget("错误详情"), color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(state.message, modifier=Modifier, color = C.Muted, style = MaterialTheme.typography.bodyMedium)
                 if (state.failed && state.networkFailure) PartnerHelp(PartnerTip.Connection)
                 DetailActionSection("操作") {
                     SheetAction(Glyph.Refresh, "重新检测", enabled, onClick = onRefresh)
@@ -110,7 +110,7 @@ internal fun SheetAction(icon: Glyph, title: String, enabled: Boolean = true, su
     val opacity by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else .4f,
         androidx.compose.animation.core.tween(140), label = "row enabled")
     // The containing group owns the rounded outline; the entire row owns its feedback.
-    Row(Modifier.fillMaxWidth().guideTarget(title).rowPress(enabled = enabled, role = Role.Button, onClick = onClick)
+    Row(Modifier.fillMaxWidth().rowPress(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { if (showUpdate) stateDescription = "有归途巴士新版本" }
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).graphicsLayer { alpha = opacity },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -140,7 +140,7 @@ internal fun DetailDisclosure(title: String, content: @Composable ColumnScope.()
         androidx.compose.animation.core.tween(160), label = "disclosure direction")
     WorkspaceSheet {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().guideTarget(title)
+            Row(Modifier.fillMaxWidth()
                 .rowPress(role = Role.Button) { expanded = !expanded }
                 .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
                 .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -184,7 +184,7 @@ internal fun DetailActionDivider() {
 
 @Composable
 internal fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth().guideTarget(label)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         if (maxWidth < 232.dp * scale) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

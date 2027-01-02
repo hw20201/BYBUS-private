@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.guideTarget
+
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,7 +151,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
     val openTeam=editTeam
     HelmStudio(CruiseBattleOptions(smart=master),members,editable,true,team={
         if(teamName!=null && openTeam!=null) {
-            Row(Modifier.fillMaxWidth().guideTarget("随队规则").clickable(enabled=editable,role=Role.Button,onClick={openTeam(false)})
+            Row(Modifier.fillMaxWidth().clickable(enabled=editable,role=Role.Button,onClick={openTeam(false)})
                 .padding(vertical=8.dp,horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 val id=members.firstOrNull{it.order==1}?.identity

@@ -21,12 +21,11 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 /** Entry actions stay together; an empty library never invents example formations. */
 @Composable internal fun CruiseLibraryActions(create:(()->Unit)?,editable:Boolean,canPreview:Boolean,canClear:Boolean,
     onSync:()->Unit,onCode:()->Unit,onFile:()->Unit,onWeights:()->Unit,onClear:()->Unit,onBackup:()->Unit={}) {
-    val review=LocalGuideReview.current?.topic
-    var menu by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(if(review=="team-import")"import" else "")}
+    var menu by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf("")}
     DeckGroup {
         if(create!=null) {
             val ink=C.OnPrimary
-            Button(onClick=create,enabled=editable,modifier=Modifier.fillMaxWidth().guideTarget("新建队伍").padding(vertical=6.dp).heightIn(min=48.dp),
+            Button(onClick=create,enabled=editable,modifier=Modifier.fillMaxWidth().padding(vertical=6.dp).heightIn(min=48.dp),
                 shape=RoundedCornerShape(15.dp)) {
                 androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
                     val width=1.8.dp.toPx()
@@ -45,7 +44,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
             DeckTool(CruiseIcon.More,"管理"){menu="manage"}
         }
     }
-    if(menu.isNotEmpty())BybusDialog(guide="team-import", onDismissRequest={menu=""},title={Text(if(menu=="import")"导入队伍" else "管理队伍")},
+    if(menu.isNotEmpty())BybusDialog(onDismissRequest={menu=""},title={Text(if(menu=="import")"导入队伍" else "管理队伍")},
         confirmButton={TextButton({menu=""}){Text("关闭")}},text={
             fun doAction(action:()->Unit) {menu="";action()}
             if(menu=="import"){
@@ -104,7 +103,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                     if(selected){CruiseGlyph(CruiseIcon.Check,C.Accent,Modifier.size(16.dp));Spacer(Modifier.width(4.dp))}
                     Text(if(selected)"已选" else if(theme)"应用权重" else "选用")
                 }
-                if(!theme)TextButton(onEdit,Modifier.weight(1f).heightIn(min=48.dp),enabled=editable,contentPadding=PaddingValues(2.dp)){Text("编辑",Modifier.guideTarget("编辑"))}
+                if(!theme)TextButton(onEdit,Modifier.weight(1f).heightIn(min=48.dp),enabled=editable,contentPadding=PaddingValues(2.dp)){Text("编辑",Modifier)}
                 TextButton(onExport,Modifier.weight(1f).heightIn(min=48.dp).semantics{contentDescription="导出${profile.displayName}"},contentPadding=PaddingValues(2.dp)){Text("导出")}
             }
             if(profile.warnings.isNotEmpty())DetailDisclosure("${profile.warnings.size} 项配置提醒") {

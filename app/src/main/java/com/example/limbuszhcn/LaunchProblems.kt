@@ -59,6 +59,8 @@ internal object LaunchProblems {
         return when {
             contains("ENOSPC","空间不足","空间不够","no space left","not enough storage")->
                 issue("可用存储空间不足。","腾出空间后重试。无需清除账号或卸载应用。")
+            error is TranslationPreparationFailure ->
+                issue(error.message.orEmpty(), "联网后重试，或在汉化中心导入完整汉化包。无需重新下载游戏。")
             NetworkPartner.connectionFailed(error) ->
                 issue("网络请求没有完成。","检查网络后重试，已下载的资源会保留。").copy(networkHelp=true)
             contains("网络不可用","无法连接","下载超时") ->

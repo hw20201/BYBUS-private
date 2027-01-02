@@ -2,8 +2,6 @@
 
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -47,7 +45,7 @@ import com.example.limbuszhcn.BybusDialog
 
 @Composable internal fun CruiseRemarkDialog(profile:AutomationProfile,busy:Boolean,onDismiss:()->Unit,onSave:(String)->Unit) {
     var value by rememberSaveable(profile.id){mutableStateOf(profile.remark)}
-    BybusDialog(guide="team-edit", onDismissRequest={if(!busy)onDismiss()},title={Text("队伍备注")},
+    BybusDialog(onDismissRequest={if(!busy)onDismiss()},title={Text("队伍备注")},
         text={CruiseRemarkField(value){value=it}},
         confirmButton={TextButton({onSave(value)},enabled=!busy){Text("保存")}},
         dismissButton={TextButton(onDismiss,enabled=!busy){Text("取消")}})
@@ -83,7 +81,7 @@ import com.example.limbuszhcn.BybusDialog
     CruisePanel {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text("三步开始",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-            TextButton(onTasks,enabled=enabled){Text("快捷任务",Modifier.guideTarget("快捷任务"))}
+            TextButton(onTasks,enabled=enabled){Text("快捷任务",Modifier)}
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val steps=listOf("选择队伍" to onTeam,"配置任务" to onTasks,"开始巡航" to onStart)

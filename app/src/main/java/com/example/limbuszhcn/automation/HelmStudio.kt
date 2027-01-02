@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.guideTarget
+
 import com.example.limbuszhcn.ui.theme.CraftEase
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 import kotlin.math.cos
@@ -99,7 +99,7 @@ internal object HelmStudioModel {
     }
     val state=rememberScrollState()
     val coroutine=rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxWidth().guideTarget(anchor)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val room=constraints.maxWidth.coerceAtLeast(1)
         val next=if(room<measure*labels.size)with(density){38.dp.roundToPx()} else 0
         val count=((room-next)/measure).coerceIn(1,labels.size)
@@ -137,7 +137,7 @@ internal object HelmStudioModel {
                     val active=i==selected
                     val press=remember{MutableInteractionSource()}
                     val color by animateColorAsState(if(active)ink else C.Muted,tween(168),label="scene text")
-                    Box(Modifier.width(with(density){span.toDp()}).heightIn(min=48.dp).guideTarget(label)
+                    Box(Modifier.width(with(density){span.toDp()}).heightIn(min=48.dp)
                         .craftPress(PressKind.Chip,source=press,shape=RoundedCornerShape(12.dp))
                         .selectable(active,press,null,role=Role.Tab){select(i)}
                         .padding(horizontal=5.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
@@ -301,7 +301,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
 
 @Composable private fun RowScope.StudioTool(text:String,icon:StudioIcon,enabled:Boolean,activate:()->Unit) {
     val press=remember{MutableInteractionSource()}
-    Column(Modifier.weight(1f).guideTarget(text)
+    Column(Modifier.weight(1f)
         .craftPress(PressKind.Chip,enabled=enabled,source=press,shape=RoundedCornerShape(16.dp))
         .clickable(press,null,enabled=enabled,role=Role.Button,onClick=activate)
         .heightIn(min=68.dp).padding(horizontal=2.dp,vertical=7.dp),
@@ -342,7 +342,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
             }
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Button(open,Modifier.guideTarget("选招规则").heightIn(min=46.dp),
+                Button(open,Modifier.heightIn(min=46.dp),
                     contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),enabled=editable,
                     colors=ButtonDefaults.buttonColors(containerColor=paper,contentColor=tone,
                         disabledContainerColor=paper.copy(.32f),disabledContentColor=paper)) {
@@ -352,7 +352,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
                 }
                 if(customized) {
                     Spacer(Modifier.weight(1f))
-                    TextButton(reset,Modifier.guideTarget("恢复跟随"),enabled=editable) {
+                    TextButton(reset,Modifier,enabled=editable) {
                         ControlText("恢复跟随",color=paper)
                     }
                 }
@@ -385,7 +385,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
                 style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f),
                 fontWeight=FontWeight.SemiBold,color=C.Ink)
             Switch(root.enabled,{change(value.copy(smart=root.copy(enabled=it)))},
-                Modifier.guideTarget(label).semantics{contentDescription=label},enabled=editable)
+                Modifier.semantics{contentDescription=label},enabled=editable)
         }
         HelmRail(HelmStudioModel.titles,tab,"战斗场景",marked) {index->
             if(index!=tab){tab=index;editor= -1;expanded=false}
@@ -400,7 +400,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 SceneHeader(chosen,root,active,editable&&chosen==scene,{resetScene=true}){open(0)}
                 ControlText(HelmStudioModel.scopeTitle(root,chosen),
-                    Modifier.padding(horizontal=5.dp).guideTarget("规则来源"),color=C.Muted,style=MaterialTheme.typography.bodyMedium)
+                    Modifier.padding(horizontal=5.dp),color=C.Muted,style=MaterialTheme.typography.bodyMedium)
             }
         }
         }
@@ -436,9 +436,9 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
                     "分享"->SmartRuleExchange(root){change(value.copy(smart=it))}
                     else-> {
                         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton({open(2)},Modifier.weight(1f).heightIn(min=48.dp).guideTarget("领航设置"),
+                            OutlinedButton({open(2)},Modifier.weight(1f).heightIn(min=48.dp),
                                 contentPadding=PaddingValues(8.dp)){ControlText("领航设置")}
-                            OutlinedButton(ego,Modifier.weight(1f).heightIn(min=48.dp).guideTarget("指定 E.G.O"),
+                            OutlinedButton(ego,Modifier.weight(1f).heightIn(min=48.dp),
                                 contentPadding=PaddingValues(8.dp)){ControlText("指定 E.G.O")}
                         }
                         if(scene==SmartVenue.Mapping) {
@@ -459,7 +459,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
             }
         }
     }
-    if(resetScene) com.example.limbuszhcn.BybusDialog({resetScene=false},guide="scene",
+    if(resetScene) com.example.limbuszhcn.BybusDialog({resetScene=false},
         title={Text("恢复跟随通用打法？")},
         text={Text("只移除${scene.title}的单独设置。"+if(scene==SmartVenue.Mirror)"分层打法保留。" else "其他场景保持原样。")},
         confirmButton={TextButton({resetScene=false;change(value.copy(smart=HelmStudioModel.reset(root,scene)))}){Text("恢复跟随")}},
@@ -469,7 +469,7 @@ private enum class StudioIcon { Guard,Branch,Layers,Ego,More,Less }
         CruiseFullScreenDialog(close) {
             Surface(Modifier.fillMaxSize(),color=C.Background,contentColor=C.Ink) {
                 Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
-                    CruiseHeader("分层打法",close,"scene")
+                    CruiseHeader("分层打法",close)
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         FloorPlans(root,members,direct=true){change(value.copy(smart=it))}

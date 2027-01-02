@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import android.content.Context
 import android.content.Intent
@@ -89,7 +87,6 @@ internal class CruiseSettings(private val context: Context) {
 }
 
 @Composable internal fun CruiseHeader(title:String,onBack:()->Unit,
-    lesson:String=com.example.limbuszhcn.GuideBook.workspace(title),autoGuide:Boolean=true,
     actions:@Composable RowScope.()->Unit={}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow=maxWidth<360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.16f
@@ -97,9 +94,8 @@ internal class CruiseSettings(private val context: Context) {
             verticalAlignment=Alignment.CenterVertically) {
             ActionIconButton(Glyph.Chevron,"返回上一页",onBack,rotation=180f,
                 modifier=Modifier.clip(CircleShape).background(C.Panel))
-            ControlText(title,Modifier.weight(1f).guideTarget(title).guideTarget("页面标题").padding(horizontal=if(narrow)5.dp else 10.dp).semantics {heading()},
+            ControlText(title,Modifier.weight(1f).padding(horizontal=if(narrow)5.dp else 10.dp).semantics {heading()},
                 style=if(narrow)MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
-            com.example.limbuszhcn.GuideButton(lesson,automatic=autoGuide)
             actions()
         }
     }

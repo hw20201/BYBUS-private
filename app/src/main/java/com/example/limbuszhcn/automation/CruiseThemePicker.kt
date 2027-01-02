@@ -2,8 +2,6 @@
 
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 
 import androidx.compose.foundation.Image
@@ -92,7 +90,7 @@ internal fun matchesThemePack(id:Int, theme:CruiseTheme?, query:String, hard:Boo
     searchHint:String="搜索卡包名称或编号",
     onFloor:((Boolean?,Int)->Unit)?=null
 ) {
-    Column(Modifier.fillMaxWidth().guideTarget("卡包筛选"),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         if(onFloor!=null) {
             val options=if(allowAll)listOf(null,false,true) else listOf(false,true)
             SourceTabs(options,hard,{when(it){null->"全部";true->"困难";false->"普通"}},"卡包难度",{mode->
@@ -105,14 +103,14 @@ internal fun matchesThemePack(id:Int, theme:CruiseTheme?, query:String, hard:Boo
                 if(floorState.layoutInfo.visibleItemsInfo.none{it.index==floor-start})floorState.scrollToItem(floor-start)
             }
             LazyRow(state=floorState,horizontalArrangement=Arrangement.spacedBy(7.dp),
-                modifier=Modifier.fillMaxWidth().guideTarget("卡包楼层").testTag("theme-floor-list")) {
+                modifier=Modifier.fillMaxWidth().testTag("theme-floor-list")) {
                 items((start..end).toList(),key={it}) {n->
                     FilterChip(floor==n,{onFloor(hard,n)},modifier=Modifier.testTag("theme-floor-$n"),
                         label={Text(if(n==0)"全部楼层" else "第 $n 层",maxLines=1,softWrap=false)})
                 }
             }
         }
-        OutlinedTextField(query,{onQuery(it.take(100))},Modifier.fillMaxWidth().testTag("theme-search").guideTarget("搜索卡包"),
+        OutlinedTextField(query,{onQuery(it.take(100))},Modifier.fillMaxWidth().testTag("theme-search"),
             singleLine=true,textStyle=MaterialTheme.typography.bodyMedium,
             placeholder={Text(searchHint)},shape=RoundedCornerShape(16.dp),
             trailingIcon=if(query.isEmpty())null else {{TextButton(onClick={onQuery("")}){Text("清空")}}})
@@ -182,7 +180,7 @@ internal fun matchesThemePack(id:Int, theme:CruiseTheme?, query:String, hard:Boo
                                 Text("含${names.take(3).joinToString("、")}的卡包 · ${matchingPacks.size}",style=MaterialTheme.typography.titleSmall)
                                 val merged=(matchingPacks+selected).distinct()
                                 FilledTonalButton({set(merged);selectedId=merged.first()},enabled=merged!=selected&&merged.size<=(if(shared)200 else 100)) {
-                                    Text("优先选这些卡包",Modifier.guideTarget("优先选这些卡包"))
+                                    Text("优先选这些卡包",Modifier)
                                 }
                                 Text("只按专属饰品池匹配，进入卡包后不保证获得。",style=MaterialTheme.typography.bodyMedium,color=C.Muted)
                             }
@@ -203,8 +201,8 @@ internal fun matchesThemePack(id:Int, theme:CruiseTheme?, query:String, hard:Boo
                                 }}
                                 val at=selected.indexOf(selectedId)
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                                    TextButton({set(selected.toMutableList().apply{add(at-1,removeAt(at))})},enabled=at>0){Text("提前",Modifier.guideTarget("提前"))}
-                                    TextButton({set(selected.toMutableList().apply{add(at+1,removeAt(at))})},enabled=at>=0&&at<selected.lastIndex){Text("后移",Modifier.guideTarget("后移"))}
+                                    TextButton({set(selected.toMutableList().apply{add(at-1,removeAt(at))})},enabled=at>0){Text("提前",Modifier)}
+                                    TextButton({set(selected.toMutableList().apply{add(at+1,removeAt(at))})},enabled=at>=0&&at<selected.lastIndex){Text("后移",Modifier)}
                                     TextButton({set(selected-selectedId);selectedId=0},enabled=at>=0){Text("移除",color=if(at>=0)C.Error else C.Muted)}
                                 }
                             }

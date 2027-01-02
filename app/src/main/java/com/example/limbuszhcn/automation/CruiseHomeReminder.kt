@@ -95,7 +95,7 @@ internal fun resumeCruise(context:android.content.Context,current:JSONObject,inG
     val current = tasks.firstOrNull { it.state in setOf("current", "paused", "waiting", "finished") }
     val completed = tasks.count { it.state == "done" }
     val chevronColor = C.Muted
-    BybusDialog(guide="run", onDismissRequest = later,
+    BybusDialog(onDismissRequest = later,
         title = { Text(if (paused) "巡航已暂停" else if(CruiseProgress.navigatorWaiting(task)) "领航待命" else "巡航正在进行") },
         text = {
             Surface(onClick = details, shape = RoundedCornerShape(18.dp), color = C.AccentSoft,

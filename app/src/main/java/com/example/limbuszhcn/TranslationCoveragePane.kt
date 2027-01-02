@@ -78,7 +78,7 @@ internal fun TranslationCoveragePane(state: LauncherUiState, onCheck: () -> Unit
         DetailCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (coverage.stale) "上次检查结果" else "检查结果", Modifier.guideTarget("检查结果"),style = MaterialTheme.typography.titleMedium)
+                    Text(if (coverage.stale) "上次检查结果" else "检查结果", Modifier,style = MaterialTheme.typography.titleMedium)
                     if (report != null) Text(DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault())
                         .format(Instant.ofEpochMilli(report.checkedAt)) + if (coverage.stale) " · 待重新检查" else " · 已保存",
                         style = MaterialTheme.typography.bodyMedium, color = C.Muted)
@@ -92,7 +92,7 @@ internal fun TranslationCoveragePane(state: LauncherUiState, onCheck: () -> Unit
                 else "尚未检查当前汉化包。读取本地游戏文本后，可查看未覆盖的内容。",
                 style = MaterialTheme.typography.bodyMedium)
             if(report==null && !coverage.loading)Button(onCheck,Modifier.fillMaxWidth().heightIn(min=48.dp),
-                enabled=state.canInspectCoverage){Text("检查汉化覆盖",Modifier.guideTarget("检查汉化覆盖"))}
+                enabled=state.canInspectCoverage){Text("检查汉化覆盖",Modifier)}
             if (report != null) {
                 Text("${report.sourceName} · ${report.language.displayName}原文", style = MaterialTheme.typography.bodyMedium)
                 if(report.total>0)Row(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape)) {
@@ -110,7 +110,7 @@ internal fun TranslationCoveragePane(state: LauncherUiState, onCheck: () -> Unit
                 if (report.aiEligible + report.reviewEligible > 0) {
                     val initialScope = if (report.aiEligible > 0) AiScope.Missing else AiScope.Review
                     TextButton({ onTranslate(initialScope) }, enabled = coverage.current && !state.busy && !state.ai.hasPendingTask) {
-                        Text("设置 AI 翻译",Modifier.guideTarget("设置 AI 翻译"),style = MaterialTheme.typography.labelMedium)
+                        Text("设置 AI 翻译",Modifier,style = MaterialTheme.typography.labelMedium)
                         LauncherGlyph(Glyph.Chevron, C.Muted, Modifier.size(14.dp))
                     }
                 }

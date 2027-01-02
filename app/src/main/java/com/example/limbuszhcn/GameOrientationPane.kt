@@ -71,7 +71,7 @@ internal fun GameOrientationPane() {
     }
     val renderCard:@Composable ()->Unit={
         DetailCard {
-            Text("渲染分辨率",Modifier.guideTarget("渲染分辨率"),style=MaterialTheme.typography.titleMedium)
+            Text("渲染分辨率",Modifier,style=MaterialTheme.typography.titleMedium)
             SourceTabs(listOf(100,75,50),resolution.percent,{ "$it%" },"分辨率",{ percent ->
                 val next=resolution.copy(percent=percent)
                 resolutionError=runCatching{resolutionStore.write(next);resolution=next}.isFailure
@@ -85,7 +85,7 @@ internal fun GameOrientationPane() {
             }
             if(resolutionError)Text("保存失败，请重试",color=C.Error)
             HorizontalDivider(color=C.Line)
-            Text("帧率上限",Modifier.guideTarget("帧率上限"),style=MaterialTheme.typography.titleMedium)
+            Text("帧率上限",Modifier,style=MaterialTheme.typography.titleMedium)
             WorkspaceChoices(GameFrameRateStore.choices,frameRate,3,{if(it==0)"跟随游戏" else "$it FPS"}) { rate->
                 frameRateError=runCatching{frameStore.write(rate);frameRate=rate}.isFailure
             }
@@ -94,7 +94,7 @@ internal fun GameOrientationPane() {
     }
     val directionCard:@Composable ()->Unit={
         DetailCard {
-            Text("游戏方向",Modifier.guideTarget("游戏方向"),style=MaterialTheme.typography.titleMedium)
+            Text("游戏方向",Modifier,style=MaterialTheme.typography.titleMedium)
             WorkspaceChoices(GameScreenOrientation.entries,selected,2,{it.title}) { value->
                 error=runCatching{store.write(value);selected=value}.isFailure
             }

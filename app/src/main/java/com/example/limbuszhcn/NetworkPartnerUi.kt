@@ -53,13 +53,13 @@ internal val LocalPartnerPage = compositionLocalOf<() -> Unit> { {} }
 @Composable internal fun PartnerPage() {
     Column(Modifier.fillMaxWidth().testTag("partner-page"),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.guideTarget("网络连接帮助"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("先检查连接，再重试", color = C.Ink, style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold)
             Text("下载缓慢、域名解析失败或连接超时时，可以按下面的顺序排查。",
                 color = C.Muted, style = MaterialTheme.typography.bodyLarge)
         }
-        DetailCard(Modifier.guideTarget("连接检查")) {
+        DetailCard(Modifier) {
             NetworkPartner.steps.forEachIndexed { index, step ->
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(30.dp).background(C.AccentSoft, RoundedCornerShape(10.dp)),
@@ -75,6 +75,6 @@ internal val LocalPartnerPage = compositionLocalOf<() -> Unit> { {} }
             }
         }
         Text("检查后返回原页面重试。如仍失败，请先导出诊断再反馈。",
-            Modifier.guideTarget("反馈前准备"), color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+            Modifier, color = C.Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }

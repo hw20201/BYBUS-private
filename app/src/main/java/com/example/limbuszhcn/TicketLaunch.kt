@@ -124,7 +124,7 @@ internal class TicketEntry(val preparing:Boolean,val covering:Boolean,private va
         })
     }
     failure?.let { message ->
-        BybusDialog(guide="start", onDismissRequest={failure=null}, title={Text("启动前检查")}, text={Text(message)},
+        BybusDialog(onDismissRequest={failure=null}, title={Text("启动前检查")}, text={Text(message)},
             confirmButton={ TextButton({
                 failure=null
                 context.startActivity(Intent(context,AutomationActivity::class.java))
@@ -172,8 +172,8 @@ internal class TicketEntry(val preparing:Boolean,val covering:Boolean,private va
             ExtensionControl(ExtensionGate.MUSIC){ on,change->strip("music","音乐","启用背景音乐",Glyph.Music,on,change) }
         }
     }
-    if(side)Column(modifier.spot("options"),verticalArrangement=Arrangement.spacedBy(12.dp)){tabs()}
-    else Row(modifier.fillMaxWidth().spot("options").padding(horizontal=10.dp),
+    if(side)Column(modifier,verticalArrangement=Arrangement.spacedBy(12.dp)){tabs()}
+    else Row(modifier.fillMaxWidth().padding(horizontal=10.dp),
         horizontalArrangement=Arrangement.SpaceEvenly){tabs()}
     if(risk)CruiseRiskDialog({risk=false}) {
         settings.acknowledged=true;settings.enabled=true;fx.chooseCruise(true);risk=false
@@ -254,7 +254,7 @@ internal class TicketEntry(val preparing:Boolean,val covering:Boolean,private va
             // Extra paper above the slit stays clipped when the strip is pulled down.
             if(side) {
                 Row(Modifier.width(108.dp).fillMaxHeight().graphicsLayer {translationX=settle.value;alpha=1f}
-                    .spot(key).guideTarget(description).drawWithCache {
+                    .drawWithCache {
                         val shape=Path().apply {
                             moveTo(-50.dp.toPx(),1f)
                             for(i in 0..14)lineTo(size.width-(if(i%2==0)4.dp.toPx() else 1.dp.toPx()),1f+(size.height-2)*i/14f)
@@ -277,7 +277,7 @@ internal class TicketEntry(val preparing:Boolean,val covering:Boolean,private va
             } else Column(Modifier.fillMaxWidth().height(height).graphicsLayer {
                 translationY=settle.value
                 alpha=1f
-            }.spot(key).guideTarget(description).drawWithCache {
+            }.drawWithCache {
                 val tooth=3.dp.toPx()
                 val paperPath=Path().apply {
                     moveTo(1.dp.toPx(),-52.dp.toPx())

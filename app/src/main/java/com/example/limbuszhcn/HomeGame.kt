@@ -574,7 +574,7 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
             val railScale=if(tallRail && density.fontScale<=1.15f)
                 minOf(railWidth.value/305f,maxHeight.value/528f).coerceIn(1f,1.15f) else 1f
             val screen:@Composable ColumnScope.()->Unit={
-                Box(Modifier.size(available,screenHeight).guideTarget("实时游戏画面")
+                Box(Modifier.size(available,screenHeight)
                     .graphicsLayer {
                         val t=motionProgress()
                         val u=CraftEase.transform(PassModel.range(t,.025f,.76f))
@@ -592,7 +592,7 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
                         else CircularProgressIndicator(color=Color.White,modifier=Modifier.size(28.dp))
                     }
                 }
-                Row(stub.widthIn(max=if(tallRail)available else 680.dp).fillMaxWidth().guideTarget("游戏控制区").padding(vertical=8.dp),
+                Row(stub.widthIn(max=if(tallRail)available else 680.dp).fillMaxWidth().padding(vertical=8.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     TextButton({
                         if(menu==Panel.Control && !hasPage)menu=Panel.Display
@@ -603,12 +603,12 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
                         Spacer(Modifier.width(5.dp))
                         ControlText(if(hasPage || menu!=Panel.Control)"返回上页" else "画面设置",style=MaterialTheme.typography.labelLarge)
                     }
-                    TextButton({owner.closeHomeGame(this@HomeGame)},Modifier.weight(1f).guideTarget("收起画面"),contentPadding=PaddingValues(1.dp)){
+                    TextButton({owner.closeHomeGame(this@HomeGame)},Modifier.weight(1f),contentPadding=PaddingValues(1.dp)){
                         LauncherGlyph(Glyph.Apps,C.Accent,Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
                         ControlText("收起画面",style=MaterialTheme.typography.labelLarge)
                     }
-                    Button({owner.expandHomeGame(this@HomeGame)},Modifier.weight(.85f).guideTarget("全屏"),contentPadding=PaddingValues(2.dp)) {
+                    Button({owner.expandHomeGame(this@HomeGame)},Modifier.weight(.85f),contentPadding=PaddingValues(2.dp)) {
                         LauncherGlyph(Glyph.Enter,C.OnPrimary,Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp));ControlText("全屏")
                     }
@@ -629,7 +629,6 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
                                 Surface(Modifier.fillMaxWidth(),color=C.Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp)){
                                   Column(Modifier.padding(horizontal=13.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                        GuideButton("game",automatic=playing && entered && handleBack && !hasPage && !returning && !shade)
                                         Surface(shape=androidx.compose.foundation.shape.CircleShape,color=when {
                                             exited||timedOut -> C.Error
                                             paused|| !playing -> C.Muted
@@ -764,7 +763,7 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
         CruiseHeader("画面设置",back)
         CruisePanel {
             Text("游戏画面",style=MaterialTheme.typography.titleMedium)
-            Text("分辨率",Modifier.guideTarget("分辨率"),style=MaterialTheme.typography.labelLarge)
+            Text("分辨率",Modifier,style=MaterialTheme.typography.labelLarge)
             SourceTabs(listOf(100,75,50),render.percent,{ "$it%" },"游戏分辨率",{ percent->
                 failed=runCatching{val next=render.copy(percent=percent);resolution.write(next);render=next}.isFailure
             })
@@ -781,7 +780,7 @@ internal class HomeGame(private val owner:MainActivity,private val link:ResultRe
                     ControlText(if(SystemGameActivity.freeform(owner))"切换系统小窗" else "系统小窗 · 画中画")
                 }
             }
-            Text("帧率上限",Modifier.guideTarget("帧率上限"),style=MaterialTheme.typography.labelLarge)
+            Text("帧率上限",Modifier,style=MaterialTheme.typography.labelLarge)
             GameFrameRateStore.choices.forEach { rate ->
                 val title=if(rate==0)"跟随游戏" else "$rate FPS"
                 val set={ failed=runCatching {store.write(rate);selected=rate}.isFailure }

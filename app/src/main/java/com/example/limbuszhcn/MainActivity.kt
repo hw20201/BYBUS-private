@@ -330,8 +330,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state = model.state
             val appUpdater = model.appUpdater
-            val packagePicker = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenMultipleDocuments(), model::preparePackageUpdate)
             val privatePicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenMultipleDocuments(), model::prepareIndependent)
             val pendingPack = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -464,12 +462,12 @@ class MainActivity : ComponentActivity() {
                     runCatching { exportPicker.launch(archive.name) }.onFailure(model::exportPickerFailed)
                 }
             }
-            LimbusZhCNTheme(firstVisits=true) {
+            LimbusZhCNTheme {
               val pendingRail=androidx.compose.runtime.remember {com.example.limbuszhcn.automation.PendingCruise()}
               androidx.compose.runtime.CompositionLocalProvider(com.example.limbuszhcn.automation.LocalPendingCruise provides pendingRail) {
                 if (backgroundSettings.value) BackgroundSettingsDialog { backgroundSettings.value = false }
                 pendingPack.value?.let { selectedUri ->
-                    BybusDialog(guide="local-source", onDismissRequest = { pendingPack.value = null },
+                    BybusDialog(onDismissRequest = { pendingPack.value = null },
                         title = { androidx.compose.material3.Text("导入并使用汉化包？") },
                         text = { androidx.compose.material3.Text("将关闭游戏并校验所选文本包。账号和游戏资源会保留。") },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = {
@@ -508,15 +506,9 @@ class MainActivity : ComponentActivity() {
                     onContinueRootLaunch = model::continueRootLaunch,
                     onRefresh = model::refresh,
                     onUpdate = model::updateTranslation,
-                    onCheckGameUpdate = model::checkGameUpdate,
-                    onSelectGameSource = model::selectGameSource,
-                    onOpenGamePage = { url -> runCatching { com.example.limbuszhcn.update.GameStores.openPage(this, url) }.onFailure(model::showError) },
-                    onOpenInstallSource = { runCatching { com.example.limbuszhcn.update.GameStores.openSource(this, state.installSource) }.onFailure(model::showError) },
-                    onImportGame = { packagePicker.launch(arrayOf("*/*")) },
                     onImportPrivate = { privatePicker.launch(arrayOf("*/*")) },
                     onChangeGameMode = model::switchGameSource,
                     onSwitchAccount=model::switchAccount,onRemoveIndependent=model::deleteIndependent,
-                    onCheckIndependent = model::checkIndependentGame,
                     onCheckAurora = model::checkAuroraGame,
                     onDownloadIndependent = model::downloadIndependentGame,
                     onCancelIndependent = model::cancelIndependentDownload,
@@ -1038,7 +1030,9 @@ private fun shortStack(): String =
         .joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
 
 internal fun Throwable.userMessage(): String {
-    if (this is com.example.limbuszhcn.translation.AiTranslationException) return message.orEmpty()
+    if (this is TranslationPreparationFailure || this is com.example.limbuszhcn.translation.AiTranslationException)
+        return message.orEmpty()
+    if (this is IllegalArgumentException && message?.contains("ARM64") == true) return message.orEmpty().take(900)
     val chain = generateSequence(this) { it.cause }.toList()
     return chain.joinToString(separator = "\n") { error ->
         val message = error.message?.takeIf { it.isNotBlank() }
@@ -1048,7 +1042,7 @@ internal fun Throwable.userMessage(): String {
 
 internal fun ContainerStatus.withInstalledVersion(installedVersionCode: Long?): ContainerStatus {
     if (installedVersionCode == null) {
-        return copy(message = "未检测到边狱巴士，请在「更新与副本」下载游戏或导入完整安装包")
+        return copy(message = "未检测到边狱巴士，请在「更新与副本」导入完整的 ARM64 安装包")
     }
     if (!gameImported || importedVersionCode == null) {
         return copy(message = "已检测到边狱巴士 v$installedVersionCode；点击启动后自动导入")

@@ -70,7 +70,6 @@ internal class CruiseOverlayTasks(
             }
         }),LayoutParams(dp(48),dp(48)))
         toolbar.addView(heading,LayoutParams(0,-2,1f))
-        toolbar.tutorial("preset")
         addView(toolbar,LayoutParams(-1,-2))
         addView(status.apply {setPadding(dp(8),dp(4),dp(8),dp(8));maxLines=3;ellipsize=TextUtils.TruncateAt.END},LayoutParams(-1,-2))
         addView(rows,LayoutParams(-1,-2))

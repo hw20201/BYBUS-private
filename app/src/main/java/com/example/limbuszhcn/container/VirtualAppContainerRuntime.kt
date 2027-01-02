@@ -490,7 +490,7 @@ private class VirtualAppBridge(
 
     private fun nativeDeployment(packageName: String) = NativeLibraryDeployment(
         VEnvironment.getAppLibDirectory(packageName).toPath(),
-        runtimeLibraryAbis(Build.SUPPORTED_64_BIT_ABIS.toList()),
+        com.example.limbuszhcn.hostRuntimeAbis(),
         if (packageName == LocalContainerRuntime.GAME_PACKAGE) "libil2cpp.so" else null)
 
     fun isVirtualAppInstalled(packageName: String): Boolean = VirtualCore.get().isAppInstalled(packageName)

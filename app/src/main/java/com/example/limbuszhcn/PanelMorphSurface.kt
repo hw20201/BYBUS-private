@@ -55,12 +55,14 @@ internal fun PanelMorphSurface(
     val borderColor = C.Line
     val launchHighlight = if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4)
     val sourceContent = transition.source
+    val fromBadge = sourceContent != null && sourceContent.badgeSize > 0f
+    val initialFill = if (sourceContent != null && fromBadge) sourceContent.badgeColor() else homeColor
     val frame = { PanelMorph.frame(source, destination, transition.presentation.value, 28f * density) }
     val width = destination.width.roundToInt().coerceAtLeast(1)
     val height = destination.height.roundToInt().coerceAtLeast(1)
     fun Modifier.centeredLayer(capsule: Boolean) = graphicsLayer {
         val bounds = frame().bounds
-        val p = transition.presentation.value
+        val p = PanelMorph.contentProgress(transition.presentation.value, fromBadge)
         val zoom = if (capsule) PanelMorph.sourceContentScale(p) else 1f
         scaleX = zoom * width / bounds.width.coerceAtLeast(1f)
         scaleY = zoom * height / bounds.height.coerceAtLeast(1f)
@@ -94,7 +96,7 @@ internal fun PanelMorphSurface(
         shadowElevation = 6f * density * PanelMorph.panelElevation(transition.presentation.value)
     }.then(modifier).drawWithContent {
         val p = transition.presentation.value.coerceIn(0f, 1f)
-        val fill = lerp(homeColor, panelColor, p)
+        val fill = lerp(initialFill, panelColor, p)
         if (sourceContent?.launchControl == true && p < 1f) {
             drawRect(Brush.linearGradient(listOf(lerp(launchHighlight, panelColor, p), fill)))
         } else drawRect(fill)

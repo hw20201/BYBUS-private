@@ -44,7 +44,7 @@ internal fun SummaryHeading(icon: Glyph, title: String, status: String? = null, 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LauncherGlyph(icon, C.Accent, Modifier.size(20.dp))
-        ControlText(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).guideTarget(title))
+        ControlText(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         status?.let {
             Text(it, color = if (ready) C.Accent else C.Muted, style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.widthIn(max = 96.dp))
@@ -68,14 +68,14 @@ internal fun <T> SourceTabs(options: List<T>, selected: T, label: (T) -> String,
     onSelect: (T) -> Unit, trackColor: Color = C.Background) {
     // ControlText is single-line. Measure it with its real font metrics and
     // padding instead of locking the whole row to an intrinsic height estimate.
-    Row(Modifier.fillMaxWidth().guideTarget(description)
+    Row(Modifier.fillMaxWidth()
         .background(trackColor, RoundedCornerShape(16.dp)).padding(6.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { option ->
             val active = option == selected
             val background by animateColorAsState(if (active) C.AccentSoft else trackColor, tween(180), label = "source background")
             val foreground by animateColorAsState(if (active) C.Accent else C.Muted, tween(180), label = "source label")
             val shadowStrength by animateFloatAsState(if (active) .45f else 0f, tween(220), label = "source shadow")
-            Box(Modifier.weight(1f).guideTarget(label(option))
+            Box(Modifier.weight(1f)
                 .neumorphicSurface(background, 12.dp, blurRadius = 4.dp, shadowOffset = 1.dp, strength = shadowStrength)
                 .craftPress(PressKind.Chip,shape=RoundedCornerShape(12.dp)).background(background, RoundedCornerShape(12.dp))
                 .selectable(active,remember { androidx.compose.foundation.interaction.MutableInteractionSource() },null,role=Role.Tab) { if (!active) onSelect(option) }

@@ -64,7 +64,7 @@ internal fun ActionIconButton(glyph: Glyph, description: String, onClick: () -> 
         else -> C.Muted
     }, tween(140), label = "icon action tint")
     IconButton(onClick = onClick, enabled = enabled && !busy, interactionSource = interaction,
-        modifier = modifier.size(48.dp).guideTarget(description).craftPress(PressKind.Icon,enabled && !busy).semantics {
+        modifier = modifier.size(48.dp).craftPress(PressKind.Icon,enabled && !busy).semantics {
             contentDescription = description
             if (busy) stateDescription = "正在处理"
         }) {

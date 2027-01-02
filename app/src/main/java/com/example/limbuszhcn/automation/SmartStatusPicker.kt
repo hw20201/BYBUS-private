@@ -1,9 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.LocalGuideReview
-
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,8 +74,7 @@ private enum class BattleFilter(val title:String) {
 @Composable internal fun SmartStatusField(
     rule: SmartRule, entries: Map<String, SmartStatusIndex.Entry>, change: (SmartRule) -> Unit, enemy:Boolean=false
 ) {
-    val reviewing=LocalGuideReview.current?.topic=="condition"
-    var open by remember { mutableStateOf(reviewing) }
+    var open by remember { mutableStateOf(false) }
     val selected = entries[rule.effect]
     Row(Modifier.fillMaxWidth().rowPress(panelRow = true) { open = true }.heightIn(min = 52.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +108,7 @@ private enum class BattleFilter(val title:String) {
             Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
                     CruiseHeader(if(enemy)"选择目标状态" else "选择自身状态", { open = false })
-                    OutlinedTextField(query, { query = it.take(72) }, Modifier.fillMaxWidth().guideTarget("搜索状态名，如充能、破裂"),
+                    OutlinedTextField(query, { query = it.take(72) }, Modifier.fillMaxWidth(),
                         label = { Text("搜索状态名，如充能、破裂") }, singleLine = true, shape = MaterialTheme.shapes.large,
                         leadingIcon = { CruiseGlyph(CruiseIcon.Search) },
                         trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("清空") } })
@@ -145,8 +140,8 @@ private enum class BattleFilter(val title:String) {
 
 @Composable private fun StatusChoice(title: String, info: String, active: Boolean, first:Boolean=false, select: () -> Unit) {
     val target=when{
-        first->Modifier.guideTarget("状态选项")
-        title=="不限状态"->Modifier.guideTarget("不限状态")
+        first->Modifier
+        title=="不限状态"->Modifier
         else->Modifier
     }
     Surface(modifier=target,color = if (active) C.AccentSoft else C.Panel, shape = MaterialTheme.shapes.large) {

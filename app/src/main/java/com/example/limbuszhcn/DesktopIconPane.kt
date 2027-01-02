@@ -105,7 +105,7 @@ internal fun DesktopIconPane() {
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         var customChoice by rememberSaveable { mutableStateOf(false) }
-        val customTab=customChoice || guideStep("desktop-icon")>0
+        val customTab=customChoice
         SourceTabs(listOf(false,true),customTab,{if(it)"自选图片" else "内置样式"},"图标来源",{customChoice=it})
         val onStyle: (DesktopIconStyle) -> Unit = { style -> work {
             withContext(Dispatchers.IO) { icons.select(style) }
@@ -126,7 +126,7 @@ internal fun DesktopIconPane() {
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("桌面名称",Modifier.guideTarget("桌面名称"), style = MaterialTheme.typography.bodyMedium, color = C.Muted)
+                        Text("桌面名称",Modifier, style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                         Text(desktopName, style = MaterialTheme.typography.bodyLarge)
                     }
                     ActionIconButton(Glyph.Edit, "修改桌面名称", { nameDraft = desktopName; editingName = true }, enabled = !busy)
@@ -151,7 +151,7 @@ internal fun DesktopIconPane() {
                 Button(onClick = { work {
                     withContext(Dispatchers.IO) { icons.requestCustom() }.also { pinAttempt++ }
                 } }, enabled = !busy && custom != null && supported,
-                    modifier = Modifier.fillMaxWidth().guideTarget("应用到桌面").heightIn(min = 48.dp)) { Text(if (pinned) "更新桌面图标" else "应用到桌面") }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (pinned) "更新桌面图标" else "应用到桌面") }
                 if (!supported) Text("当前桌面不支持自定义入口，可使用内置样式。", style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -174,7 +174,7 @@ internal fun DesktopIconPane() {
                 } }, onDelete = { deleting = it.id })
         }
     }
-    if (editingName) BybusDialog(guide="desktop-icon", onDismissRequest = { editingName = false }, title = { Text("桌面名称",Modifier.guideTarget("桌面名称")) },
+    if (editingName) BybusDialog(onDismissRequest = { editingName = false }, title = { Text("桌面名称",Modifier) },
         text = { OutlinedTextField(nameDraft, { if (it.codePointCount(0, it.length) <= 24) nameDraft = it },
             Modifier.fillMaxWidth().semantics { contentDescription = "桌面名称" },
             singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(14.dp),

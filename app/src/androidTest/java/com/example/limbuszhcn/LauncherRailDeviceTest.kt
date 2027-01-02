@@ -45,11 +45,10 @@ class LauncherRailDeviceTest {
             }
         }
         val manager=context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-        error("Navigation did not enter idle. intro=${fx.progress()} tour=${fx.tour} reader=${manager.isTouchExplorationEnabled}")
+        error("Navigation did not enter idle. intro=${fx.progress()} reader=${manager.isTouchExplorationEnabled}")
     }
     private fun start() {
         prefs.edit().putString("pinned","translation,coverage").commit()
-        memory.edit().putBoolean("welcome",false).commit()
         fx=HomeFx(memory,{})
         ui.mainClock.autoAdvance=false
         lateinit var host:android.view.View
@@ -57,7 +56,7 @@ class LauncherRailDeviceTest {
             host=androidx.compose.ui.platform.LocalView.current
             LimbusZhCNTheme {
                 CompositionLocalProvider(LocalHomeFx provides fx) {
-                    HomeAnimations(fx,true,true)
+                    HomeAnimations(fx)
                     Column(Modifier.fillMaxSize()) {
                         LauncherPager(rememberScrollState(),false,{},{},
                             { Box(Modifier.size(36.dp).testTag("fixed-right")) },
@@ -80,9 +79,9 @@ class LauncherRailDeviceTest {
         var style by mutableStateOf(BrandStyle.Dots)
         ui.setContent {
             key(style) {
-                val current=remember{HomeFx(memory,{},restoredStyle=style).apply { first=false }}
+                val current=remember{HomeFx(memory,{},restoredStyle=style)}
                 SideEffect { fx=current }
-                HomeAnimations(current,true,true)
+                HomeAnimations(current)
                 Box(Modifier.fillMaxSize()) { IntroSkipTarget(current) }
             }
         }
@@ -142,7 +141,7 @@ class LauncherRailDeviceTest {
         assertEquals(replayed,fx.style)
         assertEquals(replayed.name,memory.getString("last_intro",null))
     }
-    @Test fun wakeWithBodyOrHeaderSwipeAndKeepTheGuidePinned() {
+    @Test fun wakeWithBodyOrHeaderSwipeAndReturnToIdle() {
         start()
         awaitRest()
         ui.onNodeWithTag("ticket").performTouchInput {swipeLeft()}
@@ -152,11 +151,6 @@ class LauncherRailDeviceTest {
         rest().performTouchInput {swipeRight()}
         tick(830)
         ui.onNodeWithText("启动").assertIsSelected()
-        ui.runOnIdle { fx.tour=0 }
-        tick(RailMotion.IDLE_MILLIS+1150)
-        rest().assertDoesNotExist()
-        ui.onNodeWithContentDescription("自选快速页面").assertIsDisplayed()
-        ui.runOnIdle { fx.tour=-1 }
         awaitRest()
         rest().performClick()
         tick(610)

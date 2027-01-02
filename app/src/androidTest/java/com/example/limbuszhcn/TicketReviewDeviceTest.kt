@@ -64,10 +64,7 @@ class TicketReviewDeviceTest {
         try {
             host.getSharedPreferences("cruise",0).edit().putBoolean("enabled",true)
                 .putBoolean("risk_acknowledged",true).commit()
-            host.getSharedPreferences("home_experience",0).edit().putBoolean("welcome",false).commit()
             host.getSharedPreferences("launcher_pages",0).edit().putString("pinned","translation").commit()
-            FirstVisits(host).mark(FirstVisits.HOME)
-            FirstVisits(host).mark("page/dialog/start")
             CruisePresetSelection.saveDraft(host,CruisePresetSelection.Draft(team.id,"damage",config))
             val original=CruisePresetSelection.load(host)
             ui.setContent {
@@ -75,12 +72,10 @@ class TicketReviewDeviceTest {
                     val ctx=LocalContext.current
                     root=LocalView.current.rootView
                     CompositionLocalProvider(LocalContext provides remember(ctx){wrapped(ctx)}) {
-                        LimbusZhCNTheme(firstVisits=true) {
+                        LimbusZhCNTheme {
                             LauncherScreen(LauncherUiState(),ProjectTrackingState(),AppUpdateState(108),visible=true,
                                 onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-                                onLaunch={starts.incrementAndGet()},onRefresh={},onUpdate={},onCheckGameUpdate={},
-                                onSelectGameSource={},onOpenGamePage={},onInstallGame={},onImportGame={},onOpenInstallSource={},
-                                onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
+                                onLaunch={starts.incrementAndGet()},onRefresh={},onUpdate={},onInstallGame={},onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
                                 onRefreshProject={},onSelectProjectSource={},onOpenLink={})
                         }
                     }

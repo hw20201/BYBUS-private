@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.guideTarget
+
 import com.example.limbuszhcn.Glyph
 import com.example.limbuszhcn.LauncherGlyph
 import com.example.limbuszhcn.LocalGamePanel
@@ -50,7 +50,7 @@ import org.json.JSONObject
         danger->C.Error.copy(.085f)
         else->C.AccentSoft
     },tween(160),label="巡航操作")
-    val layout=Modifier.weight(1f).fillMaxHeight().guideTarget(title).heightIn(min=56.dp).clip(shape).background(color)
+    val layout=Modifier.weight(1f).fillMaxHeight().heightIn(min=56.dp).clip(shape).background(color)
         .clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=4.dp,vertical=10.dp)
     // Use a measured, integral text box. The natural single-line advance on
     // some density/font combinations is a fraction wider than the rounded box.
@@ -100,8 +100,8 @@ import org.json.JSONObject
                 .padding(start=18.dp,end=18.dp,top=17.dp,bottom=6.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                     CruiseGlyph(if(paused)CruiseIcon.Pause else CruiseIcon.Compass,C.Accent,Modifier.size(21.dp))
-                    ControlText("当前任务",Modifier.weight(1f).guideTarget("当前任务"),style=MaterialTheme.typography.titleSmall,color=C.Accent)
-                    if(paused&&!stored&&!waiting)IconButton({CruiseShelf.keep(context,token)},Modifier.size(44.dp).guideTarget("收至侧边")
+                    ControlText("当前任务",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=C.Accent)
+                    if(paused&&!stored&&!waiting)IconButton({CruiseShelf.keep(context,token)},Modifier.size(44.dp)
                         .semantics {contentDescription="收至侧边"}){LauncherGlyph(Glyph.Pin,C.Accent,Modifier.size(20.dp))}
                     Row(Modifier.clip(CircleShape).background(C.Panel.copy(.85f)).padding(horizontal=11.dp,vertical=6.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

@@ -455,7 +455,7 @@ open class MigrationActivity : ComponentActivity() {
         val model = MigrationModel.get(application)
         if (model.state.shouldInspectOnEntry(restoring = savedInstanceState != null)) model.refresh()
         setContent {
-            LimbusZhCNTheme(firstVisits=true) {
+            LimbusZhCNTheme {
                 Box(Modifier.fillMaxSize()) {
                     TransferFlow(model, quick=false, front=true, prepareTarget=::prepareTarget, leave=::leaveMigration)
                     com.example.limbuszhcn.automation.CruiseShelfHost()

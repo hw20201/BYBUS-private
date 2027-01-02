@@ -379,6 +379,30 @@ class LiveTranslationTest {
         assertEquals("确认", button.getString("text"))
     }
 
+    @Test fun localizedSpeechKeepsInlineColorsAndOriginalSpeakerMetadata() {
+        val bubble = "JP_BattleSpeechBubbleDlg-a1c10p2.json"
+        val story = "StoryData/JP_S101A.json"
+        val colored = "<i><color=#50acff>注意</color></i>\n前方！"
+        val texts = mapOf(
+            bubble to """{"dataList":[{"id":"battle_speechbubble_10808_1","dlg":${JSONObject.quote(colored)},"color":"bad"}]}""",
+            story to """{"dataList":[{"id":1,"model":"이상","content":"<color=#d4e1e8>李箱</color>"}]}"""
+        )
+        val runtime = prepare(texts.keys.toList(), texts = texts).open()!!
+        for (locale in listOf("jp", "en", "kr")) {
+            fun read(file: String, source: String) = JSONObject(requireNotNull(runtime.translate(
+                "Localize/$locale/" + file.replace("JP_", "${locale.uppercase()}_"), source
+            ))).getJSONArray("dataList")
+            val bubbles = read(bubble, """{"dataList":[{"id":"other","dlg":"Keep"},
+                {"id":"battle_speechbubble_10808_1","dlg":"Watch out!","color":"#abcdef"}]}""")
+            assertEquals("Keep", bubbles.getJSONObject(0).getString("dlg"))
+            assertEquals(colored, bubbles.getJSONObject(1).getString("dlg"))
+            assertEquals("#abcdef", bubbles.getJSONObject(1).getString("color"))
+            val line = read(story, """{"dataList":[{"id":1,"model":"이상","content":"Yi Sang"}]}""").getJSONObject(0)
+            assertEquals("이상", line.getString("model"))
+            assertEquals("<color=#d4e1e8>李箱</color>", line.getString("content"))
+        }
+    }
+
     @Test fun gameLanguageDoesNotChangeTheIdentityOfATranslatedTable() {
         val runtime = prepare(listOf("menu/JP_UI.json")).open()!!
         for ((key, first, second) in listOf(

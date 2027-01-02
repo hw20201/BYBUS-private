@@ -25,6 +25,6 @@ import androidx.compose.ui.unit.dp
         Modifier.basicMarquee(iterations=Int.MAX_VALUE,initialDelayMillis=1750,
             velocity=36.dp,spacing=MarqueeSpacing(30.dp))
     else Modifier.horizontalScroll(rememberScrollState())
-    Text(line,modifier.guideTarget(line).then(travel),color=color,style=style,fontWeight=fontWeight,textAlign=textAlign,
+    Text(line,modifier.then(travel),color=color,style=style,fontWeight=fontWeight,textAlign=textAlign,
         maxLines=1,softWrap=false)
 }

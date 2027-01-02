@@ -1,7 +1,6 @@
 package com.example.limbuszhcn.automation
 
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.guideTarget
 
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.animation.AnimatedVisibility
@@ -37,7 +36,7 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if(exp)"经验关卡" else "纺锤关卡",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=C.Accent)
                 TextButton(onReadCatalog,enabled=editable,contentPadding=PaddingValues(horizontal=8.dp)) {
-                    CruiseGlyph(CruiseIcon.Sync,C.Accent,Modifier.size(16.dp));Spacer(Modifier.width(5.dp));Text("读取关卡",Modifier.guideTarget("读取关卡"),style=MaterialTheme.typography.labelMedium)
+                    CruiseGlyph(CruiseIcon.Sync,C.Accent,Modifier.size(16.dp));Spacer(Modifier.width(5.dp));Text("读取关卡",Modifier,style=MaterialTheme.typography.labelMedium)
                 }
             }
             if(exp) {
@@ -63,8 +62,7 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
         TaskOption(CruiseIcon.Maze,"镜像迷宫",value.mirror,editable,{onChange(value.copy(mirror=it))},
             "${value.difficultyLabel()} ${value.endFloor} 层") {
             var selected by rememberSaveable {mutableIntStateOf(0)}
-            val step=com.example.limbuszhcn.guideStep("mirror")
-            val section=if(step in 0..2)step else selected
+            val section=selected
             DeckTabs(listOf("挑战","路线","结算"),section){selected=it}
             if(section==1) {
                 ImportedGuideSettings(value,smartMembers,editable,teamHelm?.helmMode==HelmMode.Follow,onChange)
@@ -73,7 +71,7 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
                 }
                 MirrorPickOptions(value.strategy,editable,CruiseFloorThemes.maximum(value.hard),teamSkips,
                     {openMirrorPage(MirrorPage.Shop)}){onChange(value.copy(strategy=it))}
-                OutlinedButton({openMirrorPage(MirrorPage.Packs)},Modifier.fillMaxWidth().guideTarget("逐层卡包与通用备选"),enabled=editable){Text("逐层卡包与通用备选")}
+                OutlinedButton({openMirrorPage(MirrorPage.Packs)},Modifier.fillMaxWidth(),enabled=editable){Text("逐层卡包与通用备选")}
                 OutlinedButton({openMirrorPage(MirrorPage.Events)},Modifier.fillMaxWidth(),enabled=editable){Text("卡包事件")}
             } else if(section==0) {
             SourceTabs(listOf(false,true),value.hard,{if(it)"困难" else "普通"},"镜像迷宫难度",{if(editable)onChange(value.withMirrorFloors(hard=it))})
@@ -267,10 +265,9 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
 
 @Composable private fun TaskOption(icon:CruiseIcon,title:String,checked:Boolean,enabled:Boolean,onCheck:(Boolean)->Unit,
     summary:String,content:@Composable ColumnScope.()->Unit) {
-    val topic=if(icon==CruiseIcon.Daily)"daily" else "mirror"
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val revealed=expanded || com.example.limbuszhcn.guideStep(topic)>=0
-    Row(Modifier.fillMaxWidth().guideTarget(title).heightIn(min=60.dp),verticalAlignment=Alignment.CenterVertically,
+    val revealed=expanded
+    Row(Modifier.fillMaxWidth().heightIn(min=60.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         Row(Modifier.weight(1f).rowPress{expanded=!expanded}.heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -288,7 +285,6 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
     DeckDetail(revealed){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text("配置$title",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=C.Accent)
-            com.example.limbuszhcn.GuideButton(if(icon==CruiseIcon.Daily)"daily" else "mirror")
         }
         content()
     }
@@ -302,31 +298,29 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
 
 @Composable private fun OptionalTasks(icon:CruiseIcon,title:String,configured:List<String>,content:@Composable ColumnScope.()->Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val topic=if(icon==CruiseIcon.Energy)"energy" else "rewards"
-    val revealed=expanded || com.example.limbuszhcn.guideStep(topic)>=0
+    val revealed=expanded
     DeckRow(icon,title,when(configured.size){0->"未开启";1->configured.first();else->"${configured.size} 项"},expanded=revealed){expanded=!expanded}
     DeckDetail(revealed){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(if(icon==CruiseIcon.Energy)"体力与模块" else "日常奖励",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=C.Accent)
-            com.example.limbuszhcn.GuideButton(if(icon==CruiseIcon.Energy)"energy" else "rewards")
         }
         content()
     }
 }
 
 @Composable internal fun ToggleOption(title:String,value:Boolean,enabled:Boolean,change:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().guideTarget(title).rowPress(enabled, panelRow = true,
+    Row(Modifier.fillMaxWidth().rowPress(enabled, panelRow = true,
             role = androidx.compose.ui.semantics.Role.Switch, checked = value) { change(!value) }
             .heightIn(min=42.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        ControlText(title,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f).guideTarget(title))
+        ControlText(title,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))
         Switch(value,null,enabled=enabled)
     }
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CountOption(title:String,value:Int,range:IntRange,enabled:Boolean,change:(Int)->Unit) {
     // Keep the stepper together. A narrow screen or large font can use a second row.
-    FlowRow(Modifier.fillMaxWidth().guideTarget(title),horizontalArrangement=Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
         ControlText(title,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.align(Alignment.CenterVertically).padding(end=8.dp))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             IconButton({change(value-1)},enabled=enabled&&value>range.first){Text("−",style=MaterialTheme.typography.titleLarge)}
@@ -341,7 +335,7 @@ internal fun LazyGridScope.cruiseTaskOptions(value:CruisePlanSettings, editable:
         if (input.toIntOrNull()!=value && !(input.isEmpty()&&value==0)) input=value.toString()
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        ControlText(title,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f).guideTarget(title))
+        ControlText(title,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))
         OutlinedTextField(input,{s->
             if(s.isEmpty()){input=s;change(0)}
             else if(s.all(Char::isDigit))s.toIntOrNull()?.takeIf{it in range}?.let{input=s;change(it)}

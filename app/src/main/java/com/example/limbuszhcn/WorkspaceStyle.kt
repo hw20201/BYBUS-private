@@ -41,7 +41,7 @@ internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
 }
 
 @Composable internal fun WorkspaceTitle(
-    icon: Glyph, title: String, modifier: Modifier = Modifier, guide:String=GuideBook.workspace(title), trailing: @Composable () -> Unit = {}
+    icon: Glyph, title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}
 ) {
     Row(modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=2.dp,vertical=4.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -50,13 +50,12 @@ internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
         }
         ControlText(title,Modifier.weight(1f).semantics{ heading() },color=C.Ink,
             style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-        GuideButton(guide)
         trailing()
     }
 }
 
 @Composable internal fun WorkspaceLabel(title:String, action:(@Composable () -> Unit)?=null) {
-    Row(Modifier.fillMaxWidth().heightIn(min=30.dp).guideTarget(title).padding(horizontal=4.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min=30.dp).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.width(4.dp).height(14.dp).background(C.Accent.copy(.72f),CircleShape))
         ControlText(title, Modifier.weight(1f).semantics{ heading() }, color=C.Ink,
@@ -97,7 +96,7 @@ internal val LocalQuickWorkspace = staticCompositionLocalOf { false }
                         val fill by androidx.compose.animation.animateColorAsState(
                             if(active)C.Accent else if(LocalQuickWorkspace.current)C.Background else C.Panel,
                             androidx.compose.animation.core.tween(162),label="choice")
-                        Box(Modifier.width(cell).guideTarget(title(value)).heightIn(min=48.dp)
+                        Box(Modifier.width(cell).heightIn(min=48.dp)
                             .craftPress(PressKind.Chip,shape=shape).background(fill,shape).clip(shape)
                             .selectable(active,role=Role.RadioButton){ if(!active)pick(value) }
                             .padding(6.dp),contentAlignment=Alignment.Center) {

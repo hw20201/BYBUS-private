@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -48,8 +46,8 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(),contentAlignment=Alignment.TopCenter) {
                 val compact=maxHeight<540.dp || LocalDensity.current.fontScale>1.4f
                 Column(Modifier.widthIn(max=660.dp).fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    CruiseHeader(CruiseSinners.names[sinner-1],dismiss,"gear"){
-                        TextButton({save(choice)},Modifier.guideTarget("完成")){Text("完成")}
+                    CruiseHeader(CruiseSinners.names[sinner-1],dismiss){
+                        TextButton({save(choice)},Modifier){Text("完成")}
                     }
                     DeckTabs(listOf("人格","E.G.O"),if(equipment)1 else 0) { equipment=it==1;search="" }
                     if(equipment) {

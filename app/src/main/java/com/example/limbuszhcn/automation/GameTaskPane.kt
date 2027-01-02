@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -68,7 +66,7 @@ private data class QuickEdit(val draft:CruisePresetSelection.Draft,val preset:Cr
         CruiseHeader(when { current==null->"快捷任务";current.preset!=null->"修改快捷任务";else->"下一次任务" },goBack)
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(model==null) {
-            if(!busy)OutlinedButton({load()},Modifier.fillMaxWidth()){Text("重新读取",Modifier.guideTarget("重新读取"))}
+            if(!busy)OutlinedButton({load()},Modifier.fillMaxWidth()){Text("重新读取",Modifier)}
         } else if(current!=null) {
             NextTaskEditor(current,model.teams,busy) { value,save ->
                 val old=current.preset
@@ -137,7 +135,7 @@ private data class QuickEdit(val draft:CruisePresetSelection.Draft,val preset:Cr
             }
         }
     }
-    failure?.let{msg->BybusDialog(guide="start",onDismissRequest={failure=null},confirmButton={TextButton({failure=null}){Text("知道了")}},
+    failure?.let{msg->BybusDialog(onDismissRequest={failure=null},confirmButton={TextButton({failure=null}){Text("知道了")}},
         title={Text("请核对任务")},text={Text(msg)})}
 }
 

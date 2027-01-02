@@ -44,7 +44,7 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun LimbusZhCNTheme(darkTheme: Boolean = isSystemInDarkTheme(), firstVisits:Boolean=false, content: @Composable () -> Unit) {
+fun LimbusZhCNTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colors = if (darkTheme) DarkColors else LightColors
     val view = LocalView.current
     if (!view.isInEditMode) DisposableEffect(view, darkTheme) {
@@ -67,6 +67,6 @@ fun LimbusZhCNTheme(darkTheme: Boolean = isSystemInDarkTheme(), firstVisits:Bool
         extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
         medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp),
         extraLarge = RoundedCornerShape(32.dp))) {
-        com.example.limbuszhcn.FirstVisitHost(firstVisits){ com.example.limbuszhcn.SafeTextInput(content) }
+        com.example.limbuszhcn.SafeTextInput(content)
     }
 }

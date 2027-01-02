@@ -192,7 +192,7 @@ internal fun LaunchButton(action: LaunchAction, enabled: Boolean, step: Int,
             }
         })
         Box(modifier=Modifier.padding(horizontal=12.dp,vertical=16.dp).widthIn(max=width).fillMaxWidth()
-            .heightIn(min=56.dp).onSizeChanged { buttonSize=it }.spot("launch").guideTarget("车票启动键").guideTarget(action.title)
+            .heightIn(min=56.dp).onSizeChanged { buttonSize=it }
             .craftPress(PressKind.Launch,enabled && animated,splash=touch,busy=busy,shape=CircleShape)
             .clip(CircleShape).drawWithCache {
                 val porcelain=Brush.verticalGradient(when {

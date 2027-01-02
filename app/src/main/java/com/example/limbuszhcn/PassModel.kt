@@ -19,8 +19,8 @@ internal object PassModel {
     // A Presentation can post an initial clear before the first game draw.
     // Wait for both time and fresh buffers. Never infer game activity from a still.
     fun splitFramesReady(frames:Int,elapsedMs:Long)=frames>=3 && elapsedMs>=120L
-    fun canPresentPending(paperAtRest:Boolean,tutorial:Boolean,firstHome:Boolean,locked:Boolean):Boolean =
-        paperAtRest && !tutorial && !firstHome && !locked
+    fun canPresentPending(paperAtRest:Boolean,locked:Boolean):Boolean =
+        paperAtRest && !locked
     fun nextStyle(previous:BrandStyle?,random:kotlin.random.Random=kotlin.random.Random.Default):BrandStyle =
         listOf(BrandStyle.Dots,BrandStyle.Slash,BrandStyle.Bounce).filterNot {it==previous}.random(random)
     fun tablet(shortSideDp:Int)=shortSideDp>=600

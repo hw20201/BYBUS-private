@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +32,11 @@ internal fun quickDraftPlan(current:CruisePlanSettings,hasSaved:Boolean)=if(hasS
     val draft=remember(initial,chosen,recovered){
         if(chosen==3 && recovered!=null)recovered else quickTemplate(choices[chosen.coerceIn(0,2)],initial)
     }
-    BybusDialog(guide="preset", onDismissRequest=onDismiss,title={Text("选择任务模板")},text={
+    BybusDialog(onDismissRequest=onDismiss,title={Text("选择任务模板")},text={
         Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             val names=listOf("每日采光","普通镜像迷宫","困难镜像迷宫")+listOfNotNull(recovered?.let{"上次未保存的草稿"})
             names.forEachIndexed { index,name ->
-                Surface(onClick={chosen=index},modifier=Modifier.then(if(index==chosen)Modifier.guideTarget("任务模板") else Modifier),shape=RoundedCornerShape(16.dp),
+                Surface(onClick={chosen=index},modifier=Modifier,shape=RoundedCornerShape(16.dp),
                     color=if(chosen==index)C.AccentSoft else C.Background) {
                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
                         CruiseGlyph(if(index==0)CruiseIcon.Daily else if(index==3)CruiseIcon.Plans else CruiseIcon.Maze,C.Accent,Modifier.size(20.dp))
@@ -47,11 +45,11 @@ internal fun quickDraftPlan(current:CruisePlanSettings,hasSaved:Boolean)=if(hasS
                     }
                 }
             }
-            Text("将执行",Modifier.guideTarget("执行清单"),style=MaterialTheme.typography.labelLarge,color=C.Accent)
+            Text("将执行",Modifier,style=MaterialTheme.typography.labelLarge,color=C.Accent)
             CruisePlanSummary(draft)
             Text(if(chosen==3)"恢复草稿后可继续调整。" else "替换任务与预算，保留队伍、迷宫偏好和领航规则。应用后可再调整。",style=MaterialTheme.typography.bodyMedium,color=C.Muted)
         }
-    },confirmButton={TextButton({onApply(draft)},Modifier.guideTarget("应用到下次任务")){Text("应用到下次任务")}},
+    },confirmButton={TextButton({onApply(draft)},Modifier){Text("应用到下次任务")}},
       dismissButton={TextButton(onDismiss){Text("取消")}})
 }
 

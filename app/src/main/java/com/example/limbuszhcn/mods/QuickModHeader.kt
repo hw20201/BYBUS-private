@@ -18,7 +18,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
 /** Measure the label before allocating optional decoration. In particular, never
  * give the import button and the switch their intrinsic widths before the heading. */
 @Composable internal fun QuickModHeader(
-    music:Boolean, allowImport:Boolean, busy:Boolean, guideReady:Boolean,
+    music:Boolean, allowImport:Boolean, busy:Boolean,
     importFile:()->Unit, toggle:@Composable ()->Unit
 ) {
     val title=if(music)"背景音乐" else "我的模组"
@@ -35,13 +35,13 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
         val emblem=maxWidth>=needed+sizeForActions+(if(showLabel)136.dp else 104.dp)
         val actions:@Composable RowScope.()->Unit={
             if(showLabel) {
-                FilledTonalButton(importFile,Modifier.heightIn(min=48.dp).guideTarget("快速导入"),
+                FilledTonalButton(importFile,Modifier.heightIn(min=48.dp),
                     contentPadding=PaddingValues(horizontal=11.dp,vertical=6.dp),enabled=!busy) {
                     LauncherGlyph(Glyph.Import,C.OnAccentSoft,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp));Text("导入",maxLines=1)
                 }
             }else if(allowImport) {
-                FilledTonalIconButton(importFile,Modifier.size(48.dp).guideTarget("快速导入")
+                FilledTonalIconButton(importFile,Modifier.size(48.dp)
                     .semantics{contentDescription="导入 Mod"},enabled=!busy,shape=CircleShape) {
                     LauncherGlyph(Glyph.Import,C.OnAccentSoft,Modifier.size(21.dp))
                 }
@@ -54,7 +54,6 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                 if(emblem)LauncherGlyph(if(music)Glyph.Music else Glyph.Apps,C.Accent,Modifier.size(27.dp))
                 Text(title,Modifier.weight(1f).testTag("quick-mod-title").semantics{heading()},
                     style=style,color=C.Ink, maxLines=if(stacked)2 else 1)
-                GuideButton(if(music)"music" else "mods",automatic=guideReady)
                 if(!stacked)actions()
             }
             if(stacked)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,

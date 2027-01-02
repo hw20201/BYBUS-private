@@ -130,7 +130,7 @@ internal fun StaminaReminderPane() {
     }
 
     DetailCard {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).guideTarget("开启提醒")
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(state.enabled, enabled = !saving, role = Role.Switch) { checked ->
                 when {
                     !checked -> save { StaminaReminders.setEnabled(app, false); true }

@@ -14,26 +14,49 @@ import java.util.zip.ZipFile
 // The published engine is arm64-only. Host preference order may start with
 // x86_64 on systems offering an ARM translation layer. All components sharing
 // the engine (including multi-ABI GmsCore) must load the same instruction set.
-internal fun runtimeLibraryAbis(system64: List<String>): List<String> =
-    listOf(com.example.limbuszhcn.DeviceCompatibilityReport.REQUIRED_ABI).filter { it in system64 }
+internal fun runtimeLibraryAbis(
+    system64: List<String>, all: List<String> = emptyList(), process64: Boolean = true,
+    processArch: String = ""
+): List<String> {
+    val arm = com.example.limbuszhcn.DeviceCompatibilityReport.REQUIRED_ABI
+    if (!process64) return emptyList()
+    // Some ROMs omit the separate 64-bit property even on an arm64 process.
+    return if (arm in system64 || arm in all || processArch.lowercase() in setOf("aarch64", "arm64", arm))
+        listOf(arm) else emptyList()
+}
 
 /** APK identity alone does not prove a completed native-library deployment. */
 internal class NativeLibraryDeployment(private val target: Path, private val supportedAbis: List<String>,
                                        private val requiredLibrary: String? = null) {
-    private data class Library(val apk: Path, val entry: String, val name: String, val size: Long, val crc: Long)
+    private data class Library(val apk: Path, val abi: String, val entry: String, val name: String, val size: Long, val crc: Long)
 
     private fun libraries(apks: List<Path>): List<Library> {
         require(apks.isNotEmpty() && apks.all { Files.isRegularFile(it) }) { "原生库来源 APK 不完整" }
-        val files = apks.flatMap { apk -> ZipFile(apk.toFile()).use { zip ->
-            val entries = zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("lib/") && it.name.endsWith(".so") }.toList()
-            val abi = supportedAbis.firstOrNull { abi -> entries.any { it.name.startsWith("lib/$abi/") } }
-            require(entries.isEmpty() || abi != null) { "游戏组件没有设备支持的原生 ABI" }
-            entries.filter { abi != null && it.name.startsWith("lib/$abi/") }.map {
-                val name = it.name.substringAfterLast('/')
-                require(name.matches(Regex("[A-Za-z0-9_.+-]+\\.so")) && it.size > 0 && it.crc >= 0) { "原生库清单无效" }
-                Library(apk, it.name, name, it.size, it.crc)
-            }
+        // Android selects an ABI for the package, not for each individual split.
+        val candidates = apks.flatMap { apk -> ZipFile(apk.toFile()).use { zip ->
+            zip.entries().asSequence().filter {
+                !it.isDirectory && it.name.startsWith("lib/") && it.name.endsWith(".so")
+            }.map { entry ->
+                val path = entry.name.split('/')
+                require(path.size == 3 && path[1].isNotEmpty() &&
+                    path[2].matches(Regex("[A-Za-z0-9_.+-]+\\.so")) && entry.size > 0 && entry.crc >= 0) {
+                    "原生库清单无效"
+                }
+                Library(apk, path[1], entry.name, path[2], entry.size, entry.crc)
+            }.toList()
         } }
+        val component = if (requiredLibrary != null) "游戏" else "Google 组件"
+        val abi = supportedAbis.firstOrNull { candidate ->
+            candidates.any { it.abi == candidate && (requiredLibrary == null || it.name == requiredLibrary) }
+        }
+        if (candidates.isNotEmpty() || requiredLibrary != null) {
+            require(supportedAbis.isNotEmpty()) { "当前进程无法运行 ARM64，请使用支持 arm64-v8a 的系统" }
+            require(abi != null) {
+                val found = candidates.map { it.abi }.distinct().joinToString().ifEmpty { "无原生库" }
+                "$component 缺少可用的 ARM64 分包（检测到 $found），请导入完整的 arm64-v8a 安装包"
+            }
+        }
+        val files = candidates.filter { it.abi == abi }
         require(files.map { it.name }.distinct().size == files.size) { "不同 APK 包含重复原生库，拒绝覆盖" }
         require(requiredLibrary == null || files.any { it.name == requiredLibrary }) { "缺少游戏核心原生库" }
         return files

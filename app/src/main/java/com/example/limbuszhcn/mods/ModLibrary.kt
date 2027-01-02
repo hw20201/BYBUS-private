@@ -74,7 +74,7 @@ internal enum class ModCategory(val caption:String,val ink:Color,val light:Color
     val required=widths.values.maxOf{(title,count)->title+count}+with(density){30.dp.roundToPx()}
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=6.dp).guideTarget("Mod 分类")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
         val capacity=constraints.maxWidth.coerceAtLeast(1)
         val size=ModCategory.entries.size
         val more=if(capacity<size*required)with(density){48.dp.roundToPx()}else 0
@@ -466,7 +466,7 @@ private val trailingIdentifier=Regex("""[(（]\d+[)）]\s*$""")
                     }
                 }
                 ModCardSwitch(p,!busy && (!plugin || p.enabled),onSwitch,
-                    if(first)Modifier.guideTarget("选用模组") else Modifier)
+                    Modifier)
             }
             ModCardTitle(p.name,Modifier.fillMaxWidth().testTag("mod-name-${p.id}").rowPress(onClick=onExpand))
             if(overlaps>0) Text("有 $overlaps 处资源与其他已选模组重叠",
@@ -485,7 +485,7 @@ private val trailingIdentifier=Regex("""[(（]\d+[)）]\s*$""")
                 val tilt by animateFloatAsState(if(expanded)-90f else 90f,tween(174,easing=CraftEase),label="模组详情")
                 Surface(onClick=onExpand,shape=RoundedCornerShape(15.dp),color=C.AccentSoft,contentColor=C.OnAccentSoft,
                     modifier=Modifier.heightIn(min=48.dp).semantics{stateDescription=if(expanded)"已展开" else "已收起"}
-                        .then(if(first)Modifier.guideTarget("模组管理")else Modifier)){
+                        ){
                     Row(Modifier.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Text(if(expanded)"收起" else "管理",style=MaterialTheme.typography.labelLarge)

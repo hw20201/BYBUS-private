@@ -13,10 +13,6 @@
         <package android:name="com.ProjectMoon.LimbusCompany" />
         <package android:name="com.example.limbuszhcn" />
         <package android:name="com.android.vending" />
-        <package android:name="com.uptodown" />
-        <package android:name="com.qooapp.qoohelper" />
-        <package android:name="com.taptap" />
-        <package android:name="com.taptap.global" />
         <!-- Android 11 起 PackageManager 查询受限；显式声明常见 ROM 的后台权限管理器，
              才能在 vivo/iQOO、MIUI、ColorOS、EMUI 等设备上验证并打开对应设置页。 -->
         <package android:name="com.iqoo.secure" />

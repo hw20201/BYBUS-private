@@ -1,10 +1,8 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.LocalGuideReview
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import com.example.limbuszhcn.BybusDialog
-import com.example.limbuszhcn.guideTarget
+
 import com.example.limbuszhcn.ControlText
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
@@ -89,13 +87,11 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
     var section by remember{mutableIntStateOf(0)}
     var activeRule by remember{mutableStateOf<SmartFamily?>(null)}
     var discard by remember{mutableStateOf(false)}
-    val review=LocalGuideReview.current?.topic
-    val example=remember(review){if(review=="rule")SmartRuleGuide.opener(0) else null}
-    var startRule by remember{mutableStateOf<SmartRule?>(example)}
+    var startRule by remember{mutableStateOf<SmartRule?>(null)}
     val recognitionAtOpen=remember{automatic}
     val scope = rememberCoroutineScope()
     var index by remember{mutableIntStateOf(-1)}
-    var editing by remember{mutableStateOf<SmartRule?>(example)}
+    var editing by remember{mutableStateOf<SmartRule?>(null)}
     val list=rememberLazyListState()
     val defenseList=rememberLazyListState()
     val moreList=rememberLazyListState()
@@ -127,15 +123,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                             global -> "全局规则"
                             teamEditor -> "本队规则"
                             else -> entryTitle?:"战斗领航"
-                        },::back,when{
-                            edit!=null->"rule"
-                            overview==3->"branches"
-                            overview==1->"guard-plan"
-                            overview==2->"helm-advanced"
-                            scene!=null||layer->"scene"
-                            global||teamEditor->"team-helm"
-                            else->"helm"
-                        }) {
+                        },::back) {
                             CruiseAction(if(edit!=null)"保存" else "完成",CruiseIcon.Check,primary=true,
                                 enabled=edit == null || !SmartRuleGuide.contradictory(edit)) {
                                 if(edit!=null) {
@@ -158,21 +146,6 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                             HelmRail(ids.map{titles[it]},ids.indexOf(overview),anchor="打法分类") { overview=ids[it] }
                         }
                         val scroll=when(overview){1->defenseList;2->moreList;3->branchList;else->list}
-                        val topic=when(overview) {
-                            1->"guard-plan"
-                            2->if(review=="rule-share")"rule-share" else "helm-advanced"
-                            3->"branches"
-                            else->if(layer || scene!=null)"scene" else "team-helm"
-                        }
-                        val step=com.example.limbuszhcn.guideStep(topic)
-                        LaunchedEffect(step,topic) {
-                            if(step<0)return@LaunchedEffect
-                            // The catalog and exchange are the last two lazy items.
-                            if(overview==2 && !layer) {
-                                val count=scroll.layoutInfo.totalItemsCount
-                                scroll.scrollToItem((count-if(step==0 && topic=="helm-advanced")2 else 1).coerceAtLeast(0))
-                            } else if(step==0 || overview==0 && step==1)scroll.scrollToItem(0)
-                        }
                         key(overview) {
                             LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,
                                 contentPadding=PaddingValues(16.dp,10.dp,16.dp,26.dp),
@@ -182,7 +155,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                                         val personal=draft.rules.count{it.family==SmartFamily.Personal}
                                         val builtin=draft.rules.filterNot{it.family==SmartFamily.Personal}
                                         if(draft.guardTurns!=0 || battle.fixedGuard)item("priority") {
-                                            TextButton({overview=1},Modifier.guideTarget("守备优先")) {
+                                            TextButton({overview=1},Modifier) {
                                                 Text("守备优先 · "+if(draft.guardTurns!=0)draft.guardLabel() else "固定防御")
                                             }
                                         }
@@ -191,19 +164,19 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                                                 Text(if(showAll)"全部规则" else "自定义 · $personal",Modifier.weight(1f),
                                                     style=MaterialTheme.typography.titleLarge,color=C.Ink)
                                                 Button({editRule(-1,SmartRule(identity=actors.singleOrNull()?:0))},
-                                                    modifier=Modifier.guideTarget("新建规则").heightIn(min=48.dp),
+                                                    modifier=Modifier.heightIn(min=48.dp),
                                                     enabled=draft.rules.size<64) {
                                                     CruiseGlyph(CruiseIcon.Edit,C.OnPrimary,Modifier.size(17.dp))
                                                     Spacer(Modifier.width(7.dp));Text(if(draft.rules.size>=64)"已达上限" else "新建规则")
                                                 }
                                             }
                                             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()) {
-                                                TextButton({showAll=!showAll},Modifier.guideTarget("内置规则")) {
+                                                TextButton({showAll=!showAll},Modifier) {
                                                     Text(if(showAll)"只看自定义" else "显示内置规则 · ${builtin.size}")
                                                 }
                                                 Spacer(Modifier.weight(1f))
                                                 if(!layer && entryTitle!="全局规则" && entryTitle!="本队规则")Switch(draft.enabled,{ draft=draft.copy(enabled=it) },
-                                                    Modifier.guideTarget("自动选招并开战").semantics{contentDescription="自动选招并开战"})
+                                                    Modifier.semantics{contentDescription="自动选招并开战"})
                                             }
                                             if(showAll) {
                                                 HelmRail(listOf("通用","队伍","人格","完整顺序"),section,"规则分类") {
@@ -219,7 +192,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
                                                             val title=rule.family.title.removePrefix("通用 · ")
                                                             FilterChip(current===rule,{activeRule=rule.family},
                                                                 label={ControlText(title)},
-                                                                modifier=Modifier.guideTarget(rule.family.title),
+                                                                modifier=Modifier,
                                                                 leadingIcon={
                                                                     Box(Modifier.size(8.dp).clip(CircleShape)
                                                                         .background(if(rule.enabled)C.Accent else C.Line))
@@ -325,7 +298,7 @@ import com.example.limbuszhcn.ui.theme.LauncherColors as C
         CountOption("结束回合",p.guardTurns,p.guardFirstTurn..30,true){change(p.copy(guardTurns=it))}
     }
     val ids=(members.map{it.identity}+p.guardIdentity).filter{it/100 in 101..112 && it%100>0}.distinct()
-    Text("守备对象",Modifier.guideTarget("守备对象"),style=MaterialTheme.typography.labelLarge)
+    Text("守备对象",Modifier,style=MaterialTheme.typography.labelLarge)
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
         item{FilterChip(p.guardIdentity==0,{change(p.copy(guardIdentity=0))},label={Text("全队")})}
         items(ids,key={it}){id->
@@ -404,11 +377,6 @@ internal fun ruleSummary(r:SmartRule)=buildList {
     var section by remember {mutableStateOf("")}
     fun toggle(key:String){section=if(section==key)"" else key}
     val list=rememberLazyListState()
-    val step=com.example.limbuszhcn.guideStep("rule")
-    LaunchedEffect(step){
-        if(step in 0..1)list.scrollToItem(if(step==0)0 else
-            if(r.family==SmartFamily.Personal || r.family==SmartFamily.Rabbit)1 else 2)
-    }
     LazyColumn(state=list,contentPadding=PaddingValues(16.dp,10.dp,16.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         if(r.family==SmartFamily.Personal)item("sentence") {
             DeckGroup {
@@ -495,9 +463,9 @@ internal fun ruleSummary(r:SmartRule)=buildList {
         if(!rabbit && r.family!=SmartFamily.Personal)item("actor") {
             DeckGroup {RuleActor(r,actors,book,update)}
         }
-        item("when"){Column(Modifier.fillMaxWidth().guideTarget("回合").padding(horizontal=4.dp),
+        item("when"){Column(Modifier.fillMaxWidth().padding(horizontal=4.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {RuleWhen(r,update)}}
-        if(!joint&&!rabbit)item("then"){Column(Modifier.fillMaxWidth().guideTarget("执行动作").padding(horizontal=4.dp),
+        if(!joint&&!rabbit)item("then"){Column(Modifier.fillMaxWidth().padding(horizontal=4.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {RuleThen(r,book,update)}}
         item("advanced") {
             val parts=buildList {
@@ -512,7 +480,7 @@ internal fun ruleSummary(r:SmartRule)=buildList {
                     r.minSanity!= -45 || r.maxSanity!=45 || r.hpAtMost!=100 || r.effect.isNotEmpty()
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text("进阶条件",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                    TextButton({toggle(if(section.isEmpty())"scene" else section)},Modifier.guideTarget("进阶条件")) {
+                    TextButton({toggle(if(section.isEmpty())"scene" else section)},Modifier) {
                         Text(if(section.isNotEmpty())"收起" else if(configured)"已设置 · 查看" else "添加条件")
                     }
                 }

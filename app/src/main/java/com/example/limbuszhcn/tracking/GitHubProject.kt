@@ -19,7 +19,9 @@ internal enum class ProjectSource(val key: String, val title: String) {
 internal object ZeroGitHub {
     const val REPOSITORY = "https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany"
     const val RELEASES = "$REPOSITORY/releases"
-    const val API = "https://api.github.com/repos/LocalizeLimbusCompany/LocalizeLimbusCompany/releases/latest"
+    const val USER_AGENT = "GuituBus-Android/1.8"
+    const val API_RELEASES = "https://api.github.com/repos/LocalizeLimbusCompany/LocalizeLimbusCompany/releases"
+    const val API = "$API_RELEASES/latest"
     const val FEED = "https://raw.githubusercontent.com/gravere/BYBUS/updates/zero-release.json"
 }
 
@@ -83,11 +85,13 @@ internal class GitHubProjectRepository(
     private val cache: Path,
     private val fetch: (() -> String)? = null,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 }
+    private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val report: (String) -> Unit = {}
 ) {
     private var result: GitHubTrackerState? = null
     private var lastAttempt: Long? = null
     private var rateLimitAttempts = 0
+    private var apiRetryAt = 0L
     // A REST quota window from an older app must not block the upstream publication endpoint.
     private val retryCache = cache.resolveSibling(cache.fileName.toString() + ".upstream.retry")
     private var releaseMetadata: String? = null
@@ -143,12 +147,35 @@ internal class GitHubProjectRepository(
         if (!force && current.issue == null && age != null && age in 0 until 5 * 60_000) return publish(current)
         publish(current.copy(loading = true, issue = null, retryAtMillis = null))
         lastAttempt = elapsed()
-        val response = try { fetch?.invoke() ?: ZeroUpstreamRelease.fetch() } catch (error: Exception) {
+        val response = try {
+            fetch?.invoke() ?: ZeroUpstreamRelease.latest(report) { address ->
+                if (address == ZeroGitHub.API && clock() < apiRetryAt)
+                    throw ProjectFetchException(ProjectIssue.RateLimited, apiRetryAt)
+                try {
+                    ZeroUpstreamRelease.read(address)
+                } catch (error: com.example.limbuszhcn.selfupdate.UpdateHttpException) {
+                    if (address == ZeroGitHub.API && error.retryAfterMillis > 0)
+                        apiRetryAt = clock() + error.retryAfterMillis
+                    throw error
+                }
+            }
+        } catch (error: Exception) {
+            if (error is java.util.concurrent.CancellationException || Thread.currentThread().isInterrupted) {
+                publish(current)
+                throw error
+            }
             val http = error as? com.example.limbuszhcn.selfupdate.UpdateHttpException
             val failure = error as? ProjectFetchException ?: http?.takeIf { it.retryAfterMillis > 0 }?.let {
                 ProjectFetchException(ProjectIssue.RateLimited, clock() + it.retryAfterMillis)
             }
-            val issue = failure?.issue ?: ProjectIssue.Network
+            val issue = failure?.issue ?: when (error) {
+                is java.io.IOException -> ProjectIssue.Network
+                is com.example.limbuszhcn.selfupdate.UpdateHttpException -> when (error.status) {
+                    401, 403 -> ProjectIssue.Restricted
+                    else -> ProjectIssue.Unavailable
+                }
+                else -> ProjectIssue.InvalidData
+            }
             val retryAt = if (issue == ProjectIssue.RateLimited) {
                 rateLimitAttempts = (rateLimitAttempts + 1).coerceAtMost(7)
                 val backoff = (60_000L shl (rateLimitAttempts - 1)).coerceAtMost(3_600_000L)
@@ -185,6 +212,7 @@ internal class GitHubProjectRepository(
                 put("name", expected)
                 put("browser_download_url", url)
                 put("digest", digest ?: JSONObject.NULL)
+                asset.optLong("id", 0L).takeIf { it > 0L }?.let { put("id", it) }
             })
         }
         release.put("assets", selected)

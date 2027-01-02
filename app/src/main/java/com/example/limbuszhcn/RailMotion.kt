@@ -51,7 +51,7 @@ internal class RailMotion {
             onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
         }
         val ready by remember(fx) { derivedStateOf { fx.progress()>=1f } }
-        val pin=blocked || reading || fx.tour>=0 || fx.style==BrandStyle.Still || !ready
+        val pin=blocked || reading || fx.style==BrandStyle.Still || !ready
         // Window focus can stay false in a split window or while the system
         // finishes a handoff. Only the rail's own interactions suspend its clock.
         LaunchedEffect(pin,holding,pulse,moving,fx.replay) {
@@ -61,8 +61,8 @@ internal class RailMotion {
             if(shift.value<.001f)freezeAnchor()
             resting=true
         }
-        LaunchedEffect(resting,fx.replay,ready,reading,fx.tour) {
-            if(!ready || reading || fx.tour>=0)shift.snapTo(0f)
+        LaunchedEffect(resting,fx.replay,ready,reading) {
+            if(!ready || reading)shift.snapTo(0f)
             else {
                 val goal=if(resting)1f else 0f
                 val duration=if(resting)540 else 360

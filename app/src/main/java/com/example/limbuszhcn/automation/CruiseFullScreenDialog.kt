@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.LocalGuideReview
-
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.layout.*
@@ -20,7 +18,6 @@ import androidx.core.view.WindowCompat
 
 /** Match the actual window to the full-screen composition; content applies safe insets once. */
 @Composable internal fun CruiseFullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val review=LocalGuideReview.current
     val deck=LocalGamePanel.current
     if(deck!=null) {
         deck.Push(onDismiss,content)
@@ -51,18 +48,8 @@ import androidx.core.view.WindowCompat
             }
         }
         Box(Modifier.fillMaxSize().background(C.Background)) {
-            if(review==null) {
-                androidx.compose.runtime.CompositionLocalProvider(com.example.limbuszhcn.LocalVisitScope provides "editor"){
-                    content()
-                }
-                CruiseShelfHost()
-            } else {
-                androidx.compose.runtime.CompositionLocalProvider(LocalGuideReview provides null) {
-                    content()
-                    com.example.limbuszhcn.FeatureTour(com.example.limbuszhcn.GuideBook.find(review.topic),
-                        close=review.close)
-                }
-            }
+            content()
+            CruiseShelfHost()
         }
     }
 }

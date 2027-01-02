@@ -67,7 +67,6 @@ import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
 import com.example.limbuszhcn.update.AuroraGameCheck
 import com.example.limbuszhcn.update.GameChannelCheck
 import com.example.limbuszhcn.update.GameInstallReview
-import com.example.limbuszhcn.update.GameMirror
 import com.example.limbuszhcn.update.GameOffer
 import com.example.limbuszhcn.update.PlayPart
 import com.example.limbuszhcn.update.PlayPatchBase
@@ -360,9 +359,7 @@ class PanelViewportRegressionTest {
     @Test @SdkSuppress(minSdkVersion = 33)
     fun staminaReminderCanBeCalibratedAndCancelledWithoutDisablingIt() {
         val app = staminaTestApp()
-        val lesson = GuideBook.find(GuideBook.detail("stamina"))
-        assertEquals("stamina", GuideRoutes.panels[lesson.key])
-        assertEquals(lesson.steps.size, GuideDestinations.steps(lesson.key).size)
+        assertEquals("stamina", GuideBook.find(GuideBook.detail("stamina")).key)
         fun awaitText(text: String) = compose.waitUntil(5_000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().size == 1
         }
@@ -536,58 +533,34 @@ class PanelViewportRegressionTest {
         }
     }
 
-    @Test fun firstInstallChecksInLauncherAndRetriesWithoutOpeningAStore() {
-        val offer = GameOffer(517, "1.122.1", 1_561_594_846, true)
-        var state by mutableStateOf(LauncherUiState(container = ContainerStatus(true, false, "")))
-        var checks = 0
-        var requested: GameOffer? = null
-        fun external(): Unit = error("Unexpected store, file picker, or system install")
+    @Test fun firstInstallOffersOnlyLocalImportUntilAnIndependentCopyExists() {
+        var imports = 0
+        fun external(): Unit = error("Unexpected network or system installation")
         showCompactPanel("updates", height = 580.dp) {
-            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
-                ::external, ::external, onCheckIndependent = {
-                    checks++
-                    state = if (checks == 1) state.copy(onlineIssue = "下载源暂不可用")
-                    else state.copy(onlineIssue = null, onlineGame = GameChannelCheck(offer, offer))
-                }, onDownloadIndependent = { requested = it })
+            GameUpdatesPane(LauncherUiState(container = ContainerStatus(true, false, "")), ::external, ::external,
+                onImportPrivate = { imports++ }, onCheckAurora = ::external)
         }
-        compose.onNodeWithText("下载源暂不可用").assertExists()
+        compose.onNodeWithText("Google Play 增量更新").assertExists()
         compose.onNodeWithText("检查 Google Play 更新").assertDoesNotExist()
-        compose.onNodeWithText("重新检查").performScrollTo().performClick()
-        compose.onNodeWithText("可安装 1.122.1").assertExists()
-        compose.runOnIdle { assertEquals(2, checks); assertTrue(requested == null) }
-        compose.onNodeWithText("完整下载 · ", substring = true).performScrollTo().assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(offer, requested); assertFalse(state.independent) }
+        compose.onNodeWithText("完整下载", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("导入安装包创建副本").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, imports) }
     }
 
-    @Test fun followingDesktopCanDownloadAndDeclineOrConfirmTheIndependentUpdate() {
-        val offer = GameOffer(517, "1.122.1", 1_561_594_846, true)
-        var state by mutableStateOf(LauncherUiState(installedVersion = 511, installedVersionName = "1.121.1",
-            desktopVersion = 511, desktopName = "1.121.1", canResumeGame = true,
-            container = ContainerStatus(true, true, "", importedVersionCode = 511, importSource = "installed"),
-            onlineGame = GameChannelCheck(offer, offer)))
-        var confirmed = 0
-        fun external(): Unit = error("Unexpected store, file picker, or mode switch")
+    @Test fun followingDesktopCanCreateACopyInPlaceWithoutAStoreOrPopup() {
+        val state = LauncherUiState(installedVersion = 511, installedVersionName = "1.121.1",
+            desktopVersion = 511, desktopName = "1.121.1",
+            container = ContainerStatus(true, true, "", importedVersionCode = 511, importSource = "installed"))
+        var copies = 0
+        fun external(): Unit = error("Unexpected network or system installation")
         showCompactPanel("updates", height = 580.dp) {
-            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
-                onInstall = { confirmed++ }, onCancel = { state = state.copy(gameInstallReview = null) },
-                onChangeMode = { external() }, onImportPrivate = ::external, onCheckIndependent = ::external,
-                onDownloadIndependent = {
-                    assertEquals(offer, it)
-                    state = state.copy(gameInstallReview = GameInstallReview(it.name, it.code, 3, it.size, true))
-                })
+            GameUpdatesPane(state, ::external, ::external, onChangeMode = { assertTrue(it); copies++ },
+                onImportPrivate = ::external, onCheckAurora = ::external)
         }
-        compose.onNodeWithText("1.121.1 → 1.122.1").assertExists()
-        compose.onNodeWithText("检查 Google Play 更新").assertDoesNotExist()
-        val download = compose.onNodeWithText("完整下载 · ", substring = true)
-        download.performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(PanelHost).screenshot("game-direct-update")
-        download.performClick()
-        download.assertDoesNotExist()
-        compose.onNodeWithText("取消导入").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(0, confirmed); assertTrue(state.canResumeGame && !state.independent) }
-        download.performScrollTo().performClick()
-        compose.onNodeWithText("退出游戏并更新独立副本").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, confirmed) }
+        compose.onNodeWithText("从桌面创建副本").performScrollTo().performClick()
+        compose.onNodeWithText("确认同步").assertDoesNotExist()
+        compose.onNodeWithText("完整下载", substring = true).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, copies) }
     }
 
     @Test fun playUpdatesAreManualAndAnUnknownGameSessionRequiresExplicitExit() {
@@ -597,23 +570,21 @@ class PanelViewportRegressionTest {
             PlayPart(name, "https://play.googleapis.com/test", 100_000_000L, "a".repeat(64), 25_000_000L,
                 PlayPatchBase(files[index], "b".repeat(40), if (index == 1) 2 else 3))
         }
-        val offer = GameOffer(517, "1.122.1", parts.sumOf { it.size }, true, GameMirror.AuroraPlay, play = PlayPlan(514, parts))
+        val offer = GameOffer(517, "1.122.1", parts.sumOf { it.size }, play = PlayPlan(514, parts))
         val container = ContainerStatus(true, true, "", importedVersionCode = 514, importSource = "independent")
         var state by mutableStateOf(LauncherUiState(installedVersion = 514, installedVersionName = "1.122.0",
-            independent = true, container = container, onlineIssue = "其他下载源暂不可用"))
+            independent = true, container = container))
         var checks = 0
         var confirmed = 0
         fun external(): Unit = error("Unexpected store, file picker, or system install")
         showCompactPanel("updates", height = 580.dp) {
-            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
-                onInstall = { confirmed++ },
+            GameUpdatesPane(state, onInstall = { confirmed++ },
                 onCancel = { state = state.copy(gameInstallReview = null, auroraReview = null) },
-                onCheckIndependent = ::external,
                 onCheckAurora = {
                     checks++
                     state = if (checks == 1) state.copy(auroraIssue = "Google Play 暂不可用")
                         else state.copy(auroraIssue = null,
-                            auroraGame = AuroraGameCheck(state.downloadTarget, files, GameChannelCheck(offer, offer)))
+                            auroraGame = AuroraGameCheck(state.downloadTarget, files, GameChannelCheck(offer)))
                 },
                 onDownloadIndependent = {
                     assertTrue(it === offer)
@@ -1107,7 +1078,6 @@ class PanelViewportRegressionTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, 1.5f),
-                    LocalFirstVisits provides null
                 ) {
                     Box(Modifier.requiredSize(320.dp, height).testTag(PanelHost)) {
                         if (onHome != null) Box(Modifier.fillMaxSize().clickable(onClick = onHome))

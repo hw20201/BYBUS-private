@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.ControlText
-import com.example.limbuszhcn.guideTarget
+
 import com.example.limbuszhcn.Glyph
 import com.example.limbuszhcn.LauncherGlyph
 import com.example.limbuszhcn.ui.theme.CraftEase
@@ -59,7 +59,7 @@ internal object CruisePaging {
             labels.forEachIndexed { i,title->
                 val here=selected==i
                 val color by animateColorAsState(if(here)C.Accent else C.Muted,tween(175),label="选中")
-                Box(Modifier.guideTarget(title).weight(1f).rowPress(role=Role.Tab,checked=here){if(!here)select(i)}
+                Box(Modifier.weight(1f).rowPress(role=Role.Tab,checked=here){if(!here)select(i)}
                     .heightIn(min=50.dp).padding(vertical=9.dp),contentAlignment=Alignment.Center) {
                     ControlText(title,style=MaterialTheme.typography.titleMedium,fontWeight=if(here)FontWeight.Bold else FontWeight.Medium,
                         color=color,textAlign=TextAlign.Center)
@@ -88,7 +88,7 @@ internal object CruisePaging {
     expanded:Boolean?=null,action:()->Unit) {
     val angle by animateFloatAsState(when(expanded){true->270f;false->90f;null->0f},tween(180,easing=CraftEase),label="展开")
     val ink=if(enabled)C.Ink else C.Muted
-    Row(Modifier.guideTarget(title).fillMaxWidth().rowPress(enabled,panelRow=true,onClick=action).heightIn(min=48.dp),
+    Row(Modifier.fillMaxWidth().rowPress(enabled,panelRow=true,onClick=action).heightIn(min=48.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         CruiseGlyph(icon,if(enabled)C.Accent else C.Muted,Modifier.size(21.dp))
         if(value.isEmpty())ControlText(title,Modifier.weight(1f),color=ink,style=MaterialTheme.typography.titleMedium)
@@ -115,7 +115,7 @@ internal object CruisePaging {
     val target = if(wholeRow) Modifier.rowPress(enabled,panelRow=true,role=Role.Switch,checked=checked) {
         change(!checked)
     } else Modifier
-    Row(Modifier.guideTarget(title).fillMaxWidth().then(target).heightIn(min=48.dp),
+    Row(Modifier.fillMaxWidth().then(target).heightIn(min=48.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         CruiseGlyph(icon,if(enabled)C.Accent else C.Muted,Modifier.size(21.dp))
         ControlText(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
@@ -127,7 +127,7 @@ internal object CruisePaging {
 
 /** Equal flex widths, with labels below the icons to preserve a full 48dp touch target. */
 @Composable internal fun RowScope.DeckTool(icon:CruiseIcon,title:String,enabled:Boolean=true,action:()->Unit) {
-    Column(Modifier.guideTarget(title).weight(1f).rowPress(enabled,onClick=action).heightIn(min=64.dp).padding(vertical=8.dp),
+    Column(Modifier.weight(1f).rowPress(enabled,onClick=action).heightIn(min=64.dp).padding(vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically),
         horizontalAlignment=Alignment.CenterHorizontally) {
         CruiseGlyph(icon,if(enabled)C.Accent else C.Muted,Modifier.size(22.dp))
@@ -150,7 +150,7 @@ internal object CruisePaging {
         }
         @Composable fun RowScope.entry(icon:CruiseIcon,title:String,click:()->Unit) {
             if(columns>=3)DeckTool(icon,title,action=click)
-            else Row(Modifier.guideTarget(title).weight(1f).rowPress(onClick=click).heightIn(min=48.dp).padding(horizontal=6.dp),
+            else Row(Modifier.weight(1f).rowPress(onClick=click).heightIn(min=48.dp).padding(horizontal=6.dp),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
                 CruiseGlyph(icon,C.Accent,Modifier.size(21.dp))
                 ControlText(title,style=MaterialTheme.typography.titleSmall,color=C.Ink)

@@ -1,9 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.LocalGuideReview
-
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -111,7 +107,7 @@ internal fun SmartRuleEditor(r: SmartRule, members: List<FormationMember>, battl
 
 @Composable
 internal fun MissingSkillOptions(r: SmartRule, change: (SmartRule) -> Unit) {
-    Text("手牌条件",modifier=Modifier.guideTarget("手牌条件"),style=MaterialTheme.typography.titleSmall)
+    Text("手牌条件",modifier=Modifier,style=MaterialTheme.typography.titleSmall)
     CruiseSegments(listOf("不限","缺一技能","缺二技能","缺三技能"),r.missing) {
         change(r.copy(missing=it,wholeHand=it!=0&&(r.wholeHand||r.missing==0)))
     }
@@ -122,9 +118,8 @@ internal fun MissingSkillOptions(r: SmartRule, change: (SmartRule) -> Unit) {
 
 @Composable
 internal fun RuleActor(r: SmartRule, actors: List<Int>, book: SmartSkillBook.Book, change: (SmartRule) -> Unit) {
-    val reviewing=LocalGuideReview.current?.topic=="actor"
-    var open by remember { mutableStateOf(reviewing) }
-    Row(Modifier.fillMaxWidth().guideTarget("执行者").rowPress(panelRow = true) { open = true }.heightIn(min = 50.dp),
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().rowPress(panelRow = true) { open = true }.heightIn(min = 50.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (r.identity != 0) TeamPortrait(r.identity, Modifier.size(44.dp)) else CruiseGlyph(CruiseIcon.Crew)
         Column(Modifier.weight(1f)) {
@@ -148,14 +143,14 @@ internal fun RuleActor(r: SmartRule, actors: List<Int>, book: SmartSkillBook.Boo
         Surface(Modifier.fillMaxSize(), color = C.Background, contentColor = C.Ink) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 CruiseHeader("选择人格", { open = false })
-                OutlinedTextField(query, { query = it.take(64) }, Modifier.fillMaxWidth().guideTarget("搜索人格"),
+                OutlinedTextField(query, { query = it.take(64) }, Modifier.fillMaxWidth(),
                     label = { Text("搜罪人、人格名或编号") }, singleLine = true)
                 LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (shown.isEmpty()) item { Text("没有匹配的人格，请试试罪人名或编号。", color = C.Muted) }
                     items(shown, key = { it }) { id ->
                         val mark=when(id){
-                            0->Modifier.guideTarget("所有人格")
-                            shown.firstOrNull{it!=0}->Modifier.guideTarget("指定人格")
+                            0->Modifier
+                            shown.firstOrNull{it!=0}->Modifier
                             else->Modifier
                         }
                         Surface(modifier=mark,onClick = {
@@ -170,7 +165,7 @@ internal fun RuleActor(r: SmartRule, actors: List<Int>, book: SmartSkillBook.Boo
                                 Column(Modifier.weight(1f)) {
                                     Text(SmartRuleGuide.scope(id, book).removeSuffix(" · #$id"),
                                         style = MaterialTheme.typography.titleSmall)
-                                    if (id in actors) Text("当前队伍",Modifier.guideTarget("当前队伍"), color = C.Accent,
+                                    if (id in actors) Text("当前队伍",Modifier, color = C.Accent,
                                         style = MaterialTheme.typography.bodyMedium)
                                 }
                                 if (r.identity == id) CruiseGlyph(CruiseIcon.Check)

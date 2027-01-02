@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import com.example.limbuszhcn.ui.theme.rowPress
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
@@ -36,7 +34,7 @@ internal fun CruisePlanSettings.routeSummary()=listOfNotNull(
                     style=MaterialTheme.typography.titleMedium,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,
                     maxLines=2,overflow=TextOverflow.Ellipsis)
             }
-            TextButton(choose,Modifier.guideTarget("选择队伍"),enabled=editable,contentPadding=PaddingValues(horizontal=6.dp)) {
+            TextButton(choose,Modifier,enabled=editable,contentPadding=PaddingValues(horizontal=6.dp)) {
                 Text(if(team==null)"选队伍" else "换队")
                 Spacer(Modifier.width(4.dp));CruiseGlyph(CruiseIcon.Sync,C.Accent,Modifier.size(16.dp))
             }
@@ -48,7 +46,7 @@ internal fun CruisePlanSettings.routeSummary()=listOfNotNull(
             DeckTool(CruiseIcon.Crew,"随队配置",editable && team!=null){more=true}
         }
     }
-    if(more && team!=null) com.example.limbuszhcn.BybusDialog(guide="teams", onDismissRequest={more=false},
+    if(more && team!=null) com.example.limbuszhcn.BybusDialog(onDismissRequest={more=false},
         title={Text(team.displayName)},text={
             TeamArtStrip(team)
             CruiseTeamHeading(team)

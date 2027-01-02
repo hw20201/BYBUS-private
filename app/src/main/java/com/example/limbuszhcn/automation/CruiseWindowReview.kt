@@ -42,7 +42,6 @@ internal class CruiseWindowReview(
         orientation=VERTICAL
         val header=LinearLayout(context).apply{gravity=Gravity.CENTER_VERTICAL}
         header.addView(ui.word(context,"核对巡航任务",16f,ui.Ink,true),LayoutParams(0,-2,1f))
-        header.tutorial("start")
         header.addView(editButton,LayoutParams(dp(64),dp(48)))
         addView(header,LayoutParams(-1,-2))
         addView(scroll,LayoutParams(-1,0,1f))
@@ -114,7 +113,7 @@ internal class CruiseWindowReview(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,intArrayOf(ui.PineLight,ui.Pine)
             ).apply{cornerRadius=dp(16).toFloat();setStroke(dp(1),0x40D5B67E)}
         }
-        val teamLine=LinearLayout(context).apply{tag="tour/本次队伍";gravity=Gravity.CENTER_VERTICAL}
+        val teamLine=LinearLayout(context).apply{gravity=Gravity.CENTER_VERTICAL}
         teamLine.addView(ui.word(context,req.teamName,16f,ui.Paper,true).apply{setTypeface(typeface,Typeface.BOLD)},
             LayoutParams(0,-2,1f))
         teamLine.addView(ui.word(context,if(req.policy=="winrate")"胜率" else "伤害",13f,ui.Gold,true).apply{

@@ -1,7 +1,5 @@
 package com.example.limbuszhcn.automation
 
-import com.example.limbuszhcn.guideTarget
-
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,7 +84,7 @@ private fun Context.restoreTeams(store:AutomationStore,backup:CruiseLibraryBacku
         export.launch("BYBUS-队伍-"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))+".bybus")
     },{dismiss();restore.launch(arrayOf("*/*"))})
     preview?.let{backup->
-        BybusDialog(guide="backup", onDismissRequest={preview=null},title={Text("还原本地备份")},text={
+        BybusDialog(onDismissRequest={preview=null},title={Text("还原本地备份")},text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Surface(shape=RoundedCornerShape(16.dp),color=C.AccentSoft) {
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -122,7 +120,7 @@ private fun Context.restoreTeams(store:AutomationStore,backup:CruiseLibraryBacku
 }
 
 @Composable private fun BackupAction(icon:CruiseIcon,title:String,detail:String,enabled:Boolean,click:()->Unit) {
-    Surface(onClick=click,enabled=enabled,modifier=Modifier.guideTarget(title),shape=RoundedCornerShape(16.dp),color=C.AccentSoft) {
+    Surface(onClick=click,enabled=enabled,modifier=Modifier,shape=RoundedCornerShape(16.dp),color=C.AccentSoft) {
         Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
             CruiseGlyph(icon,if(enabled)C.Accent else C.Muted)
             Column(Modifier.weight(1f)){
@@ -134,7 +132,7 @@ private fun Context.restoreTeams(store:AutomationStore,backup:CruiseLibraryBacku
 }
 
 @Composable internal fun LibraryBackupOptions(count:Int,enabled:Boolean,dismiss:()->Unit,doExport:()->Unit,doImport:()->Unit) {
-    BybusDialog(guide="backup", onDismissRequest=dismiss,title={Text("本地备份",Modifier.guideTarget("本地备份"))},text={
+    BybusDialog(onDismissRequest=dismiss,title={Text("本地备份",Modifier)},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("保存队伍、替补、任务配置和领航规则。卸载前请把文件存到「下载」等应用外目录。",style=MaterialTheme.typography.bodyMedium)
             BackupAction(CruiseIcon.Export,"导出本地备份","全部 $count 支队伍 · .bybus",enabled && count>0) {doExport()}

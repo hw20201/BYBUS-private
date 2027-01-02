@@ -51,7 +51,6 @@ import java.io.File
 class AutomationActivity : ComponentActivity() {
     private val runtime by lazy { AutomationStore(File(filesDir,"automation-runtime")) }
     private var requestedTab by mutableIntStateOf(0)
-    private var requestedLesson by mutableStateOf<String?>(null)
     private var tabRequestSerial by mutableIntStateOf(0)
     private var showPresets by mutableStateOf(false)
     override fun onStop() {
@@ -76,17 +75,12 @@ class AutomationActivity : ComponentActivity() {
                 }
             }
         }
-        setContent { LimbusZhCNTheme(firstVisits=true) {
+        setContent { LimbusZhCNTheme {
             Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalVisitVisible provides (requestedLesson==null && requestedEditProfile==null && !showPresets)){
+            CompositionLocalProvider(LocalVisitVisible provides (requestedEditProfile==null && !showPresets)){
             CruiseWorkspace(requestedTab, tabRequestSerial, requestedEditProfile, showPresets,
                 consumeProfile={requestedEditProfile=null;intent.removeExtra("edit_profile")},
                 consumePresets={showPresets=false;intent.removeExtra("presets")}, close={finish()})
-            }
-            requestedLesson?.let { topic->
-                CruiseLessonPage(topic) {
-                    requestedLesson=null;intent.removeExtra("lesson")
-                }
             }
             CruiseShelfHost()
             }
@@ -140,9 +134,6 @@ class AutomationActivity : ComponentActivity() {
     private fun readRoute(intent:Intent, defaultTab:Int) {
         requestedEditProfile=intent.getStringExtra("edit_profile")?.takeIf{it.isNotBlank()}
         requestedTab=if(requestedEditProfile!=null)1 else intent.getIntExtra("tab",defaultTab).coerceIn(0,3)
-        requestedLesson=intent.getStringExtra("lesson")?.takeIf { key->
-            com.example.limbuszhcn.GuideBook.entries.any{it.key==key && it.group in setOf("巡航与编队","镜像迷宫","战斗领航")}
-        }
         showPresets=requestedEditProfile==null&&intent.getBooleanExtra("presets",false)
     }
     private fun observe(minutes:Int)=runtime.write("observe.json",JSONObject().put("schema",1)
@@ -432,11 +423,11 @@ class AutomationActivity : ComponentActivity() {
         }
         fun cancelDailyRead(){requestDailyRead=false;if(quickDraft!=null)quickSetup=true}
         fun clearQuickDraft(){quickDraft=null;settings.preferences.edit().remove("quick_setup_draft").apply()}
-        if(front && requestDailyRead)BybusDialog(guide="daily", onDismissRequest=::cancelDailyRead,title={Text("读取采光关卡")},
+        if(front && requestDailyRead)BybusDialog(onDismissRequest=::cancelDailyRead,title={Text("读取采光关卡")},
             text={Text("进入游戏读取已解锁关卡、名称与连续运行上限，完成后自动返回。不会开始战斗或消耗模块。")},
             confirmButton={TextButton({requestDailyRead=false;requestSync(true)}){Text("开始读取")}},
             dismissButton={TextButton(::cancelDailyRead){Text("取消")}})
-        if(front && requestTeamRefresh) BybusDialog(guide="teams", onDismissRequest={requestTeamRefresh=false},
+        if(front && requestTeamRefresh) BybusDialog(onDismissRequest={requestTeamRefresh=false},
             title={Text("读取游戏编队")},text={Text(if(inGame)"从上方画面读取编队和名称，完成后更新队伍页。" else "读取游戏编队与名称后返回队伍页，游戏保留在后台。")},
             confirmButton={TextButton({requestTeamRefresh=false;requestSync(false)}){Text("开始同步")}},
             dismissButton={TextButton({requestTeamRefresh=false}){Text("取消")}})
@@ -610,15 +601,11 @@ class AutomationActivity : ComponentActivity() {
                             if(on && !settings.acknowledged)risk=true else settings.enabled=on
                         },modifier=Modifier.semantics{contentDescription="巡航总开关"})
                     }
-                    val lesson=when(pager.currentPage){1->"teams";2->"helm";3->"run";else->"cruise"}
-                    val guideReady=front && !pager.isScrollInProgress && pager.currentPage==pager.settledPage &&
-                        !busy && !showPresets && editor==null && !backupMenu && !requestDailyRead && !requestTeamRefresh
-                    if(inGame)CruiseHeader("巡航与领航",close,lesson,autoGuide=guideReady)
+                    if(inGame)CruiseHeader("巡航与领航",close)
                     else if(inlinePage)Row(Modifier.fillMaxWidth().heightIn(min=50.dp),verticalAlignment=Alignment.CenterVertically) {
                         ControlText("巡航与领航",Modifier.weight(1f),style=if(compactTitle)MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
-                        com.example.limbuszhcn.GuideButton(lesson,automatic=guideReady)
                         master()
-                    } else CruiseHeader("巡航与领航",close,lesson,autoGuide=guideReady,actions=master)
+                    } else CruiseHeader("巡航与领航",close,actions=master)
                     DeckTabs(listOf("任务","队伍","领航","状态"),pager.currentPage,
                         position={pager.currentPage+pager.currentPageOffsetFraction}) { index ->
                         scope.launch { pager.animateScrollToPage(index,animationSpec=tween(230,easing=com.example.limbuszhcn.ui.theme.CraftEase)) }
@@ -867,7 +854,7 @@ class AutomationActivity : ComponentActivity() {
             }
             val uploaded=shortCode
             if(uploaded!=null)ShortCodeReady(uploaded){exportProfile=null}
-            else BybusDialog(guide="team-share", onDismissRequest={if(!copying)exportProfile=null},title={Text("导出")},
+            else BybusDialog(onDismissRequest={if(!copying)exportProfile=null},title={Text("导出")},
             text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(profile.displayName,style=MaterialTheme.typography.titleSmall)
                 ShareMethod(online,!copying){online=it;shareError=null}
@@ -905,13 +892,13 @@ class AutomationActivity : ComponentActivity() {
                         .onFailure{error=it.message;exportProfile=null}
                 }}
             }},confirmButton={TextButton({exportProfile=null},Modifier.bybusTrailingAction(),enabled=!copying){Text("取消")}})}
-        if(exportWarnings)BybusDialog(guide="team-share", onDismissRequest={exportWarnings=false;preparedExport=null;exportDraft.clear()},title={Text("导出前请留意")},
+        if(exportWarnings)BybusDialog(onDismissRequest={exportWarnings=false;preparedExport=null;exportDraft.clear()},title={Text("导出前请留意")},
             text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){preparedExport?.warnings?.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}}},
             confirmButton={TextButton({exportWarnings=false;preparedExport?.let{exportPicker.launch(it.name)}}){Text("继续导出")}},
             dismissButton={TextButton({exportWarnings=false;preparedExport=null;exportDraft.clear()}){Text("取消")}})
         if(pendingEnd!=null)BybusDialog(onDismissRequest={pendingEnd=null},title={Text("结束本次巡航？")},
             text={Text("游戏会保持当前页面，队伍和配置仍会保留。")},
-            confirmButton={TextButton({CruiseService.endDisplayed(this@CruiseWorkspace,pendingEnd);pendingEnd=null}){Text("结束巡航",Modifier.guideTarget("结束巡航"),color=C.Error)}},
+            confirmButton={TextButton({CruiseService.endDisplayed(this@CruiseWorkspace,pendingEnd);pendingEnd=null}){Text("结束巡航",Modifier,color=C.Error)}},
             dismissButton={TextButton({pendingEnd=null}){Text("取消")}})
         preview?.let previewBlock@{ result->
             val checked=remember(result,profiles){runCatching {
@@ -920,7 +907,7 @@ class AutomationActivity : ComponentActivity() {
                 model to if(model.template==null)AutomationImportIdentity.duplicate(profiles,result) else null
             }}
             checked.exceptionOrNull()?.let { failure ->
-                BybusDialog(guide="team-import", onDismissRequest={preview=null},title={Text("无法导入")},
+                BybusDialog(onDismissRequest={preview=null},title={Text("无法导入")},
                     text={Text(failure.message?:"请检查编队码和出战顺序")},
                     confirmButton={TextButton({preview=null}){Text("知道了")}})
                 return@previewBlock
@@ -937,7 +924,7 @@ class AutomationActivity : ComponentActivity() {
             // A paused transfer still owns its slot. Let the user inspect the
             // actual import (including bench eligibility) without re-binding it.
             if(active) {
-                BybusDialog(guide="team-import", onDismissRequest={preview=null},title={Text("预览导入配置")},text={
+                BybusDialog(onDismissRequest={preview=null},title={Text("预览导入配置")},text={
                     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text("当前巡航任务已保留。结束任务后可保存这份配置。",color=C.Muted)
                         val count=CruiseBench.ids(result.data).size
@@ -994,16 +981,16 @@ class AutomationActivity : ComponentActivity() {
                 busy=false
             }}
             if(duplicate!=null)CruiseDuplicateDialog(duplicate.displayName,busy=busy,dismiss={if(!busy)preview=null},reuse={saveImport(false)},create={saveImport(true)})
-            else BybusDialog(guide="team-import", onDismissRequest={preview=null},title={Text("确认导入",Modifier.guideTarget("确认导入"))},text={CruiseImportPreview(result,model)},
+            else BybusDialog(onDismissRequest={preview=null},title={Text("确认导入",Modifier)},text={CruiseImportPreview(result,model)},
                 confirmButton={TextButton({saveImport(false)},enabled=!busy){Text("导入")}},dismissButton={TextButton({preview=null}){Text("取消")}})
         }
         when {
             review!=null->CruiseReview(CruiseShelf.taskChange(review!!),review,{review=null},error={error=it})
             !busy->PendingTeamChoice(task,dismissedDuplicate,{dismissedDuplicate=it},::returnToGame,{error=it})
         }
-        if(codeDialog)BybusDialog(guide="team-import", onDismissRequest={if(!busy)codeDialog=false},title={Text(if(weights)"主题包分享码" else "导入编队")},
+        if(codeDialog)BybusDialog(onDismissRequest={if(!busy)codeDialog=false},title={Text(if(weights)"主题包分享码" else "导入编队")},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(code,{if(it.length<=AalcImport.MAX_BYTES){code=it;codeError=null}},Modifier.fillMaxWidth().guideTarget("粘贴编队码"),minLines=2,maxLines=4,
+                OutlinedTextField(code,{if(it.length<=AalcImport.MAX_BYTES){code=it;codeError=null}},Modifier.fillMaxWidth(),minLines=2,maxLines=4,
                     enabled=!busy,isError=codeError!=null,textStyle=MaterialTheme.typography.bodyMedium,shape=RoundedCornerShape(16.dp),
                     placeholder={Text(if(weights)"粘贴主题权重码或 BB- 短码" else "粘贴编队码、BYBUS 码或 BB- 短码",style=MaterialTheme.typography.bodyMedium)})
                 if(CruiseOnlineShare.isOnline(code))Text("继续后从 bybus.org 读取配置，确认前不会保存。",color=C.Muted)
@@ -1045,7 +1032,7 @@ class AutomationActivity : ComponentActivity() {
     }},{sizing->OutlinedButton(onEnd,sizing.heightIn(min=48.dp)){Text("结束",modifier=Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.bodyMedium,color=C.Error,maxLines=1)}})
 }
 @Composable internal fun SectionTitle(icon:CruiseIcon,title:String,subtitle:String?=null) {
-    Row(Modifier.guideTarget(title),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    Row(Modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         CruiseIconTile(icon)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Text(title,style=MaterialTheme.typography.titleMedium)

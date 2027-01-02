@@ -57,11 +57,11 @@ import java.time.format.DateTimeFormatter
                 DetailCard {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         IconTile(Glyph.Account,true)
-                        Column(Modifier.weight(1f).guideTarget("当前社区账号")){
+                        Column(Modifier.weight(1f)){
                             Text(user.name,style=MaterialTheme.typography.titleLarge)
                             Text(if(user.code.isBlank())"上游 BYBUS 账号" else "上游 BYBUS · "+user.code,color=C.Muted)
                         }
-                        if(!feedback)TextButton({session.logout()},Modifier.guideTarget("退出登录"),enabled=session.idle){Text("退出登录")}
+                        if(!feedback)TextButton({session.logout()},Modifier,enabled=session.idle){Text("退出登录")}
                     }
                     if(!feedback)Text("与官网共用账号。游戏登录和编队不会随之切换。",color=C.Muted)
                 }
@@ -80,7 +80,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable private fun PortalField(text:String,label:String,enabled:Boolean,type:KeyboardType=KeyboardType.Text,
     max:Int=128,onText:(String)->Unit) {
-    OutlinedTextField(text,{if(it.length<=max)onText(it)},Modifier.fillMaxWidth().guideTarget(label),enabled=enabled,label={Text(label)},
+    OutlinedTextField(text,{if(it.length<=max)onText(it)},Modifier.fillMaxWidth(),enabled=enabled,label={Text(label)},
         singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=type,autoCorrect=false),
         visualTransformation=if(type==KeyboardType.Password)PasswordVisualTransformation() else VisualTransformation.None,
         shape=RoundedCornerShape(16.dp))
@@ -120,7 +120,7 @@ import java.time.format.DateTimeFormatter
         Button({
             focus.clearFocus()
             s.login(email,password,if(signup)name else null,code,feedback)
-        },Modifier.fillMaxWidth().guideTarget(if(signup)"注册并登录" else "登录账号").heightIn(min=52.dp),
+        },Modifier.fillMaxWidth().heightIn(min=52.dp),
             enabled=s.idle&&email.isNotBlank()&&password.isNotBlank()&&(!signup||name.isNotBlank()&&code.length==6)){
             Text(if(signup)"注册并登录" else "登录")
         }
@@ -153,7 +153,7 @@ import java.time.format.DateTimeFormatter
             for((key,name) in portalCategories) FilterChip(category==key,{category=key},{Text(name)},enabled=s.idle)
         }
         PortalField(device,"机型与系统",s.idle,max=80){device=it}
-        OutlinedTextField(description,{if(it.length<=3000)description=it},Modifier.fillMaxWidth().guideTarget("问题描述"),
+        OutlinedTextField(description,{if(it.length<=3000)description=it},Modifier.fillMaxWidth(),
             label={Text(if(bug)"问题描述" else "你希望怎样改进")},enabled=s.idle,minLines=4,maxLines=9,
             placeholder={Text(if(bug)"在哪一步遇到了什么问题？请至少写 6 个字。" else "说说具体使用场景和希望的效果。")},
             shape=RoundedCornerShape(16.dp))
@@ -166,7 +166,7 @@ import java.time.format.DateTimeFormatter
         Button({
             focus.clearFocus()
             s.submit(category,device,version,description,if(bug)({PortalDiagnostics.capture(app,state)}) else null)
-        },Modifier.fillMaxWidth().heightIn(min=52.dp).guideTarget("提交并上传诊断包"),enabled=s.idle&&device.isNotBlank()&&description.trim().length>=6) {
+        },Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=s.idle&&device.isNotBlank()&&description.trim().length>=6) {
             ControlText(if(bug)"提交并上传诊断包" else "提交建议")
         }
         TextButton({link(PortalHttp.SITE+"/privacy")},Modifier.align(Alignment.CenterHorizontally)){Text("诊断与隐私")}

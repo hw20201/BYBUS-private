@@ -2,6 +2,11 @@ name: Guitu Android test build
 
 on:
   workflow_dispatch:
+    inputs:
+      run_panel_ui:
+        description: Run panel regression on an Android emulator
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -80,6 +85,7 @@ jobs:
             -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
             -Pkotlin.compiler.execution.strategy=in-process
       - name: Run panel UI device regression
+        if: inputs.run_panel_ui
         timeout-minutes: 20
         run: bash scripts/ci-panel-ui.sh
       - name: Assemble signed release
@@ -121,10 +127,14 @@ jobs:
             gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
               --title "归途巴士 $TAG 测试版" --notes-file dist/release/release-notes.md
           fi
+          device_reports=()
+          if [[ "${{ inputs.run_panel_ui }}" == "true" ]]; then
+            device_reports+=(app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected)
+          fi
           tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
             migration-core/build/test-results/test migration-core/build/reports/tests/test \
             app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest \
-            app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected
+            "${device_reports[@]}"
           gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
             dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
             dist/guitu-build-evidence.tar.gz --clobber
