@@ -1029,7 +1029,7 @@ class PanelViewportRegressionTest {
         }
     }
 
-    @Test fun downwardReleaseSlidesOffscreenWithoutReturningToTheCapsule() {
+    @Test fun downwardReleaseReturnsToTheCapsuleAndReleasesHomeTouches() {
         val transition = morphTransition()
         var dismissed = false
         var home = 0
@@ -1050,30 +1050,21 @@ class PanelViewportRegressionTest {
             swipe(center, center + Offset(0f, 144.dp.toPx()), durationMillis = 280)
         }
         compose.mainClock.advanceTimeBy(48)
-        var top = shell.getBoundsInRoot().top
-        assertTrue("Pull should move the whole panel down", top > initial.top)
+        assertTrue("Pull should move the whole panel down", shell.getBoundsInRoot().top > initial.top)
         compose.onNodeWithTag(PanelHost).performTouchInput {
             down(Offset(150.dp.toPx(), 360.dp.toPx()))
             up()
         }
         compose.runOnIdle {
-            assertTrue(transition.sliding && transition.closing)
-            assertEquals("Slide must release home immediately", 1, home)
+            assertTrue("A long pull must start closing the panel", transition.closing && transition.ownsSource)
+            assertFalse("The panel must not slide offscreen", transition.sliding)
+            assertEquals("Closing must release home immediately", 1, home)
         }
-        var frames = 0
-        while (!compose.runOnIdle { dismissed } && frames++ < 50) {
-            compose.mainClock.advanceTimeByFrame()
-            compose.runOnIdle {
-                assertTrue(transition.sliding && transition.closing)
-                assertEquals(1f, transition.presentation.value, .001f)
-            }
-            if (!compose.runOnIdle { dismissed }) {
-                val now = shell.getBoundsInRoot()
-                assertTrue("A downward release must never travel upward", now.top >= top)
-                top = now.top
-            }
-        }
-        assertTrue("Slide must finish without a second close animation", dismissed)
+        compose.mainClock.advanceTimeBy(80)
+        val returning = shell.getBoundsInRoot()
+        assertTrue("The shell must shrink toward the source capsule",
+            returning.width < initial.width && returning.width > CapsuleWidth)
+        assertCloseCompletes(transition) { dismissed }
     }
 
     @Test fun closingDuringEntryReversesWithoutResettingTheShell() {
@@ -1123,7 +1114,7 @@ class PanelViewportRegressionTest {
                         if (visible) LauncherDetailSurface(LauncherLayout.calculate(320f, height.value, 1.5f),
                             page, onDismiss = { visible = false; onDismiss() },
                             sourceBounds = if (panelMorph.source == null) null else with(density) {
-                                Rect(18.dp.toPx(), 320.dp.toPx(), 166.dp.toPx(), 368.dp.toPx())
+                                Rect(18.dp.toPx(), 320.dp.toPx(), (18.dp + CapsuleWidth).toPx(), 368.dp.toPx())
                             },
                             panelMorph = panelMorph, footer = footer, content = content)
                     }
@@ -1227,6 +1218,7 @@ class PanelViewportRegressionTest {
         const val DetailViewport = "detail-scroll-viewport"
         const val PanelHost = "compact-panel-host"
         const val MorphShell = "detail-morph-shell"
+        val CapsuleWidth = 148.dp
         const val MigrationTail = "完整游戏包可直接迁入 归途巴士。只有资源包时，先准备游戏程序。汉化源和账号需另行设置。"
         const val UpdateAction = "检查汉化更新"
         const val TranslationTail = "面板底部完整性检查：导入、切换与更新均可在此完成，请确认这一段说明的最后一行完整显示。"
