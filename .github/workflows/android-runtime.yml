@@ -1,131 +1,99 @@
 name: Android runtime inspection
-
+run-name: "Play update on a clean Android 35 emulator · build 473"
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: Inspection scope
+      old_game:
+        description: Starting game version
         type: choice
-        options: [app-details-rest, app-details, ui, launch, google-readiness, google-window, google-settings, provider-login, session-resume, live-translation, game-startup, package-jni, package-interface, install-open, install-open-legacy, startup-records, release-update, external-install, button-ui, button-feedback, detail-rest, row-feedback, service-callback, service-callback-new, service-cache, permissions, permissions-legacy, package-queries, package-metadata, package-retention, updates, repairs, resources, migration-ui, interaction-ui, disclosure-ui, runtime]
-        default: ui
-      candidate:
-        description: Inspect the staged release matching this branch
-        type: boolean
-        default: true
-      game_version_code:
-        description: Android game version code for game-startup and live-translation
-        type: string
-        default: '492'
-
+        options: ['514', '511']
+        default: '514'
 permissions:
   contents: read
-
-concurrency:
-  group: bybus-android-runtime
-  cancel-in-progress: false
-
 jobs:
-  inspect:
-    if: github.repository == 'gravere/BYBUS' && github.event.repository.private == false
-    # GitHub exposes draft releases only to credentials with push access.
-    # The inspection script uses GET requests only; checkout never persists this token.
-    permissions:
-      contents: write
+  device:
+    if: github.repository == 'hw20201/BYBUS-private' && github.ref == 'refs/heads/test/473-play-emulator'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: ${{ fromJSON((inputs.mode == 'google-readiness' || inputs.mode == 'google-window' || inputs.mode == 'session-resume') && '["android15","android17"]' || (inputs.mode == 'app-details-rest' || inputs.mode == 'app-details' || inputs.mode == 'release-update' || inputs.mode == 'external-install') && '["android16"]' || inputs.mode == 'provider-login' && '["android11","android17"]' || (inputs.mode == 'permissions-legacy' || inputs.mode == 'install-open-legacy') && '["android11"]' || (inputs.mode == 'permissions' || inputs.mode == 'package-queries' || inputs.mode == 'package-metadata' || inputs.mode == 'package-retention' || inputs.mode == 'package-jni' || inputs.mode == 'package-interface' || inputs.mode == 'install-open' || inputs.mode == 'startup-records') && '["android11","android17"]' || (inputs.mode == 'service-callback-new' || inputs.mode == 'game-startup' || inputs.mode == 'live-translation' || inputs.mode == 'google-settings') && '["android17"]' || inputs.mode == 'service-callback' && '["android15","android17"]' || inputs.mode != 'runtime' && '["android11","experimental16k"]') }}
+    timeout-minutes: 55
     env:
-      RUNTIME_PROFILE: ${{ matrix.profile }}
-      GAME_VERSION_CODE: ${{ inputs.game_version_code }}
-      ANDROID_IMAGE: ${{ matrix.profile == 'android17' && ((inputs.mode == 'game-startup' || inputs.mode == 'live-translation') && 'system-images;android-37.0;google_apis_playstore;x86_64' || 'system-images;android-37.0;google_apis;x86_64') || matrix.profile == 'android16' && 'system-images;android-36;google_apis;x86_64' || matrix.profile == 'android15' && 'system-images;android-35;google_apis;x86_64' || matrix.profile == 'android11' && 'system-images;android-30;google_apis;x86_64' || 'system-images;android-35;google_apis_ps16k;x86_64' }}
-      RUNTIME_MODE: ${{ inputs.mode == 'permissions-legacy' && 'permissions' || inputs.mode == 'install-open-legacy' && 'install-open' || (inputs.mode == 'service-callback-new' || inputs.mode == 'service-cache') && 'service-callback' || inputs.mode }}
+      OLD_GAME: ${{ inputs.old_game }}
+      ANDROID_SERIAL: emulator-5554
+      PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Prepare isolated Android environment
-        shell: bash
+      - name: Prepare temporary Android emulator and verified game files
         run: |
           set -euo pipefail
-          mkdir -p runtime-output
-          trap 'printf "Environment setup failed at line %s\n" "$LINENO" > runtime-output/setup-error.txt' ERR
-          test -e /dev/kvm
-          sudo setfacl -m "u:$(id -u):rw" /dev/kvm
-          # Required even with -no-audio by the emulator binary on minimal runners.
-          # Use signed upstream Ubuntu indexes for this command only. The runner's
-          # Azure mirror can fail DNS and spend minutes retrying every dependency.
-          apt_sources="$RUNNER_TEMP/bybus-ubuntu.sources"
-          printf 'Types: deb\nURIs: https://archive.ubuntu.com/ubuntu\nSuites: noble noble-updates\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > "$apt_sources"
-          mkdir -p "$RUNNER_TEMP/bybus-apt-lists/partial"
-          apt_options=(-o "Dir::Etc::sourcelist=$apt_sources" -o 'Dir::Etc::sourceparts=-'
-            -o "Dir::State::lists=$RUNNER_TEMP/bybus-apt-lists" -o 'Acquire::Retries=1'
-            -o 'Acquire::https::Timeout=20')
-          timeout 180 sudo apt-get "${apt_options[@]}" update -qq
-          timeout 180 sudo apt-get "${apt_options[@]}" install -y --no-install-recommends libpulse0
-          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
-          if [ ! -x "$sdk_bin/sdkmanager" ]; then
-            for sdk_candidate in "$ANDROID_HOME"/cmdline-tools/*/bin; do
-              if [ -x "$sdk_candidate/sdkmanager" ]; then sdk_bin="$sdk_candidate"; fi
-            done
-          fi
-          test -x "$sdk_bin/sdkmanager"
-          # Older runner tools silently write target=android-0 for dotted API versions.
-          # Pin a parser that supports major.minor and call its binaries explicitly.
-          if [ "$RUNTIME_PROFILE" = android17 ]; then
-            "$sdk_bin/sdkmanager" --install 'cmdline-tools;20.0'
-            sdk_bin="$ANDROID_HOME/cmdline-tools/20.0/bin"
-            test -x "$sdk_bin/avdmanager"
-          fi
-          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          printf '%s\n' "$sdk_bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/bybus-avd"
+          mkdir -p evidence
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          printf 'ANDROID_AVD_HOME=%s\n' "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
-          # Hosted runners already include an emulator. Updating it on every
-          # inspection can spend the whole job downloading an unrelated release.
-          if [ ! -x "$ANDROID_HOME/emulator/emulator" ]; then
-            timeout 480 sdkmanager --install emulator
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          (set +o pipefail; yes | sdkmanager --licenses > /dev/null)
+          if ! command -v apksigner || ! command -v aapt2; then sdkmanager 'build-tools;35.0.0'; fi
+          python3 scripts/play_probe_install.py &
+          old_pid=$!
+          launcher="$RUNNER_TEMP/launcher.apk"
+          curl --fail --silent --show-error --location --retry 3 --max-time 200 -o "$launcher" https://github.com/hw20201/BYBUS-private/releases/download/v1.8.15-build.473/GuituBus-Android.apk
+          echo "b242b5fc6d58fa3aac48c0767d5247600f93ea9c660cae17d36e5b208928b6f1  $launcher" | sha256sum -c -
+          apksigner verify --print-certs "$launcher" | grep -Fx 'Signer #1 certificate SHA-256 digest: d80a06d634a879b7346b33068be034cfa8eb0e6d925809e612abda2a7cdc4d45'
+          test -e /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          if ! dpkg-query -W -f='${Status}' libpulse0 2>/dev/null | grep -q 'install ok installed'; then
+            timeout 180 sudo apt-get update -qq
+            timeout 180 sudo apt-get install -y --no-install-recommends libpulse0
           fi
-          "$ANDROID_HOME/emulator/emulator" -version > runtime-output/emulator-version.txt
-          timeout 480 sdkmanager --install "$ANDROID_IMAGE"
-          printf 'no\n' | avdmanager create avd -n bybus-runtime -k "$ANDROID_IMAGE"
-          expected_target=$(cut -d ';' -f 2 <<< "$ANDROID_IMAGE")
-          grep -Fx "target=$expected_target" "$ANDROID_AVD_HOME/bybus-runtime.ini" > runtime-output/avd-target.txt
-          printf '\nhw.lcd.width=720\nhw.lcd.height=1560\nhw.lcd.density=320\nhw.mainKeys=no\ndisk.dataPartition.size=4G\n' >> "$ANDROID_AVD_HOME/bybus-runtime.avd/config.ini"
-          if [ "$RUNTIME_MODE" = game-startup ] || [ "$RUNTIME_MODE" = live-translation ]; then
-            printf 'disk.dataPartition.size=8G\n' >> "$ANDROID_AVD_HOME/bybus-runtime.avd/config.ini"
-          fi
-          "$ANDROID_HOME/emulator/emulator" -accel-check > runtime-output/acceleration.txt
-          # User builds seed their trusted emulator key at first boot. Generate
-          # it before the emulator starts, not when the first test calls adb.
-          mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/adbkey.pub" ]; then
-            adb keygen "$HOME/.android/adbkey"
-          fi
+          if ! command -v emulator; then timeout 480 sdkmanager emulator; fi
+          image='system-images;android-35;google_apis;x86_64'
+          timeout 480 sdkmanager --install "$image" >"$RUNNER_TEMP/sdk.log" || { tail -c 500 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          printf 'no\n' | avdmanager create avd -n play473 -k "$image"
+          printf '\nhw.lcd.width=720\nhw.lcd.height=1560\nhw.lcd.density=320\nhw.mainKeys=no\ndisk.dataPartition.size=16G\n' >> "$ANDROID_AVD_HOME/play473.avd/config.ini"
+          emulator -accel-check
           adb start-server
-          graphics_mode=swiftshader_indirect
-          if [ "$RUNTIME_PROFILE" = android17 ]; then graphics_mode=software; fi
-          "$ANDROID_HOME/emulator/emulator" -avd bybus-runtime -accel on -memory 3072 -cores 2 -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$graphics_mode" -camera-back none -camera-front none > "$RUNNER_TEMP/bybus-emulator.log" 2>&1 &
-      - name: Inspect the published APK
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RUNTIME_CANDIDATE: ${{ inputs.candidate }}
-        run: python3 scripts/cloud-runtime.py
-      - name: Save runtime evidence
-        if: always()
-        shell: bash
+          emulator -avd play473 -port 5554 -accel on -memory 4096 -cores 3 -no-window -no-audio -no-snapshot -no-boot-anim -gpu lavapipe -camera-back none -camera-front none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 270 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb root
+          sleep 3
+          timeout 90 adb wait-for-device
+          test "$(adb shell id -u)" = 0
+          test "$(adb shell getprop ro.kernel.qemu)" = 1 || test "$(adb shell getprop ro.boot.qemu)" = 1
+          adb shell getprop ro.product.cpu.abilist | tee evidence/abis.txt
+          grep -q arm64-v8a evidence/abis.txt
+          adb shell input keyevent 82
+          adb shell wm size 720x1800
+          adb shell wm density 280
+          adb shell settings put system screen_off_timeout 3600000
+          adb shell settings put global stay_on_while_plugged_in 7
+          adb shell df -h /data
+          df -h "$RUNNER_TEMP"
+          wait "$old_pid"
+          cp "$RUNNER_TEMP/old-game/info.json" evidence/source.json
+      - name: Install signed game and unmodified launcher
         run: |
-          if [ -f "$RUNNER_TEMP/bybus-emulator.log" ]; then
-            tail -c 131072 "$RUNNER_TEMP/bybus-emulator.log" > runtime-output/emulator-log.txt
-          fi
-      - name: Upload runtime evidence
+          set -euo pipefail
+          cd "$RUNNER_TEMP/old-game"
+          timeout 420 adb install-multiple --no-streaming base.apk UnityDataAssetPack.apk config.arm64_v8a.apk
+          timeout 150 adb install "$RUNNER_TEMP/launcher.apk"
+          adb shell df -h /data
+          adb shell dumpsys package com.ProjectMoon.LimbusCompany | grep -E 'version(Code|Name)=' | head -2
+      - name: Create private copy, check Play, patch, compare data and launch
+        timeout-minutes: 35
+        run: python3 scripts/play_probe.py
+      - name: Stop disposable emulator
+        if: always()
+        run: timeout 10 adb emu kill || true
+      - name: Retain only sanitized measurements and empty-device screens
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bybus-runtime-${{ matrix.profile }}
-          path: runtime-output/
+          name: play473-${{ github.run_id }}
+          path: |
+            evidence/*.json
+            evidence/*.png
+            evidence/abis.txt
           retention-days: 1
-          if-no-files-found: error
