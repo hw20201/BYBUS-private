@@ -71,7 +71,7 @@ adb shell settings put global animator_duration_scale 1
 adb logcat -c
 result=0
 bash gradlew :app:connectedDebugAndroidTest -PuiInstrumentation=true \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.limbuszhcn.PanelViewportRegressionTest,com.example.limbuszhcn.update.PlayPatchDeviceTest \
   --max-workers=2 -Dorg.gradle.jvmargs='-Xmx3g -Dfile.encoding=UTF-8' \
   -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee "$evidence/gradle.txt" || result=$?
 
@@ -85,7 +85,7 @@ if [ -d "$output" ]; then
 fi
 if [ "$result" -ne 0 ]; then exit "$result"; fi
 grep -Fx 'alarm' "$screenshots/stamina-delivery.txt"
-for frame in migration-import translation-start translation-end translation-retry app-update stamina-reminder game-direct-update \
+for frame in migration-import translation-start translation-end translation-retry app-update stamina-reminder game-direct-update game-play-update \
              header-rest header-drag fade-start fade-first-pixel fade-half fade-full fade-return \
              button-stripe button-clear rows-full glass-contrast glass-face top-blur; do
   test -s "$screenshots/$frame.png" || { echo "Missing panel screenshot: $frame"; exit 1; }

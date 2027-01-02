@@ -64,9 +64,14 @@ import com.example.limbuszhcn.translation.SourceState
 import com.example.limbuszhcn.translation.TranslationSource
 import com.example.limbuszhcn.translation.TranslationSources
 import com.example.limbuszhcn.ui.theme.LimbusZhCNTheme
+import com.example.limbuszhcn.update.AuroraGameCheck
 import com.example.limbuszhcn.update.GameChannelCheck
 import com.example.limbuszhcn.update.GameInstallReview
+import com.example.limbuszhcn.update.GameMirror
 import com.example.limbuszhcn.update.GameOffer
+import com.example.limbuszhcn.update.PlayPart
+import com.example.limbuszhcn.update.PlayPatchBase
+import com.example.limbuszhcn.update.PlayPlan
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -546,6 +551,7 @@ class PanelViewportRegressionTest {
                 }, onDownloadIndependent = { requested = it })
         }
         compose.onNodeWithText("下载源暂不可用").assertExists()
+        compose.onNodeWithText("检查 Google Play 更新").assertDoesNotExist()
         compose.onNodeWithText("重新检查").performScrollTo().performClick()
         compose.onNodeWithText("可安装 1.122.1").assertExists()
         compose.runOnIdle { assertEquals(2, checks); assertTrue(requested == null) }
@@ -571,6 +577,7 @@ class PanelViewportRegressionTest {
                 })
         }
         compose.onNodeWithText("1.121.1 → 1.122.1").assertExists()
+        compose.onNodeWithText("检查 Google Play 更新").assertDoesNotExist()
         val download = compose.onNodeWithText("完整下载 · ", substring = true)
         download.performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(PanelHost).screenshot("game-direct-update")
@@ -578,6 +585,59 @@ class PanelViewportRegressionTest {
         download.assertDoesNotExist()
         compose.onNodeWithText("取消导入").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(0, confirmed); assertTrue(state.canResumeGame && !state.independent) }
+        download.performScrollTo().performClick()
+        compose.onNodeWithText("退出游戏并更新独立副本").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, confirmed) }
+    }
+
+    @Test fun playUpdatesAreManualAndAnUnknownGameSessionRequiresExplicitExit() {
+        val names = listOf("base", "UnityDataAssetPack", "config.arm64_v8a")
+        val files = names.map { File("snapshot/$it.apk").toPath() }
+        val parts = names.mapIndexed { index, name ->
+            PlayPart(name, "https://play.googleapis.com/test", 100_000_000L, "a".repeat(64), 25_000_000L,
+                PlayPatchBase(files[index], "b".repeat(40), if (index == 1) 2 else 3))
+        }
+        val offer = GameOffer(517, "1.122.1", parts.sumOf { it.size }, true, GameMirror.AuroraPlay, play = PlayPlan(514, parts))
+        val container = ContainerStatus(true, true, "", importedVersionCode = 514, importSource = "independent")
+        var state by mutableStateOf(LauncherUiState(installedVersion = 514, installedVersionName = "1.122.0",
+            independent = true, container = container, onlineIssue = "其他下载源暂不可用"))
+        var checks = 0
+        var confirmed = 0
+        fun external(): Unit = error("Unexpected store, file picker, or system install")
+        showCompactPanel("updates", height = 580.dp) {
+            GameUpdatesPane(state, ::external, { external() }, { external() }, ::external, ::external,
+                onInstall = { confirmed++ },
+                onCancel = { state = state.copy(gameInstallReview = null, auroraReview = null) },
+                onCheckIndependent = ::external,
+                onCheckAurora = {
+                    checks++
+                    state = if (checks == 1) state.copy(auroraIssue = "Google Play 暂不可用")
+                        else state.copy(auroraIssue = null,
+                            auroraGame = AuroraGameCheck(state.downloadTarget, files, GameChannelCheck(offer, offer)))
+                },
+                onDownloadIndependent = {
+                    assertTrue(it === offer)
+                    state = state.copy(gameInstallReview = GameInstallReview(it.name, it.code, 3, it.size, true),
+                        auroraReview = requireNotNull(state.auroraGame))
+                })
+        }
+        compose.runOnIdle { assertEquals(0, checks) }
+        val check = compose.onNodeWithText("检查 Google Play 更新")
+        val download = compose.onNodeWithText("下载并更新独立副本")
+        download.assertDoesNotExist()
+        check.performScrollTo().performClick()
+        compose.onNodeWithText("Google Play 暂不可用").assertExists()
+        check.performScrollTo().performClick()
+        val size = android.text.format.Formatter.formatFileSize(InstrumentationRegistry.getInstrumentation().targetContext,
+            offer.downloadBytes)
+        compose.onNodeWithText("增量更新 · 预计下载 $size").assertExists()
+        download.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(PanelHost).screenshot("game-play-update")
+        download.performClick()
+        download.assertDoesNotExist()
+        compose.onNodeWithText("交给系统安装").assertDoesNotExist()
+        compose.onNodeWithText("取消导入").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(0, confirmed); assertEquals(2, checks); assertFalse(state.canResumeGame) }
         download.performScrollTo().performClick()
         compose.onNodeWithText("退出游戏并更新独立副本").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, confirmed) }

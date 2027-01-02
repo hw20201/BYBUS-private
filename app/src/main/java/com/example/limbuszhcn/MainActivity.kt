@@ -517,6 +517,7 @@ class MainActivity : ComponentActivity() {
                     onChangeGameMode = model::switchGameSource,
                     onSwitchAccount=model::switchAccount,onRemoveIndependent=model::deleteIndependent,
                     onCheckIndependent = model::checkIndependentGame,
+                    onCheckAurora = model::checkAuroraGame,
                     onDownloadIndependent = model::downloadIndependentGame,
                     onCancelIndependent = model::cancelIndependentDownload,
                     onInstallGame = {

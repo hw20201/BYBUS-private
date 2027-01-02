@@ -159,6 +159,7 @@ internal class LauncherViewModel(application: Application) : AndroidViewModel(ap
     fun requestGameUpdates() = coordinator.requestGameUpdates()
     fun preparePackageUpdate(uris: List<Uri>) = coordinator.preparePackageUpdate(uris)
     fun checkIndependentGame() = coordinator.checkIndependentGame()
+    fun checkAuroraGame() = coordinator.checkAuroraGame()
     fun downloadIndependentGame(offer: GameOffer) = coordinator.downloadIndependentGame(offer)
     fun cancelIndependentDownload() = coordinator.cancelIndependentDownload()
     fun prepareIndependent(uris: List<Uri>) = coordinator.preparePackageUpdate(uris, independent = true)

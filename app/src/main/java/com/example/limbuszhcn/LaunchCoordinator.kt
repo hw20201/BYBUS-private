@@ -2,6 +2,12 @@ package com.example.limbuszhcn
 
 import com.example.limbuszhcn.update.GameOffer
 import com.example.limbuszhcn.update.GameDownloadTarget
+import com.example.limbuszhcn.update.GameMirror
+import com.example.limbuszhcn.update.AuroraGameCheck
+import com.example.limbuszhcn.update.AuroraGameSource
+import com.example.limbuszhcn.update.IndependentUpdateAuthorization
+import com.example.limbuszhcn.update.auroraDownloadError
+import com.example.limbuszhcn.update.canCheckAurora
 import com.example.limbuszhcn.update.SplitGameSource
 
 import android.app.Application
@@ -61,6 +67,10 @@ internal data class LauncherUiState(
     val onlineIssue: String? = null,
     val onlineChecking: Boolean = false,
     val onlineDownloading: Boolean = false,
+    val auroraGame: AuroraGameCheck? = null,
+    val auroraChecking: Boolean = false,
+    val auroraIssue: String? = null,
+    val auroraReview: AuroraGameCheck? = null,
     val gameInstallPending: Boolean = false,
     val gameInstallConfirmation: Intent? = null,
     val translation: PatchInstallSummary? = null,
@@ -85,6 +95,8 @@ internal data class LauncherUiState(
 ) {
     val downloadTarget: GameDownloadTarget get() =
         GameDownloadTarget(independent, installedVersion, container?.importedVersionCode)
+    val canCheckAurora: Boolean get() = downloadTarget.canCheckAurora &&
+        container != null && container.available && container.gameImported && !container.requiresInstalledGameResync
     val canInspectCoverage: Boolean get() = !busy && !coverage.loading && coverage.language != null && container?.gameImported == true
     val canEditAiTranslations: Boolean get() = !busy && !ai.hasPendingTask && !gameInstallPending && gameInstallReview == null
     val translationLabel: String? get() = translation?.let {
@@ -109,8 +121,8 @@ internal class LaunchCoordinator private constructor(application: Application) {
     private val gameCompatibility = com.example.limbuszhcn.container.GameLaunchCompatibility(app)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "limbus-launcher") }
-    // The two optional store listings must not queue the in-launcher download check.
-    private val versionWorker = Executors.newFixedThreadPool(3) { task -> Thread(task, "limbus-game-version") }
+    // The two desktop listings, mirror check and optional Aurora query can run independently.
+    private val versionWorker = Executors.newFixedThreadPool(4) { task -> Thread(task, "limbus-game-version") }
     private val releaseCheck = com.example.limbuszhcn.tracking.LaunchReleaseCheck(
         Executors.newSingleThreadExecutor { task -> Thread(task, "limbus-release-check") },
         { measureStartup("release_metadata") { github.releaseForLaunch() } })
@@ -142,7 +154,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
         app.filesDir.toPath().resolve("container-workspace")) }
     private val privateGame = com.example.limbuszhcn.container.IndependentGame(app)
     private var preparedUpdate: PreparedGameUpdate? = null
-    private val cancelDownload = java.util.concurrent.atomic.AtomicBoolean()
+    @Volatile private var activeDownload: IndependentUpdateAuthorization? = null
     private val runtime by lazy {
         AndroidContainerRuntimeFactory.create(app, app.filesDir.toPath().resolve("container-workspace"))
     }
@@ -302,7 +314,9 @@ internal class LaunchCoordinator private constructor(application: Application) {
         val independent = local.importSource == com.lody.virtual.helper.compat.PrivateGameSource.SOURCE
         val installed = if (independent) local.importedVersionCode else desktop
         val container = local.withInstalledVersion(installed)
-        val name = if (independent) runCatching { privateGame.selected()?.versionName }.getOrNull() else desktopName
+        val snapshot = if (independent) runCatching { privateGame.selected() }.getOrNull() else null
+        val name = if (independent) snapshot?.versionName else desktopName
+        val generation = snapshot?.let { (listOf(it.base) + it.paths).map { path -> File(path).toPath() } }
         val source = if (desktop != null) GameStores.installedSource(app) else GameInstallSource()
         val preferred = GameUpdateSource.fromKey(updatePreferences.getString("preferred", null)) ?: GameStores.sourceFor(source)
         val canResume = runtime.hasRunningGame()
@@ -311,6 +325,8 @@ internal class LaunchCoordinator private constructor(application: Application) {
             desktopVersion = desktop, desktopName = desktopName, independent = independent, accounts=accounts,
             onlineGame = it.onlineGame.takeIf { _ -> it.downloadTarget == target },
             onlineIssue = it.onlineIssue.takeIf { _ -> it.downloadTarget == target },
+            auroraGame = it.auroraGame?.takeIf { check -> it.downloadTarget == target && check.sameFiles(generation) },
+            auroraIssue = it.auroraIssue.takeIf { _ -> it.downloadTarget == target },
             installSource = source, preferredGameSource = preferred, canResumeGame = canResume) }
         return container to installed
     }
@@ -1364,37 +1380,118 @@ internal class LaunchCoordinator private constructor(application: Application) {
         }
     }
 
-    private fun requireDownloadTarget(expected: GameDownloadTarget) {
+    private fun auroraFiles(target: GameDownloadTarget): List<java.nio.file.Path> {
+        val source = privateGame.selected()
+        check(source != null && source.version == target.installed && target.canCheckAurora) {
+            "独立副本已变化，请重新检查 Google Play"
+        }
+        return (listOf(source.base) + source.paths).map { File(it).toPath() }
+    }
+
+    fun checkAuroraGame() {
+        if (state.auroraChecking || !state.canCheckAurora || state.busy ||
+            state.gameInstallPending || state.gameInstallReview != null) return
+        val target = state.downloadTarget
+        state = state.copy(auroraChecking = true, auroraGame = null, auroraIssue = null)
+        versionWorker.execute {
+            val report = runCatching {
+                val files = auroraFiles(target)
+                AuroraGameCheck(target, files, AuroraGameSource.check(app, target, files))
+                    .also { it.requireSameFiles(auroraFiles(target)) }
+            }.getOrNull()
+            publish { current ->
+                if (current.downloadTarget != target || !current.canCheckAurora) current.copy(auroraChecking = false)
+                else current.copy(auroraChecking = false, auroraGame = report,
+                    auroraIssue = if (report != null) null else "Google Play · Aurora 检查失败，请稍后重试。")
+            }
+        }
+    }
+
+    private fun requireDownloadTarget(expected: GameDownloadTarget, aurora: AuroraGameCheck? = null) {
         val (container, installed) = readGameStatus()
         val independent = container.importSource == com.lody.virtual.helper.compat.PrivateGameSource.SOURCE
         check(GameDownloadTarget(independent, installed, container.importedVersionCode) == expected) {
             "游戏版本或来源已变化，请重新检查本体更新"
         }
+        if (aurora != null) {
+            check(container.available && container.gameImported && !container.requiresInstalledGameResync) {
+                "请先修复独立副本再检查 Google Play"
+            }
+            aurora.requireSameFiles(auroraFiles(expected))
+        }
     }
 
     fun downloadIndependentGame(selected: GameOffer) {
-        if (state.busy || state.onlineChecking) return
+        if (state.busy || state.gameInstallPending || state.gameInstallReview != null) return
         val target = state.downloadTarget
-        val offer = state.onlineGame?.updateFor(target, selected) ?: return
-        cancelDownload.set(false)
+        val aurora = if (selected.mirror == GameMirror.AuroraPlay) {
+            if (state.auroraChecking || !state.canCheckAurora) return
+            state.auroraGame?.takeIf { it.updateFor(target) === selected } ?: return
+        } else {
+            if (state.onlineChecking || state.onlineGame?.updateFor(target, selected) != selected) return
+            null
+        }
+        val authorization = IndependentUpdateAuthorization(target, selected)
         perform("下载游戏本体", page = "updates") {
-            requireDownloadTarget(target)
+            requireDownloadTarget(target, aurora)
+            activeDownload = authorization
             publish { it.copy(onlineDownloading = true) }
             try {
-                val prepared = packageUpdates.prepareOnline(offer, target,
-                    cancelDownload::get, { done, total ->
-                        workProgress(if (offer.incremental) "增量下载 · MiB" else "下载游戏本体 · MiB", done, total)
+                val prepared = try {
+                    packageUpdates.prepareOnline(selected, target, authorization::cancelled, { done, total ->
+                        workProgress(if (selected.incremental) "增量下载 · MiB" else "下载游戏本体 · MiB", done, total)
                     }, { stage(it) })
-                preparedUpdate = prepared
-                publish { it.copy(gameInstallReview = prepared.review) }
-                "已验证原版签名与分包，请确认更新独立副本"
+                } catch (error: Exception) {
+                    if (aurora == null) throw error
+                    // An expired delivery link needs a manual recheck, never a larger automatic fallback.
+                    if (!authorization.cancelled()) publish { it.copy(auroraGame = null) }
+                    throw auroraDownloadError(error, authorization.cancelled())
+                }
+                var awaitingReview = false
+                try {
+                    val idle = if (aurora == null) null else {
+                        check(!packageUpdates.hasSession()) { "请先完成待处理的系统安装" }
+                        // A missing recent task alone does not prove that the game process is gone.
+                        runCatching {
+                            !com.example.limbuszhcn.automation.CruiseRecovery.unfinished(
+                                com.example.limbuszhcn.automation.CruiseService.snapshot(app)) &&
+                                com.example.limbuszhcn.container.VirtualAppSession(app).snapshot().pids.isEmpty()
+                        }.getOrNull()
+                    }
+                    // Re-read the active generation after all downloads and process checks.
+                    // The prepared target alone only describes what the user clicked earlier.
+                    requireDownloadTarget(target, aurora)
+                    if (authorization.finish(prepared.onlineTarget, prepared.review.code, prepared.review.independent, idle)) {
+                        publish { it.copy(onlineDownloading = false) }
+                        importIndependent(prepared)
+                    } else {
+                        preparedUpdate = prepared
+                        awaitingReview = true
+                        publish { it.copy(gameInstallReview = prepared.review, auroraReview = aurora) }
+                        "已验证原版签名与分包，请确认更新独立副本"
+                    }
+                } finally {
+                    if (!awaitingReview) packageUpdates.clearStaging()
+                }
             } finally {
+                activeDownload = null
                 publish { it.copy(onlineDownloading = false) }
             }
         }
     }
 
-    fun cancelIndependentDownload() { if (state.onlineDownloading) cancelDownload.set(true) }
+    fun cancelIndependentDownload() {
+        if (state.onlineDownloading && activeDownload?.cancel() == true) {
+            state = state.copy(onlineDownloading = false, stage = "正在取消下载")
+        }
+    }
+
+    private fun importIndependent(local: PreparedGameUpdate): String {
+        check(local.review.independent) { "请重新选择独立副本安装包" }
+        stage("正在导入并校验独立副本")
+        privateGame.import(runtime, local.apks.map { it.toString() }, local.review.code)
+        return finishSourceChange()
+    }
 
     fun preparePackageUpdate(uris: List<Uri>, independent: Boolean = false) {
         if (uris.isEmpty()) return
@@ -1409,16 +1506,22 @@ internal class LaunchCoordinator private constructor(application: Application) {
 
     fun installPackageUpdate() {
         // Capture only what the confirmation button disclosed at click time.
-        val confirmedExit = state.canResumeGame && state.gameInstallReview?.independent == true
+        val review = state.gameInstallReview
+        if (review == null && !state.gameInstallPending) return
+        val aurora = state.auroraReview
+        val confirmedExit = (state.canResumeGame || aurora != null) && review?.independent == true
         perform("准备游戏文件", allowPackageUpdate = true, page = "updates") {
             val local = preparedUpdate?.takeIf { it.review.independent }
-            if (local != null) {
+            if (review?.independent == true || aurora != null) {
+                check(local != null && local.review == review) { "请重新选择独立副本安装包" }
                 check(!packageUpdates.hasSession()) { "请先完成待处理的系统安装" }
+                if (aurora != null) check(!com.example.limbuszhcn.automation.CruiseRecovery.unfinished(
+                    com.example.limbuszhcn.automation.CruiseService.snapshot(app))) { "请先停止巡航再更新游戏" }
                 local.onlineTarget?.let { expected ->
-                    try { requireDownloadTarget(expected) }
+                    try { requireDownloadTarget(expected, aurora) }
                     catch (error: Exception) {
                         preparedUpdate = null
-                        publish { it.copy(gameInstallReview = null) }
+                        publish { it.copy(gameInstallReview = null, auroraReview = null) }
                         packageUpdates.clearStaging()
                         throw error
                     }
@@ -1429,13 +1532,12 @@ internal class LaunchCoordinator private constructor(application: Application) {
                     check(!runtime.hasRunningGame()) { "游戏正在退出，请稍后重试" }
                 }
                 preparedUpdate = null
-                publish { it.copy(gameInstallReview = null) }
+                publish { it.copy(gameInstallReview = null, auroraReview = null) }
                 try {
-                    stage("正在导入并校验独立副本")
-                    privateGame.import(runtime, local.apks.map { it.toString() }, local.review.code)
-                    return@perform finishSourceChange()
+                    return@perform importIndependent(local)
                 } finally { packageUpdates.clearStaging() }
             }
+            check(local == null) { "独立副本不可提交给系统安装器" }
             require(app.packageManager.canRequestPackageInstalls()) { "请在系统设置中允许 归途巴士 安装应用" }
             stopGame()
             if (packageUpdates.hasSession()) packageUpdates.resume()
@@ -1455,7 +1557,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
     fun cancelPackageUpdate() = perform("取消安装", allowPackageUpdate = true, page = "updates") {
         packageUpdates.cancel()
         preparedUpdate = null
-        publish { it.copy(gameInstallReview = null, gameInstallPending = false, gameInstallConfirmation = null) }
+        publish { it.copy(gameInstallReview = null, auroraReview = null, gameInstallPending = false, gameInstallConfirmation = null) }
         "已取消，原游戏和资源未删除"
     }
 
@@ -1477,7 +1579,7 @@ internal class LaunchCoordinator private constructor(application: Application) {
                 }
             }
             preparedUpdate = null
-            publish { it.copy(gameInstallPending = false, gameInstallReview = null, gameInstallConfirmation = null,
+            publish { it.copy(gameInstallPending = false, gameInstallReview = null, auroraReview = null, gameInstallConfirmation = null,
                 failed = status !in setOf(PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED) || result.isFailure,
                 message = if (status == PackageInstaller.STATUS_SUCCESS && result.isSuccess)
                     "系统安装完成，下次启动会同步游戏并保留已有资源"

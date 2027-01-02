@@ -68,6 +68,7 @@ internal fun LauncherScreen(
     onDismissRootImport: () -> Unit = {},
     onContinueRootLaunch: () -> Unit = {},
     onCheckIndependent: () -> Unit = {},
+    onCheckAurora: () -> Unit = {},
     onDownloadIndependent: (GameOffer) -> Unit = {},
     onCancelIndependent: () -> Unit = {},
     onSwitchAccount:(com.example.limbuszhcn.container.ProfileAction)->Unit={},
@@ -373,7 +374,7 @@ internal fun LauncherScreen(
                 } else if (active == "updates") {
                     GameUpdatesPane(state, onCheckGameUpdate, onSelectGameSource, onOpenGamePage,
                         onOpenInstallSource, onImportGame, onInstallGame, onCancelGameInstall, onChangeGameMode, onImportPrivate,
-                        onCheckIndependent, onDownloadIndependent, onCancelIndependent,onRemoveIndependent)
+                        onCheckIndependent, onDownloadIndependent, onCancelIndependent, onRemoveIndependent, onCheckAurora)
                 } else if (active == "app-update") {
                     AppUpdatesPane(appUpdateState, onCheckAppUpdate, onOpenAppRelease, onAutomaticAppUpdates)
                 } else if (active == "translation") {

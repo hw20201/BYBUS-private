@@ -16,7 +16,9 @@ CI 产物的内部文件名保留 `BYBUS-Android.apk` 以兼容现有工具；�
 | Android SDK | API 35 |
 | Android Build Tools | 35.0.0 |
 | Android NDK | 30.0.14904198 |
-| Gradle | 8.10.2，由仓库 Wrapper 提供 |
+| Gradle | 8.13，由仓库 Wrapper 提供并校验 SHA-256 |
+| Android Gradle Plugin | 8.13.2 |
+| Kotlin 和 Compose 编译插件 | 2.3.21 |
 | Python | 3.11 及以上 |
 
 VirtualApp 源码已随仓库保存，无需初始化子模块。当前发行目标为 `arm64-v8a`。
@@ -30,6 +32,8 @@ python scripts/fetch-build-assets.py
 ```
 
 依赖脚本下载固定版本的 microG 组件并验证 SHA-256；已有匹配文件会直接复用。
+
+Gradle 从 Maven Central 解析 Aurora OSS 的 `com.auroraoss:gplayapi:4.0.1`。编译依赖使用与该库运行时一致的 `protobuf-javalite:4.34.1` 和 Kotlin 协程 1.11.0。版本统一在 `gradle/libs.versions.toml` 中维护。
 
 ## 本地构建
 

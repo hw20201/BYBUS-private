@@ -5,6 +5,13 @@ binary components, fonts, and artwork. The root `GPL-3.0` license applies only
 to material for which the project authors have the right to grant that license.
 Third-party material remains under its own license or copyright terms.
 
+## Google Play delivery and patching
+
+- [Aurora OSS gplayapi 4.0.1](https://gitlab.com/AuroraOSS/gplayapi/-/tree/4.0.1) provides the optional Google Play catalog and delivery client.
+- [Aurora Store 4.8.6](https://gitlab.com/AuroraOSS/AuroraStore/-/tree/4.8.6) provides the basis for the BSDIFF reader in `PlayPatch.kt`. This adaptation adds bounded streaming, cancellation, GDIFF support and strict gzip checks.
+- Copyright 2026 Aurora OSS. Both projects use GPL-3.0-or-later. See [LICENSE](LICENSE).
+- Google Play game APKs, patches and temporary delivery URLs are not bundled with this project.
+
 ## Limbus resource archive interoperability
 
 - Source: [BBBEANNN/limbusZhCN](https://github.com/BBBEANNN/limbusZhCN)

@@ -4,6 +4,7 @@ import java.util.stream.Collectors
 import groovy.json.JsonSlurper
 import java.util.Properties
 import java.security.MessageDigest
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 buildscript {
     repositories { mavenCentral() }
@@ -111,8 +112,8 @@ android {
         // must also pass ABI, kernel page-size and structural qualification.
         minSdk = 26
         targetSdk = 35
-        versionCode = 471
-        versionName = "v1.8.13"
+        versionCode = 472
+        versionName = "v1.8.14"
         buildConfigField("boolean", "PUBLIC_APP_UPDATES", "false")
         buildConfigField("boolean", "CRUISE_AVAILABLE", "false")
         buildConfigField("boolean", "MODS_AVAILABLE", "true")
@@ -187,9 +188,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -209,6 +207,12 @@ android {
     androidResources {
         ignoreAssetsPatterns.add("ChineseFont.ttf")
         noCompress.add("xz")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
     }
 }
 
@@ -267,6 +271,10 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    implementation(libs.aurora.gplayapi)
+    // Match the protobuf and coroutine versions used by the Play delivery client.
+    implementation(libs.protobuf.javalite)
+    implementation(libs.kotlinx.coroutines.android)
     implementation("org.yaml:snakeyaml:2.4")
     implementation("com.android.tools.build:apksig:8.8.0")
     testImplementation(libs.junit)

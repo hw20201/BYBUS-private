@@ -90,17 +90,19 @@ internal class GamePackageInstaller(private val context: Context) {
             fun active() {
                 if (cancelled()) throw java.util.concurrent.CancellationException("下载已取消，原有游戏未改动")
             }
-            val parts = if (offer.mirror == GameMirror.QooApp) {
-                IndependentChannel.downloadParts(offer, staging, cancelled, download)
-            } else {
-                val archive = staging.resolve("channel.xapk")
-                IndependentChannel.download(offer, archive, cancelled, download)
-                active()
-                progress("解包并核对独立游戏文件")
-                val extracted = GamePackageFiles.unpack(archive, staging)
-                require(extracted.size > 1 && archive !in extracted) { "渠道返回的安装包不完整" }
-                Files.delete(archive)
-                extracted
+            val parts = when (offer.mirror) {
+                GameMirror.AuroraPlay -> AuroraGameSource.download(offer, staging, cancelled, download, progress)
+                GameMirror.QooApp -> IndependentChannel.downloadParts(offer, staging, cancelled, download)
+                GameMirror.AndroidPot -> {
+                    val archive = staging.resolve("channel.xapk")
+                    IndependentChannel.download(offer, archive, cancelled, download)
+                    active()
+                    progress("解包并核对独立游戏文件")
+                    val extracted = GamePackageFiles.unpack(archive, staging)
+                    require(extracted.size > 1 && archive !in extracted) { "渠道返回的安装包不完整" }
+                    Files.delete(archive)
+                    extracted
+                }
             }
             active()
             val verified = verify(parts, true, target.imported, "independent", offer) { active(); progress(it) }
@@ -123,6 +125,11 @@ internal class GamePackageInstaller(private val context: Context) {
         if (offer != null) {
             require(independent && base.version == offer.code && base.versionName == offer.name) {
                 "实际安装包与更新版本不符，请重新检查"
+            }
+            offer.play?.let { plan ->
+                require(records.map { it.split.ifEmpty { "base" } } == plan.files.map { it.split }) {
+                    "实际分包与 Google Play 清单不符，请重新检查"
+                }
             }
         }
         progress("检查 归途巴士 兼容性")

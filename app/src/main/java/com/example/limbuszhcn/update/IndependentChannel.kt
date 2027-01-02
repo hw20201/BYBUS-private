@@ -15,27 +15,32 @@ import java.util.zip.CRC32
 import java.util.zip.Inflater
 
 /** The listing and XAPK manifest are hints only. Every downloaded APK is verified by GameApkSet. */
-internal enum class GameMirror { AndroidPot, QooApp }
+internal enum class GameMirror { AndroidPot, QooApp, AuroraPlay }
 
 internal data class GameOffer(
     val code: Long, val name: String, val size: Long, val arm64: Boolean,
     val mirror: GameMirror = GameMirror.AndroidPot,
-    val parts: List<GamePart> = emptyList()
+    val parts: List<GamePart> = emptyList(),
+    val play: PlayPlan? = null
 ) {
-    val downloadBytes: Long get() = size - parts.sumOf { it.reusedBytes }
-    val incremental: Boolean get() = downloadBytes < size
+    val downloadBytes: Long get() = play?.files?.sumOf { it.downloadBytes } ?: (size - parts.sumOf { it.reusedBytes })
+    val incremental: Boolean get() = play?.files?.any { it.patch != null } ?: (downloadBytes < size)
 }
 
 /** The active desktop package can disappear or change independently of the imported game. */
 internal data class GameDownloadTarget(val independent: Boolean, val installed: Long?, val imported: Long?) {
     val current: Long get() = maxOf(installed ?: 0L, imported ?: 0L)
 
-    fun accepts(offer: GameOffer): Boolean =
-        offer.arm64 && offer.code > (installed ?: 0L) && offer.code >= (imported ?: 0L) &&
-            offer.parts.all { part ->
-                part.baseFile == null || (independent && installed != null && installed == imported &&
-                    part.delta?.from == installed)
-            }
+    fun accepts(offer: GameOffer): Boolean {
+        if (!offer.arm64 || offer.code <= (installed ?: 0L) || offer.code < (imported ?: 0L)) return false
+        if (offer.mirror == GameMirror.AuroraPlay) {
+            return canCheckAurora && offer.play?.from == installed && offer.parts.isEmpty()
+        }
+        return offer.play == null && offer.parts.all { part ->
+            part.baseFile == null || (independent && installed != null && installed == imported &&
+                part.delta?.from == installed)
+        }
+    }
 }
 
 internal data class GameChannelCheck(
@@ -84,10 +89,10 @@ internal object IndependentChannel {
             "androidpot.net", "dl.androidpot.net"
         )
 
-    private fun open(address: String, range: String? = null): HttpURLConnection {
+    private fun open(address: String, range: String? = null, play: Boolean = false): HttpURLConnection {
         var url = URL(address)
         repeat(5) {
-            require(allowed(url)) { "安装包下载地址不在允许的渠道内" }
+            require(if (play) AuroraGameSource.allowed(url) else allowed(url)) { "安装包下载地址不在允许的渠道内" }
             val connection = url.openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
@@ -101,7 +106,8 @@ internal object IndependentChannel {
                 if (connection.responseCode !in listOf(301,302,303,307,308)) return connection
                 val target = URL(url, requireNotNull(connection.getHeaderField("Location")))
                 if (metadata) error("更新清单地址发生变化")
-                if (SplitGameSource.allowed(url)) require(SplitGameSource.allowed(target) && target.path == url.path)
+                if (play) require(AuroraGameSource.allowed(target))
+                else if (SplitGameSource.allowed(url)) require(SplitGameSource.allowed(target) && target.path == url.path)
                 else require(target.host in setOf("androidpot.net", "dl.androidpot.net"))
                 url = target
             } catch (e: Exception) {
@@ -322,10 +328,11 @@ internal object IndependentChannel {
     }
 
     fun choose(current: Long, pot: GameChannelCheck?, qoo: GameChannelCheck?): GameChannelCheck {
-        val offers = listOfNotNull(qoo, pot).flatMap { it.offers }.filter { it.arm64 }
+        val automatic = listOf(GameMirror.AndroidPot, GameMirror.QooApp)
+        val offers = listOfNotNull(qoo, pot).flatMap { it.offers }.filter { it.arm64 && it.mirror in automatic }
             .distinct().sortedByDescending { it.code }
         val latest = offers.firstOrNull() ?: error("暂未找到可用的 ARM64 原版，请稍后重试或导入完整安装包。")
-        val missing = GameMirror.entries.filter { mirror -> offers.none { it.mirror == mirror } }
+        val missing = automatic.filter { mirror -> offers.none { it.mirror == mirror } }
         return GameChannelCheck(latest, latest.takeIf { it.code >= current }, missing, offers)
     }
 
@@ -381,7 +388,7 @@ internal object IndependentChannel {
                 if (done != reported) { progress(done, total); reported = done }
             }
             if (part.baseFile == null) {
-                transfer(file, part.bytes, part.sha256, cancelled, { part.address }, ::moved)
+                transfer(file, part.bytes, part.sha256, cancelled, { part.address }, onBytes = ::moved)
             } else {
                 try {
                     requireNotNull(part.delta).assemble(part.baseFile, file, part.sha256, cancelled, ::moved) {
@@ -409,7 +416,7 @@ internal object IndependentChannel {
         progress(total, total)
     }
 
-    private fun requireSpace(directory: Path, size: Long) {
+    fun requireSpace(directory: Path, size: Long) {
         require(size in 1..GamePackageFiles.MAX_BYTES)
         // Android's NIO provider may not implement Files.getFileStore.
         require(directory.toFile().usableSpace > size * 2 + 512L * 1024 * 1024) {
@@ -417,8 +424,8 @@ internal object IndependentChannel {
         }
     }
 
-    private fun transfer(file: Path, size: Long, expected: String?, cancelled: () -> Boolean,
-        source: () -> String, onBytes: (Long) -> Unit) {
+    fun transfer(file: Path, size: Long, expected: String?, cancelled: () -> Boolean,
+        source: () -> String, play: Boolean = false, onBytes: (Long) -> Unit) {
         val digest = expected?.let { java.security.MessageDigest.getInstance("SHA-256") }
         var written = 0L
         fun checkActive() {
@@ -431,7 +438,7 @@ internal object IndependentChannel {
             try {
                 val address = source()
                 checkActive()
-                val c = open(address, if (written>0) "bytes=$written-" else null)
+                val c = open(address, if (written>0) "bytes=$written-" else null, play)
                 try {
                     if (c.responseCode==200) { written=0L; digest?.reset() }
                     else if (c.responseCode==206) {

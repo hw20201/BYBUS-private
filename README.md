@@ -42,7 +42,7 @@ Mod 与音乐沿用现有资源替换机制，不执行导入包中的 DLL、脚
 
 游戏本体、启动器和汉化包分别更新：
 
-- [游戏本体](docs/multichannel-game-updates.md)可在「更新与副本」直接下载。下载后校验原厂签名和完整分包，确认后只更新归途巴士内的游戏。
+- [游戏本体](docs/multichannel-game-updates.md)可在「更新与副本」直接下载。已有独立副本还可手动检查 Google Play 更新，核对下载量后逐包还原和验签。游戏空闲时自动导入，桌面原版不变。
 - 归途巴士：从本仓库 Releases 下载 `GuituBus-Android.apk` 覆盖安装，不使用上游异签名 APK。
 - 汉化包：在汉化中心更新或重新导入。
 

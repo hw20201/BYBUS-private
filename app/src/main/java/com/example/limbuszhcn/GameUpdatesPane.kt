@@ -40,7 +40,8 @@ internal fun GameUpdatesPane(state: LauncherUiState, onCheck: () -> Unit,
     onImport: () -> Unit, onInstall: () -> Unit, onCancel: () -> Unit,
     onChangeMode: (Boolean) -> Unit = {}, onImportPrivate: () -> Unit = {},
     onCheckIndependent: () -> Unit = {}, onDownloadIndependent: (GameOffer) -> Unit = {},
-    onCancelIndependent: () -> Unit = {}, onRemoveIndependent:(Long)->Unit={}) {
+    onCancelIndependent: () -> Unit = {}, onRemoveIndependent:(Long)->Unit={},
+    onCheckAurora: () -> Unit = {}) {
     val selected = state.preferredGameSource ?: GameStores.sourceFor(state.installSource) ?: GameUpdateSource.GooglePlay
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (state.busy) {
@@ -54,6 +55,9 @@ internal fun GameUpdatesPane(state: LauncherUiState, onCheck: () -> Unit,
         if (state.gameInstallReview == null && !state.gameInstallPending) {
             if (!state.busy && !state.onlineChecking && state.onlineGame == null && state.onlineIssue == null) {
                 LaunchedEffect(state.downloadTarget) { onCheckIndependent() }
+            }
+            if (state.canCheckAurora && !state.onlineDownloading) {
+                AuroraUpdateCard(state, onCheckAurora, onDownloadIndependent)
             }
             IndependentUpdateCard(state, onCheckIndependent, onDownloadIndependent)
             if (state.failed && state.networkFailure) PartnerHelp(PartnerTip.Connection)
@@ -73,7 +77,7 @@ internal fun GameUpdatesPane(state: LauncherUiState, onCheck: () -> Unit,
                 Crossfade(selected, animationSpec = tween(180), label = "channel details") { source ->
                     ChannelVersion(state.gameUpdate.channels.getValue(source), state.desktopName)
                 }
-                Text("商店只更新桌面原版。在归途巴士内更新请使用上方的「游戏本体」。",
+                Text("以下商店链接只更新桌面原版。要更新独立副本，请使用上方的下载选项。",
                     color = C.Muted, style = MaterialTheme.typography.bodyMedium)
                 // The label and navigation target use the same selection; querying never changes it.
                 FilledTonalButton(onClick = { onPage(selected.page) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -98,6 +102,49 @@ internal fun GameUpdatesPane(state: LauncherUiState, onCheck: () -> Unit,
                 if (hasOriginalStore) {
                     if (!state.independent) DetailActionDivider()
                     SheetAction(Glyph.Store, "原安装商店 · ${state.installSource.label}", external = true, onClick = onOriginalStore)
+                }
+            }
+        }
+    }
+}
+
+/** Opening the panel must never contact Aurora or request Play delivery links. */
+@Composable
+private fun AuroraUpdateCard(state: LauncherUiState, onCheck: () -> Unit, onDownload: (GameOffer) -> Unit) {
+    val result = state.auroraGame
+    val target = state.downloadTarget
+    val offer = result?.updateFor(target)
+    val active = !state.busy && !state.auroraChecking
+    DetailSection("独立副本 · Google Play") {
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (offer == null) {
+                Text(when {
+                    state.auroraChecking -> "正在向 Google Play 查询本机版本可用的更新…"
+                    state.auroraIssue != null -> state.auroraIssue
+                    result == null -> "点击检查后，通过 Aurora 接口匿名向 Google Play 查询当前独立副本的更新，无需登录。"
+                    result.latestCode <= target.current -> "Google Play 暂无更高版本。"
+                    else -> "Google Play 暂未提供适用的 ARM64 安装包。"
+                }, color = if (state.auroraIssue == null) C.Muted else C.Error, style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onCheck, enabled = active, shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                    Text(if (state.auroraChecking) "正在检查" else "检查 Google Play 更新")
+                }
+            } else {
+                val size = android.text.format.Formatter.formatFileSize(LocalContext.current, offer.downloadBytes)
+                val kind = if (offer.incremental) "增量更新" else "完整下载"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${state.installedVersionName ?: target.current} → ${offer.name}", style = MaterialTheme.typography.titleMedium)
+                        Text("$kind · 预计下载 $size", color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (active) ActionIconButton(Glyph.Refresh, "重新检查 Google Play", onCheck)
+                }
+                Text("校验原厂签名和分包后，游戏空闲时自动导入独立副本，否则先请你确认。桌面原版不变。",
+                    color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+                FilledTonalButton(onClick = { onDownload(offer) }, enabled = active,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = C.AccentSoft, contentColor = C.OnAccentSoft)) {
+                    Text("下载并更新独立副本")
                 }
             }
         }
@@ -271,6 +318,7 @@ private fun InstallConfirmation(state: LauncherUiState, onInstall: () -> Unit, o
                     color = C.Muted, style = MaterialTheme.typography.bodyMedium)
                 Text(when {
                     !review.independent -> "系统会安装或更新桌面原版，保留账号和资源。"
+                    state.auroraReview != null -> "未能确认游戏空闲。请先保存进度并停止巡航。确认后将退出游戏并更新独立副本，桌面原版不变。"
                     state.canResumeGame -> "请先保存进度并停止巡航。确认后会退出游戏并启用独立副本，桌面原版保持不变。"
                     else -> "仅导入 归途巴士 并启用独立模式，桌面原版不变。"
                 }, color = C.Muted, style = MaterialTheme.typography.bodyMedium)
@@ -280,7 +328,7 @@ private fun InstallConfirmation(state: LauncherUiState, onInstall: () -> Unit, o
                 Text(when {
                     review == null -> "继续安装确认"
                     !review.independent -> "交给系统安装"
-                    state.canResumeGame -> "退出游戏并更新独立副本"
+                    state.canResumeGame || state.auroraReview != null -> "退出游戏并更新独立副本"
                     else -> "导入独立副本"
                 })
             }
