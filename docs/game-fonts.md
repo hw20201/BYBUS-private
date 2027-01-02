@@ -4,10 +4,11 @@
 
 设置入口复用原有 ModStore 字体导入、GameFonts 校验与暂存、原生 Unity/TMP 字体注入及缺字回退，不另建字体引擎。独立字体开关不会启用其他 Mod。高级模组页中已分别设置的标题与正文字体仍可读取；在此选择字体会统一两个用途。恢复默认只清除字体选择，不删除字体库或其他 Mod。
 
-## 内置字体与许可
+## 字体来源与许可
 
-- 默认字体沿用项目已有 runtime/ChineseFont.ttf。
-- 思源黑体：Adobe Source Han Sans，fonts/SourceHanSansSC-Regular.otf，SHA-256 f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256。
-- 思源宋体：Adobe Source Han Serif，fonts/SourceHanSerifSC-Regular.otf，SHA-256 78aa7a328fd974df2d688c8a9fd74a33d8334dfa84ab24d9d11efb2ffc464117。
+- 默认字体沿用项目已有 runtime/ChineseFont.ttf，随应用提供。
+- 思源黑体、思源宋体不再打进 APK（build.478 起，与上游一致只内置默认字体）。首次选用时从自家 GitHub 字体资产 Release（tag `fonts-v1`）下载，校验大小与 SHA-256 后存入字体库，之后离线可用；已下载或旧版已导入的字体直接复用，不重复下载。下载失败会提示检查网络后重新点按重试，默认字体和游戏启动不受影响。
+  - 思源黑体：Adobe Source Han Sans，SourceHanSansSC-Regular.otf（16,529,832 字节），SHA-256 f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256。
+  - 思源宋体：Adobe Source Han Serif，SourceHanSerifSC-Regular.otf（24,543,332 字节），SHA-256 78aa7a328fd974df2d688c8a9fd74a33d8334dfa84ab24d9d11efb2ffc464117。
 
-思源字体按 SIL Open Font License 1.1 再分发，原许可随应用保存在 assets/licenses/SourceHanSans-LICENSE.txt、assets/licenses/SourceHanSerif-LICENSE.txt。字体文件未经改名或修改。自定义字体仅在设备本地导入，玩家需确认拥有相应使用权。
+思源字体按 SIL Open Font License 1.1 再分发，原许可随应用保存在 assets/licenses/SourceHanSans-LICENSE.txt、assets/licenses/SourceHanSerif-LICENSE.txt，字体资产 Release 亦附许可文件。字体文件未经改名或修改。自定义字体仅在设备本地导入，玩家需确认拥有相应使用权。

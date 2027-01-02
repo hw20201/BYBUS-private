@@ -75,7 +75,7 @@ internal fun GameFontPane() {
     DetailCard {
         Text("游戏字体", style = MaterialTheme.typography.titleLarge)
         DetailRow("当前字体", current)
-        Text("选择内置字体，或从系统文件选择器导入 TTF、OTF、TTC。字体文件会保存到应用内。", color = C.Muted)
+        Text("默认更纱黑体随应用提供；思源黑体、思源宋体首次选用时下载并保存到应用内，之后离线可用。也可以从系统文件选择器导入 TTF、OTF、TTC。", color = C.Muted)
         Text("更换字体后，请结束游戏进程，再从归途巴士启动；仅返回首页不会生效。", color = C.Muted)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         message?.let { Text(it, color = if (failed) C.Error else C.Accent) }
