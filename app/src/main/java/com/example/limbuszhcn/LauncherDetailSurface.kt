@@ -95,7 +95,7 @@ internal fun LauncherDetailSurface(layout: LauncherLayout, page: String,
           if (panelMorph.closing) return@settle
           if (DetailPanelDragPolicy.dismiss(drag.offset / density, contentHeight.value, velocity / density)) {
               drag.stop()
-              panelMorph.slideDown(velocity)
+              panelMorph.returnToCapsule()
           } else drag.rebound(velocity)
       } }
       val bodyDrag = remember(drag, settleDrag) {

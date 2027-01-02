@@ -67,6 +67,7 @@ internal fun PanelScrollRegion(
             derivedStateOf { (scrollState.value / ramp).coerceIn(0f, 1f) }
         }
         val effect = rememberPanelEffect(viewport, measuredFooter, topProgress)
+        val effectModifier = if (effect != null) Modifier.graphicsLayer { renderEffect = effect } else Modifier
         Column(Modifier.fillMaxSize().then(viewportModifier).onSizeChanged { viewport = it }
             .drawWithCache {
                 val top = minOf(glassTopHeight.toPx(), size.height * .2f)
@@ -86,7 +87,7 @@ internal fun PanelScrollRegion(
                             alpha = (remaining / bottom).coerceIn(0f, 1f))
                     }
                 }
-            }.graphicsLayer { renderEffect = effect }.background(background)
+            }.then(effectModifier).background(background)
             .verticalScroll(scrollState).padding(bottom = footerSpace).padding(contentPadding),
             verticalArrangement = verticalArrangement) {
             content()

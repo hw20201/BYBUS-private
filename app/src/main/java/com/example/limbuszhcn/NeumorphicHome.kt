@@ -93,43 +93,61 @@ internal fun NeumorphicHome(
                 state.installedVersion == null && state.container != null -> "安装游戏"
                 else -> "启动游戏"
             }
+            val ready = state.launchReady()
+            val statusLabel = state.readiness(ready)
             val press = remember { MutableInteractionSource() }
             val pressed by press.collectIsPressedAsState()
+            val statusPress = remember { MutableInteractionSource() }
+            val statusPressed by statusPress.collectIsPressedAsState()
             val source = PanelMorphSource(action,
                 if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play,
                 if (layout.buttonSize < 112f) 12f else 14f, 18f,
                 launchControl = true, busy = state.busy)
+            val statusSource = PanelMorphSource(statusLabel, Glyph.Progress, 10f, 12f)
             val transition = panelMorph.takeIf { morphSourceKey == "status" }
-            SideEffect { transition?.source = source }
+            SideEffect { transition?.source = statusSource }
             Column(controlModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Box(Modifier.size(layout.buttonSize.dp)
-                    .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
-                    .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
-                    .morphSourceVisibility(transition)
-                    .softRelief(surface, dark, (layout.buttonSize / 2).dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(
-                        if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
-                    .clickable(interactionSource = press, indication = null, role = Role.Button) {
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Box(Modifier.size(layout.buttonSize.dp)
+                        .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
+                        .softRelief(surface, dark, (layout.buttonSize / 2).dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(
+                            if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
+                        .clickable(interactionSource = press, indication = null, role = Role.Button, enabled = !state.busy) {
+                            when {
+                                state.canResumeGame || (state.container == null && !state.failed) || ready -> onLaunch()
+                                hasUpdate || (state.installedVersion == null && state.container != null) -> onLaunchUpdates()
+                                state.failed -> onRefresh()
+                                else -> onLaunch()
+                            }
+                        }.semantics { stateDescription = statusLabel },
+                        contentAlignment = Alignment.Center) {
+                        HomeCapsuleContent(source, Modifier.fillMaxSize())
+                    }
+                    val statusSize = (layout.buttonSize * 0.34f).coerceIn(34f, 44f)
+                    Box(Modifier.offset(x = 6.dp, y = (-2).dp).size(statusSize.dp)
+                        .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
+                        .graphicsLayer { scaleX = if (statusPressed) .94f else 1f; scaleY = scaleX }
+                        .morphSourceVisibility(transition)
+                        .softRelief(surface, dark, (statusSize / 2).dp)
+                        .clip(CircleShape)
+                        .background(if (state.failed) C.Error.copy(alpha = .12f) else if (ready) C.AccentSoft else C.Panel)
+                        .clickable(interactionSource = statusPress, indication = null, role = Role.Button, onClick = onStatus)
+                        .semantics { stateDescription = statusLabel },
+                        contentAlignment = Alignment.Center) {
                         when {
-                            state.busy -> onStatus()
-                            state.canResumeGame -> onLaunch()
-                            state.gameUpdate.hasVerifiedUpdate(state.installedVersionName) ||
-                                state.installedVersion == null && state.container != null -> onLaunchUpdates()
-                            state.launchReady() || state.container == null && !state.failed -> onLaunch()
-                            state.failed -> onStatus()
-                            else -> onRefresh()
+                            state.busy || state.probing -> CircularProgressIndicator(Modifier.size((statusSize * .42f).dp), color = C.Accent, strokeWidth = 2.dp)
+                            else -> LauncherGlyph(if (state.failed) Glyph.Info else if (ready) Glyph.Check else Glyph.Progress,
+                                if (state.failed) C.Error else C.Accent, Modifier.size((statusSize * .44f).dp))
                         }
-                    }.semantics { stateDescription = if (state.busy) state.stage else state.readiness(state.launchReady()) },
-                    contentAlignment = Alignment.Center) {
-                    HomeCapsuleContent(source, Modifier.fillMaxSize())
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "已确认有可用的游戏更新" else state.readiness(state.launchReady()),
+                Text(if (state.busy) state.stage else if (hasUpdate && !state.canResumeGame) "有可用的游戏更新" else statusLabel,
                     color = C.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                     fontSize = 12.sp, lineHeight = 14.sp, maxLines = layout.statusLines, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().height(layout.statusHeight.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onStatus))
+                    modifier = Modifier.fillMaxWidth().height(layout.statusHeight.dp))
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = layout.horizontalPadding.dp, vertical = layout.verticalPadding.dp),

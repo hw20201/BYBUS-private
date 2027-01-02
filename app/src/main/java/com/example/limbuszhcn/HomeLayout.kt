@@ -40,7 +40,7 @@ internal fun homeLayout(width: Float, height: Float, fontScale: Float): HomeLayo
     val statusLines = if (sideBySide) 3 else 1
     val statusHeight = 14f * scale * statusLines
     val desiredButtonSize = if (!sideBySide && height >= 600f) 136f else 112f
-    val minimumButtonSize = (24f + 4f + 18f * scale + 16f).coerceAtLeast(88f)
+    val minimumButtonSize = (24f + 4f + 18f * scale + 16f).coerceAtLeast(96f)
     val sideButtonSize = minOf(desiredButtonSize, (bodyHeight - statusHeight - 6f).coerceAtLeast(1f))
     val gridWidth = if (sideBySide) (contentWidth - sideButtonSize - 24f - sectionGap).coerceAtLeast(1f) else contentWidth
     val columns = if (gridWidth >= if (sideBySide) 420f else 552f) 3 else 2

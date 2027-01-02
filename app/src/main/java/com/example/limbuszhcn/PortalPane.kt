@@ -42,7 +42,12 @@ import java.time.format.DateTimeFormatter
         }
         if(session.message.isNotEmpty()){
             Surface(shape=RoundedCornerShape(16.dp),color=if(session.issue)C.Error.copy(alpha=.09f) else C.AccentSoft) {
-                Text(session.message,Modifier.fillMaxWidth().padding(14.dp),color=if(session.issue)C.Error else C.OnAccentSoft)
+                Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(session.message,color=if(session.issue)C.Error else C.OnAccentSoft)
+                    if(session.issue){
+                        Text("可检查网络后重试；仍异常可在“维护与关于”导出诊断。",color=C.Muted,style=MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         when {

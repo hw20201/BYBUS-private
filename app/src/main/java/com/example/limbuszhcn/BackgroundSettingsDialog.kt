@@ -47,26 +47,41 @@ internal fun BackgroundSettingsDialog(onDismiss: () -> Unit) {
         val snapshot=java.io.File(automation,"snapshot.json")
         val frames=com.example.limbuszhcn.automation.CruiseObservationReader(snapshot.toPath())
         val installedAt=runCatching {context.packageManager.getPackageInfo(context.packageName,0).lastUpdateTime}.getOrDefault(0L)
-        while(true) {
-            value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val task=taskStore.read("cruise.json")
-                    when(task?.optString("status")){
-                        "paused" -> BackgroundReading(task.optString("label").take(40).let {
-                            if (it.isBlank()) "巡航已暂停" else "巡航已暂停 · $it"
-                        }, Glyph.Pause)
-                        "running","waiting","recovering"->{
-                            val frame=frames.read()
-                            val now=android.os.SystemClock.elapsedRealtime()
-                            val evidence = CruiseBackgroundEvidence.classify(
-                                frame,snapshot.lastModified(),installedAt,now)
-                            BackgroundReading(evidence.message, live = evidence == CruiseBackgroundEvidence.BACKGROUND)
-                        }
-                        else -> BackgroundReading("尚未开始巡航", Glyph.Play)
+        suspend fun readCruise():BackgroundReading=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val task=taskStore.read("cruise.json")
+                when(task?.optString("status")){
+                    "paused" -> BackgroundReading(task.optString("label").take(40).let {
+                        if (it.isBlank()) "巡航已暂停" else "巡航已暂停 · $it"
+                    }, Glyph.Pause)
+                    "running","waiting","recovering"->{
+                        val frame=frames.read()
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        val evidence = CruiseBackgroundEvidence.classify(
+                            frame,snapshot.lastModified(),installedAt,now)
+                        BackgroundReading(evidence.message, live = evidence == CruiseBackgroundEvidence.BACKGROUND)
                     }
-                }.getOrDefault(BackgroundReading("暂时无法读取巡航状态", Glyph.Info))
+                    else -> BackgroundReading("尚未开始巡航", Glyph.Play)
+                }
+            }.getOrDefault(BackgroundReading("暂时无法读取巡航状态", Glyph.Info))
+        }
+        value=readCruise()
+        while(true) {
+            val taskFile=java.io.File(automation,"cruise.json")
+            val changed=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withTimeoutOrNull(2200) {
+                    var last=(if(taskFile.exists())taskFile.lastModified() else 0L) to
+                        (if(snapshot.exists())snapshot.lastModified() else 0L)
+                    while(true){
+                        kotlinx.coroutines.delay(450)
+                        val now=(if(taskFile.exists())taskFile.lastModified() else 0L) to
+                            (if(snapshot.exists())snapshot.lastModified() else 0L)
+                        if(now!=last) break
+                    }
+                }
             }
-            kotlinx.coroutines.delay(2200)
+            value=readCruise()
+            if(changed==null) continue
         }
     }
     val identity = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
