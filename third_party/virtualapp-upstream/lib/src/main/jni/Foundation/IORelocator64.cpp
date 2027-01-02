@@ -1001,7 +1001,7 @@ static const char *relocate_path_with_dirfd(int dirfd, const char *pathname, cha
 
 static bool limbus_is_translation_cache_path(const char *path) {
     return path != nullptr
-           && strstr(path, "io.github.gravere.bybus") != nullptr
+           && strstr(path, "io.github.gravere.bybus.playtest") != nullptr
            && strstr(path, "/translation-cache/") != nullptr;
 }
 
@@ -1014,9 +1014,9 @@ static const char *limbus_virtual_storage_path(const char *path, char *const buf
         const char *actual;
     };
     static const PrefixRule rules[] = {
-            {"/storage/emulated/0/", "/data/user/0/io.github.gravere.bybus/virtual/storage/emulated/0/"},
-            {"/sdcard/", "/data/user/0/io.github.gravere.bybus/virtual/storage/emulated/0/"},
-            {"/mnt/sdcard/", "/data/user/0/io.github.gravere.bybus/virtual/storage/emulated/0/"},
+            {"/storage/emulated/0/", "/data/user/0/io.github.gravere.bybus.playtest/virtual/storage/emulated/0/"},
+            {"/sdcard/", "/data/user/0/io.github.gravere.bybus.playtest/virtual/storage/emulated/0/"},
+            {"/mnt/sdcard/", "/data/user/0/io.github.gravere.bybus.playtest/virtual/storage/emulated/0/"},
     };
     for (const PrefixRule &rule : rules) {
         size_t prefix_len = strlen(rule.visible);
@@ -1077,19 +1077,19 @@ static const char *limbus_reverse_host_vm_path(const char *path, char *const buf
     };
     static const PrefixRule rules[] = {
             {
-                    "/data/data/io.github.gravere.bybus/virtual/storage/emulated/0/",
+                    "/data/data/io.github.gravere.bybus.playtest/virtual/storage/emulated/0/",
                     "/storage/emulated/0/"
             },
             {
-                    "/data/user/0/io.github.gravere.bybus/virtual/storage/emulated/0/",
+                    "/data/user/0/io.github.gravere.bybus.playtest/virtual/storage/emulated/0/",
                     "/storage/emulated/0/"
             },
             {
-                    "/data/data/io.github.gravere.bybus/virtual/data/user/0/com.ProjectMoon.LimbusCompany/",
+                    "/data/data/io.github.gravere.bybus.playtest/virtual/data/user/0/com.ProjectMoon.LimbusCompany/",
                     "/data/user/0/com.ProjectMoon.LimbusCompany/"
             },
             {
-                    "/data/user/0/io.github.gravere.bybus/virtual/data/user/0/com.ProjectMoon.LimbusCompany/",
+                    "/data/user/0/io.github.gravere.bybus.playtest/virtual/data/user/0/com.ProjectMoon.LimbusCompany/",
                     "/data/user/0/com.ProjectMoon.LimbusCompany/"
             },
     };

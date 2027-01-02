@@ -8,9 +8,9 @@ import java.io.File
 
 /** Only an existing task can request the ordinary launcher pipeline. Re-delivery is inert. */
 internal object CruiseLaunch {
-    const val ACTION = "io.github.gravere.bybus.CRUISE_START"
+    const val ACTION = "io.github.gravere.bybus.playtest.CRUISE_START"
     const val TASK = "cruise_task"
-    const val OPEN_GAME = "io.github.gravere.bybus.CRUISE_GAME"
+    const val OPEN_GAME = "io.github.gravere.bybus.playtest.CRUISE_GAME"
     const val REQUEST = "cruise_game_request"
     fun gameIntent(context:Context,id:String)=Intent(context,MainActivity::class.java)
         .setAction(OPEN_GAME).putExtra(TASK,id).putExtra(REQUEST,java.util.UUID.randomUUID().toString())

@@ -9,7 +9,7 @@ internal object AppReleases {
     const val PAGE = "https://github.com/$REPOSITORY/releases/latest"
     private const val API_PATH = "/repositories/$REPOSITORY_ID/releases"
     const val API = "https://api.github.com$API_PATH"
-    const val PACKAGE = "io.github.gravere.bybus"
+    const val PACKAGE = "io.github.gravere.bybus.playtest"
     const val APK = "BYBUS-Android.apk"
     const val MANIFEST = "bybus-app-update.json"
     const val NOTICE = "$PAGE/download/$MANIFEST"

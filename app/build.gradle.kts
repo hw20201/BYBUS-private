@@ -107,13 +107,13 @@ android {
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
-        applicationId = "io.github.gravere.bybus"
+        applicationId = rootProject.extra["PACKAGE_NAME_32BIT"] as String
         // java.time and the native container require API 26; actual game libraries
         // must also pass ABI, kernel page-size and structural qualification.
         minSdk = 26
         targetSdk = 35
         versionCode = 473
-        versionName = "v1.8.15"
+        versionName = "v1.8.15-playtest"
         buildConfigField("boolean", "PUBLIC_APP_UPDATES", "false")
         buildConfigField("boolean", "CRUISE_AVAILABLE", "false")
         buildConfigField("boolean", "MODS_AVAILABLE", "true")

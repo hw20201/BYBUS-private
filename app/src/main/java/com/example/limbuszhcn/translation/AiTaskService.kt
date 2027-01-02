@@ -241,9 +241,9 @@ class AiTaskService : Service() {
     }
 
     companion object {
-        const val OPEN_TASK = "io.github.gravere.bybus.OPEN_AI_TASK"
+        const val OPEN_TASK = "io.github.gravere.bybus.playtest.OPEN_AI_TASK"
         const val CANCEL_SESSION = "confirm_cancel_session"
-        internal const val PAUSE = "io.github.gravere.bybus.PAUSE_AI_TASK"
+        internal const val PAUSE = "io.github.gravere.bybus.playtest.PAUSE_AI_TASK"
         internal const val CHANNEL = "bybus-ai-translation"
         private const val NOTIFICATION_ID = AiTaskNotification.ID
         private val lock = Any()

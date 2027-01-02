@@ -225,7 +225,7 @@ public final class BinderProvider extends ContentProvider {
     }
 
     private boolean shouldPreserveRunningVirtualClients(Context context) {
-        return "io.github.gravere.bybus".equals(context.getPackageName());
+        return "io.github.gravere.bybus.playtest".equals(context.getPackageName());
     }
 
     private void addService(String name, IBinder service) {

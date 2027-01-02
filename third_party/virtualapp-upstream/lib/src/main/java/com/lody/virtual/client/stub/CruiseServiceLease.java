@@ -11,7 +11,7 @@ import com.lody.virtual.client.VClient;
 
 /** Read-only binding to the already running game, protected by SAFE_ACCESS on ShadowService. */
 public final class CruiseServiceLease {
-    public static final String ACTION = "io.github.gravere.bybus.CRUISE_PROCESS_LEASE";
+    public static final String ACTION = "io.github.gravere.bybus.playtest.CRUISE_PROCESS_LEASE";
     public static final String DESCRIPTOR = ACTION + ".v1";
     public static final String PID = "expectedPid";
     public static boolean matches(Intent intent) {

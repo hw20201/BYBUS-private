@@ -147,7 +147,7 @@ class AutomationActivity : ComponentActivity() {
     }
     private fun observe(minutes:Int)=runtime.write("observe.json",JSONObject().put("schema",1)
         .put("untilElapsed",if(minutes>0)SystemClock.elapsedRealtime()+minutes*60_000L else 0))
-    companion object {const val ACTION="io.github.gravere.bybus.AUTOMATION"}
+    companion object {const val ACTION="io.github.gravere.bybus.playtest.AUTOMATION"}
 }
 
 // One editor for the home rail, Settings, task notifications and the in-game controls.

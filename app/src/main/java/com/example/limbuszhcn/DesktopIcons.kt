@@ -230,7 +230,7 @@ internal class DesktopIcons(private val context: Context) {
     companion object {
         private val LOCK = Any()
         const val CUSTOM_ID = "bybus_custom_desktop"
-        const val PINNED_ACTION = "io.github.gravere.bybus.DESKTOP_ICON_PINNED"
+        const val PINNED_ACTION = "io.github.gravere.bybus.playtest.DESKTOP_ICON_PINNED"
     }
 }
 

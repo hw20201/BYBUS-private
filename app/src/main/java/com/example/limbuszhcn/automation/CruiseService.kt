@@ -893,8 +893,8 @@ class CruiseService : Service() {
         }
         private const val ID = 4112
         private const val CHANNEL = "bybus_cruise"
-        private const val PAUSE = "io.github.gravere.bybus.CRUISE_PAUSE"
-        private const val END = "io.github.gravere.bybus.CRUISE_END"
+        private const val PAUSE = "io.github.gravere.bybus.playtest.CRUISE_PAUSE"
+        private const val END = "io.github.gravere.bybus.playtest.CRUISE_END"
         private val processSession = UUID.randomUUID().toString()
         private fun idleState()=JSONObject().put("schema",1).put("status","idle").put("label","选择配置，开始下一次巡航")
         internal fun keepEnabled(context:Context) {

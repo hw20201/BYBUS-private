@@ -5,7 +5,7 @@ import org.json.JSONObject
 /** An explicit, bounded Continue waits for a new real foreground capture, never a parked snapshot. */
 internal object CruiseNotificationResume {
     const val KEY="notificationResume"
-    const val ACTION="io.github.gravere.bybus.CRUISE_RESUME"
+    const val ACTION="io.github.gravere.bybus.playtest.CRUISE_RESUME"
     private const val LIMIT=60_000L
     private const val WINDOW_FRESH=2_000L
     enum class Decision { NONE, WAIT, READY, EXPIRED }

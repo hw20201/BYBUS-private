@@ -12,7 +12,7 @@ internal data class GameInstallSource(val packageName: String? = null, val label
 
 /** Installer attribution is only a navigation hint, never a trust/compatibility decision. */
 internal object GameStores {
-    const val UPDATE_ACTION = "io.github.gravere.bybus.SHOW_GAME_UPDATES"
+    const val UPDATE_ACTION = "io.github.gravere.bybus.playtest.SHOW_GAME_UPDATES"
     private val systemInstallers = setOf("com.android.shell", "com.android.packageinstaller", "com.google.android.packageinstaller",
         "com.miui.packageinstaller", "com.vivo.packageinstaller", "com.samsung.android.packageinstaller")
     private val labels = mapOf("com.android.vending" to "Google Play", "com.uptodown" to "Uptodown",

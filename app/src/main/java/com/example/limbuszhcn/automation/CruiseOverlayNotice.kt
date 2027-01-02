@@ -9,7 +9,7 @@ import android.widget.Toast
 
 /** Notification control changes overlay visibility, never the cruise task. */
 internal object CruiseOverlayNotice {
-    const val RESTORE="io.github.gravere.bybus.CRUISE_RESTORE_OVERLAY"
+    const val RESTORE="io.github.gravere.bybus.playtest.CRUISE_RESTORE_OVERLAY"
     const val OPEN="点击打开悬浮窗"
     private const val REQUEST=4114
     private const val ENABLED="overlay_enabled"

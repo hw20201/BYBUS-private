@@ -1,7 +1,7 @@
 package com.example.limbuszhcn
 
-internal const val MANAGE_BYBUS_ACTION = "io.github.gravere.bybus.MANAGE"
-internal const val CUSTOM_DESKTOP_ACTION = "io.github.gravere.bybus.DESKTOP"
+internal const val MANAGE_BYBUS_ACTION = "io.github.gravere.bybus.playtest.MANAGE"
+internal const val CUSTOM_DESKTOP_ACTION = "io.github.gravere.bybus.playtest.DESKTOP"
 
 internal fun shouldResumeLauncherEntry(action: String?, hasLauncherCategory: Boolean,
     fromHistory: Boolean, restored: Boolean): Boolean =

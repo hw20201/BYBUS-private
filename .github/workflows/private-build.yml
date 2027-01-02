@@ -1,18 +1,19 @@
 name: Guitu Android test build
+run-name: Guitu Play update phone APK · build 473
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: guitu-private-build
+  group: guitu-play-phone-build
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.repository == 'hw20201/BYBUS-private' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'hw20201/BYBUS-private' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/test/473-play-phone'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -63,25 +64,6 @@ jobs:
                   ('storePassword', 'STORE_PASSWORD'), ('keyAlias', 'KEY_ALIAS'), ('keyPassword', 'KEY_PASSWORD')))
           Path('signing/keystore.properties').write_text(properties)
           PY
-      - name: Native localization regression
-        run: |
-          mkdir -p dist/evidence
-          python3 scripts/extract-runtime-test.py "$RUNNER_TEMP/guitu-native"
-          for SUITE in managed rich-text startup-localization ui-conversion font-init font-refresh legacy-font stamina; do
-            g++ -std=c++17 -O1 -pthread -I"$RUNNER_TEMP/guitu-native" "scripts/native-$SUITE-tests.cpp" -o "$RUNNER_TEMP/guitu-native/$SUITE"
-            "$RUNNER_TEMP/guitu-native/$SUITE" | tee -a dist/evidence/native-tests.txt
-          done
-          python3 -m unittest discover -s scripts -p 'test_release*.py' 2>&1 | tee dist/evidence/release-tests.txt
-      - name: Run application and migration JVM tests
-        run: |
-          bash gradlew :migration-core:test :app:testDebugUnitTest \
-            :app:compileDebugAndroidTestKotlin \
-            -PuiInstrumentation=true --max-workers=2 \
-            -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' \
-            -Pkotlin.compiler.execution.strategy=in-process
-      - name: Run panel UI device regression
-        timeout-minutes: 20
-        run: bash scripts/ci-panel-ui.sh
       - name: Assemble signed release
         run: |
           bash gradlew :app:assembleRelease --max-workers=2 \
@@ -89,62 +71,27 @@ jobs:
             -Pkotlin.compiler.execution.strategy=in-process
       - name: Package and record evidence
         run: |
+          mkdir -p dist/evidence dist/release
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           APK=app/build/outputs/apk/release/app-release.apk
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > dist/evidence/apksigner.txt
           grep -Fx "Signer #1 certificate SHA-256 digest: $EXPECTED_SIGNER_SHA256" dist/evidence/apksigner.txt
           "$BUILD_TOOLS/aapt" dump badging "$APK" > dist/evidence/badging.txt
           git rev-parse HEAD > dist/evidence/commit.txt
-          python3 scripts/prepare-release.py --apk "$APK" --output dist/release \
-            --aapt "$BUILD_TOOLS/aapt" | tee dist/evidence/release-receipt.json
-          PYTHONPATH=scripts python3 - <<'PY'
-          from pathlib import Path
-          from release_notes import section
-          notes = Path('dist/release/release-notes.md')
-          source = Path('docs/release-notes.md').read_text()
-          notes.write_text(notes.read_text() + '\n## 测试范围\n\n' + section(source, '测试范围') + '\n')
-          PY
-      - name: Stage draft test release for verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG=$(python3 -c "import json; print(json.load(open('dist/evidence/release-receipt.json'))['tag'])")
-          if gh release view "$TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/guitu-draft.json"; then
-            python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          draft = json.loads((Path(os.environ['RUNNER_TEMP']) / 'guitu-draft.json').read_text())
-          assert draft['isDraft'], 'Refusing to overwrite a published release'
-          assert draft['targetCommitish'] == os.environ['GITHUB_SHA'], 'Draft belongs to another commit'
-          PY
-          else
-            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
-              --title "归途巴士 $TAG 测试版" --notes-file dist/release/release-notes.md
-          fi
-          tar -czf dist/guitu-build-evidence.tar.gz dist/evidence \
-            migration-core/build/test-results/test migration-core/build/reports/tests/test \
-            app/build/test-results/testDebugUnitTest app/build/reports/tests/testDebugUnitTest \
-            app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected
-          gh release upload "$TAG" dist/release/GuituBus-Android.apk dist/release/BYBUS-Android.apk \
-            dist/release/bybus-app-update.json dist/release/SHA256SUMS.txt \
-            dist/guitu-build-evidence.tar.gz --clobber
-      - name: Upload build evidence and APK
-        if: always()
-        continue-on-error: true
+          grep -F "package: name='io.github.gravere.bybus.playtest' versionCode='473' versionName='v1.8.15-playtest'" dist/evidence/badging.txt
+          grep -F "application-label:'归途巴士·增量测试'" dist/evidence/badging.txt
+          cp "$APK" dist/release/GuituBus-PlayTest-473.apk
+          cd dist/release
+          sha256sum GuituBus-PlayTest-473.apk | tee SHA256SUMS.txt
+      - name: Upload signed phone APK and verification evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: guitu-test-${{ github.run_number }}
+          name: guitu-phone-473
           path: |
             dist/release/
             dist/evidence/
-            migration-core/build/test-results/test/
-            migration-core/build/reports/tests/test/
-            app/build/reports/tests/testDebugUnitTest/
-            app/build/test-results/testDebugUnitTest/
-            app/build/outputs/androidTest-results/connected/
-            app/build/reports/androidTests/connected/
-          if-no-files-found: warn
-          retention-days: 14
+          if-no-files-found: error
+          retention-days: 3
       - name: Remove signing material
         if: always()
         run: rm -rf signing

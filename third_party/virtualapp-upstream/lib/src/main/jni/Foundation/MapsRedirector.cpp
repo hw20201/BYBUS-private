@@ -47,7 +47,7 @@ static bool match_host_pkg(const char *path) {
         return false;
     }
     return strstr(path, "io.busniess.va") != NULL
-           || strstr(path, "io.github.gravere.bybus") != NULL
+           || strstr(path, "io.github.gravere.bybus.playtest") != NULL
            || strstr(path, "libv++") != NULL;
 }
 
