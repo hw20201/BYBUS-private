@@ -23,7 +23,7 @@ class PackageManagerUserScopeTest {
                 String::class.java -> "fixture"
                 Long::class.javaPrimitiveType -> 0x100000000L
                 else -> 0
-            } }.toTypedArray()
+            } }.toTypedArray<Any>()
             val routed = PackageManagerUserScope.arguments(method, args, 0, 11)
             assertEquals(method.name, 11, routed.last())
             assertEquals(method.name, 0, args.last())
@@ -38,12 +38,12 @@ class PackageManagerUserScopeTest {
             val args = arrayOf<Any>("fixture", 0L, user)
             assertSame(args, PackageManagerUserScope.arguments(method, args, 0, 11))
         }
-        assertEquals(11, PackageManagerUserScope.arguments(method, arrayOf("fixture", 0L, 2), 2, 11).last())
+        assertEquals(11, PackageManagerUserScope.arguments(method, arrayOf<Any>("fixture", 0L, 2), 2, 11).last())
     }
 
     @Test fun uidFlagsAndUnknownVendorSignaturesStayIntact() {
         for (method in Queries::class.java.methods.filter { it.name == "checkUidSignatures" || it.parameterCount == 4 }) {
-            val args = method.parameterTypes.map { if (it == String::class.java) "fixture" else if (it == Long::class.javaPrimitiveType) 0L else 0 }.toTypedArray()
+            val args = method.parameterTypes.map { if (it == String::class.java) "fixture" else if (it == Long::class.javaPrimitiveType) 0L else 0 }.toTypedArray<Any>()
             assertSame(method.name, args, PackageManagerUserScope.arguments(method, args, 0, 11))
         }
     }
