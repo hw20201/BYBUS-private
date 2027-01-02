@@ -32,8 +32,7 @@ class LauncherLessonDeviceTest {
             ui.setContent { LimbusZhCNTheme {
                 LauncherScreen(LauncherUiState(),ProjectTrackingState(),AppUpdateState(108),visible=true,
                     onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-                    onLaunch={error("A lesson cannot launch a game")},onRefresh={},onUpdate={},onCheckGameUpdate={},
-                    onSelectGameSource={},onOpenGamePage={},onOpenInstallSource={},onImportGame={},onInstallGame={},
+                    onLaunch={error("A lesson cannot launch a game")},onRefresh={},onUpdate={},onInstallGame={},
                     onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
                     onRefreshProject={},onSelectProjectSource={},onOpenLink={})
             }}

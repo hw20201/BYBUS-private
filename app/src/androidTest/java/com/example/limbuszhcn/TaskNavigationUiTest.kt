@@ -69,8 +69,7 @@ class TaskNavigationUiTest {
         LimbusZhCNTheme {
             LauncherScreen(state, ProjectTrackingState(), AppUpdateState(108), visible = false,
                 onCheckAppUpdate = {}, onDownloadAppUpdate = {}, onInstallAppUpdate = {}, onCancelAppUpdate = {}, onOpenAppRelease = {},
-                onLaunch = { error("Viewing a task must not launch the game") }, onRefresh = {}, onUpdate = {}, onCheckGameUpdate = {},
-                onSelectGameSource = {}, onOpenGamePage = {}, onOpenInstallSource = {}, onImportGame = {}, onInstallGame = {},
+                onLaunch = { error("Viewing a task must not launch the game") }, onRefresh = {}, onUpdate = {}, onInstallGame = {},
                 onCancelGameInstall = {}, onMigration = migration, onExport = {}, onSettings = {}, onGoogleSettings = {},
                 onRefreshProject = {}, onSelectProjectSource = {}, onOpenLink = {}, translationActions = actions)
         }

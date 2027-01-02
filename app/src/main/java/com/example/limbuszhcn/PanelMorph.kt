@@ -34,6 +34,13 @@ internal object PanelMorph {
         )
     }
 
+    // A small icon needs more space before the full page can appear behind it.
+    // Use the same clock in either direction, including a back press during entry.
+    fun contentProgress(progress: Float, fromBadge: Boolean): Float {
+        val p = progress.coerceIn(0f, 1f)
+        return if (fromBadge) p * p * (2f - p) else p
+    }
+
     // Overlap the low-opacity tails so a reversal never shows an empty shell.
     fun contentAlpha(progress: Float): Float = smoothStep(.20f, .44f, progress)
 

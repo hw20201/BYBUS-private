@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.limbuszhcn.tracking.ProjectTrackingState
 import com.example.limbuszhcn.tracking.ProjectSource
-import com.example.limbuszhcn.update.GameUpdateSource
 import kotlinx.coroutines.delay
 import com.example.limbuszhcn.ui.theme.LauncherColors as C
 
@@ -38,11 +37,6 @@ internal fun LauncherScreen(
     onLaunch: () -> Unit,
     onRefresh: () -> Unit,
     onUpdate: () -> Unit,
-    onCheckGameUpdate: () -> Unit,
-    onSelectGameSource: (GameUpdateSource) -> Unit,
-    onOpenGamePage: (String) -> Unit,
-    onOpenInstallSource: () -> Unit,
-    onImportGame: () -> Unit,
     onInstallGame: () -> Unit,
     onCancelGameInstall: () -> Unit,
     onChangeGameMode: (Boolean) -> Unit = {},
@@ -67,7 +61,6 @@ internal fun LauncherScreen(
     dismissSheetsRequest: String? = null,
     onDismissRootImport: () -> Unit = {},
     onContinueRootLaunch: () -> Unit = {},
-    onCheckIndependent: () -> Unit = {},
     onCheckAurora: () -> Unit = {},
     onDownloadIndependent: (GameOffer) -> Unit = {},
     onCancelIndependent: () -> Unit = {},
@@ -372,9 +365,8 @@ internal fun LauncherScreen(
                         }
                     }
                 } else if (active == "updates") {
-                    GameUpdatesPane(state, onCheckGameUpdate, onSelectGameSource, onOpenGamePage,
-                        onOpenInstallSource, onImportGame, onInstallGame, onCancelGameInstall, onChangeGameMode, onImportPrivate,
-                        onCheckIndependent, onDownloadIndependent, onCancelIndependent, onRemoveIndependent, onCheckAurora)
+                    GameUpdatesPane(state, onInstallGame, onCancelGameInstall, onChangeGameMode, onImportPrivate,
+                        onDownloadIndependent, onCancelIndependent, onRemoveIndependent, onCheckAurora)
                 } else if (active == "app-update") {
                     AppUpdatesPane(appUpdateState, onCheckAppUpdate, onOpenAppRelease, onAutomaticAppUpdates)
                 } else if (active == "translation") {
@@ -425,7 +417,7 @@ internal fun LauncherScreen(
                 },
                 onLaunch = startTicket,
                 onRefresh = onRefresh,
-                onLaunchUpdates = { open("updates"); rootPanelSource = "status" },
+                onLaunchUpdates = { open("updates"); rootPanelSource = "launch" },
                 onFeatureBounds = { key, bounds -> homeFeatureBounds[key] = bounds }
             )
             sheet?.let { page ->

@@ -78,9 +78,7 @@ class TicketReviewDeviceTest {
                         LimbusZhCNTheme(firstVisits=true) {
                             LauncherScreen(LauncherUiState(),ProjectTrackingState(),AppUpdateState(108),visible=true,
                                 onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-                                onLaunch={starts.incrementAndGet()},onRefresh={},onUpdate={},onCheckGameUpdate={},
-                                onSelectGameSource={},onOpenGamePage={},onInstallGame={},onImportGame={},onOpenInstallSource={},
-                                onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
+                                onLaunch={starts.incrementAndGet()},onRefresh={},onUpdate={},onInstallGame={},onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
                                 onRefreshProject={},onSelectProjectSource={},onOpenLink={})
                         }
                     }

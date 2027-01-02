@@ -15,7 +15,10 @@ internal data class PanelMorphSource(
     val lineHeight: Float,
     val launchControl: Boolean = false,
     val busy: Boolean = false,
-    val update: Boolean = false
+    val update: Boolean = false,
+    val badgeSize: Float = 0f,
+    val failed: Boolean = false,
+    val ready: Boolean = false
 )
 
 /** One clock and one visible shell own the complete trip between capsule and panel. */

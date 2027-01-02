@@ -46,7 +46,7 @@ internal object GuideRoutes {
         "quick"->listOf("自选快速页面","展开快速页面","快速页面","启动")
         "portal","feedback"->listOf("昵称或邮箱","邮箱","登录账号","问题反馈","我的记录")
         "status","error"->listOf("游戏与汉化","重新检测","游戏更新与安装")
-        "updates"->listOf("游戏本体","本体下载","运行方式")
+        "updates"->listOf("Google Play 增量更新","检查 Google Play 更新","运行方式")
         "app-update"->listOf("检查应用更新","当前版本")
         "stamina"->listOf("开启提醒","预计回满","手动校准","取消本次提醒")
         "network-partner"->listOf("网络连接帮助","连接检查","反馈前准备")

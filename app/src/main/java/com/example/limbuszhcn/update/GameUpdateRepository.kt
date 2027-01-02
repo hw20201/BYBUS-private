@@ -2,7 +2,6 @@ package com.example.limbuszhcn.update
 
 import com.example.limbuszhcn.storage.AtomicFiles
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -12,20 +11,11 @@ import java.nio.file.Path
 import java.util.Properties
 
 internal enum class GameUpdateSource(val key: String, val label: String, val page: String) {
-    GooglePlay("play", "Google Play", "https://play.google.com/store/apps/details?id=com.ProjectMoon.LimbusCompany&hl=en&gl=US"),
-    Uptodown("uptodown", "Uptodown", "https://limbus-company.en.uptodown.com/android");
+    GooglePlay("play", "Google Play", "https://play.google.com/store/apps/details?id=com.ProjectMoon.LimbusCompany&hl=en&gl=US");
 
-    fun parse(html: String): String = when (this) {
-        GooglePlay -> PlayListing.version(html)
-        Uptodown -> UptodownListing.version(html)
-    }
-
-    companion object {
-        fun fromKey(key: String?): GameUpdateSource? = entries.find { it.key == key }
-    }
+    fun parse(html: String): String = PlayListing.version(html)
 }
 
-/** Every source retains its own provenance; never collapse different channels into a maximum. */
 internal data class GameUpdateCatalog(
     val channels: Map<GameUpdateSource, GameUpdateState> = GameUpdateSource.entries.associateWith { GameUpdateState() }
 ) {
@@ -104,33 +94,6 @@ internal object PlayListing {
     }
 
     fun fetch(): String = GameListingHttp.fetch(GameUpdateSource.GooglePlay)
-}
-
-/** Only the current Android app entity and its explicit package field are accepted. */
-internal object UptodownListing {
-    private val scripts = Regex("<script\\b[^>]*\\btype\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(.*?)</script\\s*>",
-        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val packageCell = Regex("<th>\\s*Package Name\\s*</th>\\s*<td>\\s*" +
-        Regex.escape(PlayListing.PACKAGE) + "\\s*</td>", RegexOption.IGNORE_CASE)
-
-    fun version(html: String): String {
-        require(html.length <= PlayListing.MAX_BYTES && packageCell.containsMatchIn(html)) { "Wrong Uptodown package" }
-        val candidates = scripts.findAll(html).take(32).mapNotNull { match ->
-            val root = runCatching { JSONObject(match.groupValues[1]) }.getOrNull() ?: return@mapNotNull null
-            if (root.optString("@type") != "WebPage" || root.optString("url") != GameUpdateSource.Uptodown.page)
-                return@mapNotNull null
-            val app = root.optJSONObject("mainEntity") ?: return@mapNotNull null
-            val types = app.opt("@type")
-            val mobile = types == "MobileApplication" || types is JSONArray &&
-                (0 until types.length()).any { types.optString(it) == "MobileApplication" }
-            if (!mobile || app.optString("url") != GameUpdateSource.Uptodown.page ||
-                app.optString("name") != "Limbus Company" || app.optString("operatingSystem") != "Android" ||
-                app.optJSONObject("author")?.optString("name") != "Project Moon") return@mapNotNull null
-            app.optString("softwareVersion").also { require(GameVersion.valid(it)) { "Invalid Uptodown version" } }
-        }.toList()
-        require(candidates.size == 1) { "Missing or ambiguous Uptodown app entity" }
-        return candidates.single()
-    }
 }
 
 internal object GameListingHttp {

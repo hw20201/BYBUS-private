@@ -11,10 +11,11 @@ import org.junit.Test
 
 class IndependentUpdateAuthorizationTest {
     private val target = GameDownloadTarget(true, 514, 514)
-    private val part = PlayPart("base", "https://play.googleapis.com/test", 100L, "a".repeat(64), 100L)
-    private val offer = GameOffer(517, "1.122.1", 100, true, GameMirror.AuroraPlay, play = PlayPlan(514, listOf(part)))
+    private val part = PlayPart("base", "https://play.googleapis.com/test", 100L, "a".repeat(64), 10L,
+        PlayPatchBase(Paths.get("generation-a/base.apk"), "a".repeat(64), 3))
+    private val offer = GameOffer(517, "1.122.1", 100, play = PlayPlan(514, listOf(part)))
     private val files = listOf(Paths.get("generation-a/base.apk"), Paths.get("generation-a/UnityDataAssetPack.apk"))
-    private val report = GameChannelCheck(offer, offer)
+    private val report = GameChannelCheck(offer)
 
     @Test fun onlyAnInstalledCurrentIndependentCopyMayQueryPlay() {
         assertTrue(target.canCheckAurora)
@@ -40,23 +41,21 @@ class IndependentUpdateAuthorizationTest {
         }
     }
 
-    @Test fun aPlayCheckCannotFallBackToAnotherMirrorOrAFilelessBase() {
-        val mirror = offer.copy(mirror = GameMirror.AndroidPot, play = null)
+    @Test fun aPlayCheckCannotFallBackToAFullDownloadOrAFilelessBase() {
+        val noPatch = GameChannelCheck(offer.copy(play = null))
         assertThrows(IllegalArgumentException::class.java) { AuroraGameCheck(target, emptyList(), report) }
-        assertThrows(IllegalArgumentException::class.java) { AuroraGameCheck(target, files, GameChannelCheck(mirror, offer)) }
-        assertThrows(IllegalArgumentException::class.java) { AuroraGameCheck(target, files, GameChannelCheck(offer, mirror)) }
+        assertNull(AuroraGameCheck(target, files, noPatch).updateFor(target))
         for (code in listOf(511L, 514L)) {
-            val current = AuroraGameCheck(target, files, GameChannelCheck(offer.copy(code = code, size = 0, play = null), null))
+            val current = AuroraGameCheck(target, files, GameChannelCheck(offer.copy(code = code, size = 0, play = null)))
             assertEquals(code, current.latestCode)
             assertNull(current.updateFor(target))
         }
     }
 
     @Test fun onlyAConfirmedIdlePlayUpdateImportsOnceWithoutReview() {
-        for (source in GameMirror.entries) for (idle in listOf(true, false, null)) {
-            val selected = if (source == GameMirror.AuroraPlay) offer else offer.copy(mirror = source, play = null)
-            val authorization = IndependentUpdateAuthorization(target, selected)
-            assertEquals(source == GameMirror.AuroraPlay && idle == true,
+        for (idle in listOf(true, false, null)) {
+            val authorization = IndependentUpdateAuthorization(target, offer)
+            assertEquals(idle == true,
                 authorization.finish(target, offer.code, true, idle))
             assertFalse(authorization.cancel())
             assertThrows(IllegalStateException::class.java) { authorization.finish(target, offer.code, true, true) }

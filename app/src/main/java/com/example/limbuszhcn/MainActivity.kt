@@ -330,8 +330,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state = model.state
             val appUpdater = model.appUpdater
-            val packagePicker = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenMultipleDocuments(), model::preparePackageUpdate)
             val privatePicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenMultipleDocuments(), model::prepareIndependent)
             val pendingPack = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -508,15 +506,9 @@ class MainActivity : ComponentActivity() {
                     onContinueRootLaunch = model::continueRootLaunch,
                     onRefresh = model::refresh,
                     onUpdate = model::updateTranslation,
-                    onCheckGameUpdate = model::checkGameUpdate,
-                    onSelectGameSource = model::selectGameSource,
-                    onOpenGamePage = { url -> runCatching { com.example.limbuszhcn.update.GameStores.openPage(this, url) }.onFailure(model::showError) },
-                    onOpenInstallSource = { runCatching { com.example.limbuszhcn.update.GameStores.openSource(this, state.installSource) }.onFailure(model::showError) },
-                    onImportGame = { packagePicker.launch(arrayOf("*/*")) },
                     onImportPrivate = { privatePicker.launch(arrayOf("*/*")) },
                     onChangeGameMode = model::switchGameSource,
                     onSwitchAccount=model::switchAccount,onRemoveIndependent=model::deleteIndependent,
-                    onCheckIndependent = model::checkIndependentGame,
                     onCheckAurora = model::checkAuroraGame,
                     onDownloadIndependent = model::downloadIndependentGame,
                     onCancelIndependent = model::cancelIndependentDownload,
@@ -1039,6 +1031,7 @@ private fun shortStack(): String =
 
 internal fun Throwable.userMessage(): String {
     if (this is com.example.limbuszhcn.translation.AiTranslationException) return message.orEmpty()
+    if (this is IllegalArgumentException && message?.contains("ARM64") == true) return message.orEmpty().take(900)
     val chain = generateSequence(this) { it.cause }.toList()
     return chain.joinToString(separator = "\n") { error ->
         val message = error.message?.takeIf { it.isNotBlank() }
@@ -1048,7 +1041,7 @@ internal fun Throwable.userMessage(): String {
 
 internal fun ContainerStatus.withInstalledVersion(installedVersionCode: Long?): ContainerStatus {
     if (installedVersionCode == null) {
-        return copy(message = "未检测到边狱巴士，请在「更新与副本」下载游戏或导入完整安装包")
+        return copy(message = "未检测到边狱巴士，请在「更新与副本」导入完整的 ARM64 安装包")
     }
     if (!gameImported || importedVersionCode == null) {
         return copy(message = "已检测到边狱巴士 v$installedVersionCode；点击启动后自动导入")

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -61,7 +62,7 @@ internal fun NeumorphicHome(
 ) {
     val dark = C.Background.luminance() < .5f
     val surface = C.Background
-    val hasUpdate by produceState(
+    val storeHasUpdate by produceState(
         initialValue = state.gameUpdate.hasVerifiedUpdate(state.installedVersionName),
         state.gameUpdate, state.installedVersionName
     ) {
@@ -74,6 +75,8 @@ internal fun NeumorphicHome(
             delay((expiresAt - now).coerceAtLeast(1L))
         }
     }
+    // A device-specific patch result takes priority over the public version listing.
+    val hasUpdate = state.auroraGame?.let { it.updateFor(state.downloadTarget) != null } ?: storeHasUpdate
     BoxWithConstraints(modifier.background(surface)) {
         val layout = homeLayout(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
         val features = listOf(
@@ -90,7 +93,7 @@ internal fun NeumorphicHome(
                 state.busy -> "处理中"
                 state.canResumeGame -> "返回游戏"
                 hasUpdate -> "更新游戏"
-                state.installedVersion == null && state.container != null -> "安装游戏"
+                state.installedVersion == null && state.container != null -> "导入游戏"
                 else -> "启动游戏"
             }
             val ready = state.launchReady()
@@ -103,12 +106,20 @@ internal fun NeumorphicHome(
                 if (hasUpdate && !state.canResumeGame) Glyph.Upgrade else Glyph.Play,
                 if (layout.buttonSize < 112f) 12f else 14f, 18f,
                 launchControl = true, busy = state.busy)
-            val statusSource = PanelMorphSource(statusLabel, Glyph.Progress, 10f, 12f)
+            val statusSize = (layout.buttonSize * .34f).coerceIn(36f, 44f)
+            val statusSource = PanelMorphSource(statusLabel, Glyph.Info, 0f, 0f, busy = state.busy || state.probing,
+                badgeSize = statusSize, failed = state.failed, ready = ready)
             val transition = panelMorph.takeIf { morphSourceKey == "status" }
-            SideEffect { transition?.source = statusSource }
+            val launchTransition = panelMorph.takeIf { morphSourceKey == "launch" }
+            SideEffect {
+                transition?.source = statusSource
+                launchTransition?.source = source
+            }
             Column(controlModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Box(contentAlignment = Alignment.TopEnd) {
+                Box(contentAlignment = Alignment.BottomEnd) {
                     Box(Modifier.size(layout.buttonSize.dp)
+                        .onGloballyPositioned { onFeatureBounds("launch", it.boundsInRoot()) }
+                        .morphSourceVisibility(launchTransition)
                         .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = scaleX }
                         .softRelief(surface, dark, (layout.buttonSize / 2).dp)
                         .clip(CircleShape)
@@ -116,31 +127,33 @@ internal fun NeumorphicHome(
                             if (dark) Color(0xFF35463B) else Color(0xFFF5F8F4), surface)))
                         .clickable(interactionSource = press, indication = null, role = Role.Button, enabled = !state.busy) {
                             when {
-                                state.canResumeGame || (state.container == null && !state.failed) || ready -> onLaunch()
+                                state.canResumeGame -> onLaunch()
                                 hasUpdate || (state.installedVersion == null && state.container != null) -> onLaunchUpdates()
-                                state.failed -> onRefresh()
+                                state.failed && !ready -> onRefresh()
                                 else -> onLaunch()
                             }
                         }.semantics { stateDescription = statusLabel },
                         contentAlignment = Alignment.Center) {
                         HomeCapsuleContent(source, Modifier.fillMaxSize())
                     }
-                    val statusSize = (layout.buttonSize * 0.34f).coerceIn(34f, 44f)
-                    Box(Modifier.offset(x = 6.dp, y = (-2).dp).size(statusSize.dp)
+                    Box(Modifier.size(statusSize.dp)
                         .onGloballyPositioned { onFeatureBounds("status", it.boundsInRoot()) }
                         .graphicsLayer { scaleX = if (statusPressed) .94f else 1f; scaleY = scaleX }
                         .morphSourceVisibility(transition)
                         .softRelief(surface, dark, (statusSize / 2).dp)
                         .clip(CircleShape)
-                        .background(if (state.failed) C.Error.copy(alpha = .12f) else if (ready) C.AccentSoft else C.Panel)
+                        .background(statusSource.badgeColor())
                         .clickable(interactionSource = statusPress, indication = null, role = Role.Button, onClick = onStatus)
-                        .semantics { stateDescription = statusLabel },
+                        .semantics {
+                            contentDescription = when {
+                                state.busy || state.ai.hasPendingTask -> "查看当前任务"
+                                state.failed -> "查看失败原因"
+                                else -> "查看运行状态"
+                            }
+                            stateDescription = statusLabel
+                        },
                         contentAlignment = Alignment.Center) {
-                        when {
-                            state.busy || state.probing -> CircularProgressIndicator(Modifier.size((statusSize * .42f).dp), color = C.Accent, strokeWidth = 2.dp)
-                            else -> LauncherGlyph(if (state.failed) Glyph.Info else if (ready) Glyph.Check else Glyph.Progress,
-                                if (state.failed) C.Error else C.Accent, Modifier.size((statusSize * .44f).dp))
-                        }
+                        HomeCapsuleContent(statusSource, Modifier.fillMaxSize())
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -228,10 +241,23 @@ private fun NeumorphicFeature(feature: HomeFeature, surface: Color, dark: Boolea
     }
 }
 
+@Composable
+internal fun PanelMorphSource.badgeColor(): Color = when {
+    failed -> androidx.compose.ui.graphics.lerp(C.Panel, C.Error, .12f)
+    ready -> C.AccentSoft
+    else -> C.Panel
+}
+
 /** Identical endpoint content in the home capsule and inside the travelling shell. */
 @Composable
 internal fun HomeCapsuleContent(source: PanelMorphSource, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
+        if (source.badgeSize > 0f) {
+            val icon = Modifier.size((source.badgeSize * .46f).dp)
+            if (source.busy) CircularProgressIndicator(icon, color = C.Accent, strokeWidth = 2.dp)
+            else LauncherGlyph(source.glyph, if (source.failed) C.Error else C.Accent, icon)
+            return@Box
+        }
         Column(Modifier.padding(horizontal = 8.dp, vertical = if (source.launchControl) 0.dp else 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val iconSize = if (source.launchControl) 24.dp else 20.dp

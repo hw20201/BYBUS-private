@@ -1,5 +1,5 @@
 name: Guitu Android test build
-run-name: Guitu Play update phone APK · build 473
+run-name: Guitu Play update phone APK · build 474
 
 on:
   workflow_dispatch:
@@ -78,15 +78,15 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $EXPECTED_SIGNER_SHA256" dist/evidence/apksigner.txt
           "$BUILD_TOOLS/aapt" dump badging "$APK" > dist/evidence/badging.txt
           git rev-parse HEAD > dist/evidence/commit.txt
-          grep -F "package: name='io.github.gravere.bybus.playtest' versionCode='473' versionName='v1.8.15-playtest'" dist/evidence/badging.txt
+          grep -F "package: name='io.github.gravere.bybus.playtest' versionCode='474' versionName='v1.8.16-playtest'" dist/evidence/badging.txt
           grep -F "application-label:'归途巴士·增量测试'" dist/evidence/badging.txt
-          cp "$APK" dist/release/GuituBus-PlayTest-473.apk
+          cp "$APK" dist/release/GuituBus-PlayTest-474.apk
           cd dist/release
-          sha256sum GuituBus-PlayTest-473.apk | tee SHA256SUMS.txt
+          sha256sum GuituBus-PlayTest-474.apk | tee SHA256SUMS.txt
       - name: Upload signed phone APK and verification evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: guitu-phone-473
+          name: guitu-phone-474
           path: |
             dist/release/
             dist/evidence/

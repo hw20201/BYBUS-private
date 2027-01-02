@@ -39,36 +39,35 @@ class AuroraGameSourceTest {
 
     @Test fun identifiesEachBaseByContentAndKeepsPlayOutOfAutomaticMirrorSelection() {
         val result = plan(files.reversed())
-        val offer = requireNotNull(result.updateFor(target, null))
-        assertEquals(paths, offer.play!!.files.map { it.patch!!.path })
+        val offer = requireNotNull(result.updateFor(target))
+        assertEquals(paths, offer.play!!.files.map { it.patch.path })
         assertEquals(30L, offer.downloadBytes)
         assertTrue(offer.incremental)
         assertFalse(offer.toString().contains("gvt1.com"))
-        assertNull(result.updateFor(target, plan(files).latest))
-        assertNull(result.updateFor(target.copy(independent = false), null))
-        assertNull(result.updateFor(GameDownloadTarget(true, 511, 511), null))
-        val full = GameOffer(516, "1.122.0", 300, true)
-        assertEquals(listOf(full), IndependentChannel.choose(514, GameChannelCheck(full, full), result).offers)
+        assertNotSame(offer, plan(files).latest)
+        assertNull(result.updateFor(target.copy(independent = false)))
+        assertNull(result.updateFor(GameDownloadTarget(true, 511, 511)))
     }
 
-    @Test fun quotesOnlyApplicablePatchesAndTheCheapestSupportedWholeFilesBeforeDownload() {
-        val wrongBase = files[2].copy(patch = files[2].patch!!.copy(baseSha256 = "0".repeat(64)))
-        val noDataPatch = files[1].copy(compression = null, patch = files[1].patch!!.copy(baseVersionCode = 511))
-        val mixed = plan(listOf(files[0], noDataPatch, wrongBase)).latest
-        assertEquals(180L, mixed.downloadBytes)
-        assertTrue(mixed.incremental)
-        assertEquals(listOf(false, false, true), mixed.play!!.files.map { it.gzip })
-        assertEquals(listOf(paths.first(), null, null), mixed.play.files.map { it.patch?.path })
-        val full = plan(files.map { it.copy(patch = it.patch!!.copy(maxSize = 80)) }).latest
-        assertEquals(210L, full.downloadBytes)
-        assertFalse(full.incremental)
+    @Test fun aMissingOrInvalidPatchNeverOffersACompleteFileOrMixedDownload() {
+        val base = files[0]
+        val patch = requireNotNull(base.patch)
+        for (unavailable in listOf(null, patch.copy(baseVersionCode = 511),
+            patch.copy(baseSha256 = "0".repeat(64)), patch.copy(maxSize = base.size),
+            patch.copy(url = "https://third-party.example/file"), patch.copy(format = -1))) {
+            val listing = plan(listOf(base.copy(patch = unavailable)) + files.drop(1))
+            assertEquals(517, listing.latest.code)
+            assertNull(listing.latest.play)
+            assertNull(listing.updateFor(target))
+        }
+        assertNull(plan(files.map { it.copy(patch = null) }).updateFor(target))
+        assertNull(plan(emptyList()).updateFor(target))
     }
 
     @Test fun rejectsMixedVersionsUnexpectedSplitsAndUnusableDeliveryFiles() {
         val base = files.first()
         for (invalid in listOf(base.copy(versionCode = 518), base.copy(name = files[1].name),
-            base.copy(type = AppFile.Type.SPLIT), base.copy(size = 0), base.copy(sha256 = ""),
-            base.copy(url = "https://androidpot.net/x", patch = null, compression = null))) {
+            base.copy(type = AppFile.Type.SPLIT), base.copy(size = 0), base.copy(sha256 = ""))) {
             assertThrows(IllegalArgumentException::class.java) { plan(listOf(invalid) + files.drop(1)) }
         }
         assertThrows(IllegalArgumentException::class.java) { plan(files.dropLast(1)) }

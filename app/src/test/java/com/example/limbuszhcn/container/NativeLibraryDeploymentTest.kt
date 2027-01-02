@@ -18,6 +18,28 @@ class NativeLibraryDeploymentTest {
         } }
     }
 
+    @Test fun splitSetUsesOneEngineAbiAndDoesNotMixGuestLibraries() {
+        val target = temporary.newFolder().toPath().resolve("lib")
+        val base = apk("assets/data" to byteArrayOf(1))
+        val other = apk("lib/armeabi-v7a/libil2cpp.so" to byteArrayOf(2),
+            "lib/armeabi-v7a/libonly32.so" to byteArrayOf(2))
+        val arm = apk("lib/arm64-v8a/libil2cpp.so" to byteArrayOf(3))
+        val native = NativeLibraryDeployment(target, listOf("arm64-v8a"), "libil2cpp.so")
+        assertEquals(1, native.install(listOf(base, other, arm)))
+        assertTrue(native.isComplete(listOf(arm, base, other)))
+        assertFalse(Files.exists(target.resolve("libonly32.so")))
+        assertThrows(IllegalArgumentException::class.java) { native.install(listOf(base, other)) }
+        assertArrayEquals(byteArrayOf(3), Files.readAllBytes(target.resolve("libil2cpp.so")))
+    }
+
+    @Test fun arm64FallbackRequiresAnArm64RuntimeOrExplicitSystemSupport() {
+        val arm = listOf("arm64-v8a")
+        assertEquals(arm, runtimeLibraryAbis(emptyList(), arm, true, "unknown"))
+        assertEquals(arm, runtimeLibraryAbis(emptyList(), emptyList(), true, "aarch64"))
+        assertTrue(runtimeLibraryAbis(emptyList(), listOf("armeabi-v7a"), true, "x86_64").isEmpty())
+        assertTrue(runtimeLibraryAbis(arm, arm, false, "aarch64").isEmpty())
+    }
+
     @Test fun translatedHostRepairsMismatchedGmsCoreLibrariesWithoutReinstallingAccountData() {
         val root = temporary.newFolder().toPath()
         val target = root.resolve("lib")

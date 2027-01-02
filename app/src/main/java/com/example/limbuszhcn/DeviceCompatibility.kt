@@ -83,7 +83,7 @@ internal class DeviceCompatibility(private val context: Context) {
         val ignoresBatteryOptimizations = runCatching {
             powerManager.isIgnoringBatteryOptimizations(context.packageName)
         }.getOrDefault(false)
-        val hasArm64 = Build.SUPPORTED_64_BIT_ABIS.contains(DeviceCompatibilityReport.REQUIRED_ABI)
+        val hasArm64 = hostRuntimeAbis().isNotEmpty()
         val pageSize = readPageSizeBytes()
         val warnings = buildList {
             if (hasArm64 && com.lody.virtual.helper.compat.ContainerAbiCompat.requiresHostContextPaths(Build.SUPPORTED_ABIS)) {
@@ -147,3 +147,10 @@ internal class DeviceCompatibility(private val context: Context) {
         )
     }
 }
+
+
+internal fun hostRuntimeAbis(): List<String> =
+    com.example.limbuszhcn.container.runtimeLibraryAbis(
+        Build.SUPPORTED_64_BIT_ABIS.toList(), Build.SUPPORTED_ABIS.toList(),
+        android.os.Process.is64Bit(), System.getProperty("os.arch").orEmpty()
+    )

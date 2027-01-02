@@ -90,20 +90,7 @@ internal class GamePackageInstaller(private val context: Context) {
             fun active() {
                 if (cancelled()) throw java.util.concurrent.CancellationException("下载已取消，原有游戏未改动")
             }
-            val parts = when (offer.mirror) {
-                GameMirror.AuroraPlay -> AuroraGameSource.download(offer, staging, cancelled, download, progress)
-                GameMirror.QooApp -> IndependentChannel.downloadParts(offer, staging, cancelled, download)
-                GameMirror.AndroidPot -> {
-                    val archive = staging.resolve("channel.xapk")
-                    IndependentChannel.download(offer, archive, cancelled, download)
-                    active()
-                    progress("解包并核对独立游戏文件")
-                    val extracted = GamePackageFiles.unpack(archive, staging)
-                    require(extracted.size > 1 && archive !in extracted) { "渠道返回的安装包不完整" }
-                    Files.delete(archive)
-                    extracted
-                }
-            }
+            val parts = AuroraGameSource.download(offer, staging, cancelled, download, progress)
             active()
             val verified = verify(parts, true, target.imported, "independent", offer) { active(); progress(it) }
             active()

@@ -49,8 +49,7 @@ class NetworkPartnerDeviceTest {
                 LimbusZhCNTheme(darkTheme=night) {
                     LauncherScreen(state,ProjectTrackingState(),AppUpdateState(455,publicChannel=false),visible=true,
                         onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-                        onLaunch={games++},onRefresh={},onUpdate={},onCheckGameUpdate={},
-                        onSelectGameSource={},onOpenGamePage={},onOpenInstallSource={},onImportGame={},onInstallGame={},
+                        onLaunch={games++},onRefresh={},onUpdate={},onInstallGame={},
                         onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
                         onRefreshProject={},onSelectProjectSource={},onOpenLink={clicks.add(it)},onAcknowledgeProblem={resets++})
                 }
@@ -184,7 +183,7 @@ class NetworkPartnerDeviceTest {
                         val page=when(mode){0->"updates";1,2->"project";else->"app-update"}
                         LauncherDetailSurface(layout,page,{}) { showing ->
                             when(showing) {
-                                "updates" -> GameUpdatesPane(LauncherUiState(),{},{},{},{},{},{},{})
+                                "updates" -> GameUpdatesPane(LauncherUiState(),{},{})
                                 "project" -> ProjectDetails(ProjectTrackingState(github=GitHubTrackerState(
                                     issue=if(mode==1)ProjectIssue.Network else ProjectIssue.RateLimited)),{},{},{})
                                 else -> AppUpdatesPane(AppUpdateState(453,networkFailed=true,
@@ -196,7 +195,7 @@ class NetworkPartnerDeviceTest {
             }}
         }
         settle()
-        ui.onNodeWithTag("partner-tip-Download").performScrollTo().performClick()
+        ui.onNodeWithTag("partner-tip-Download").assertDoesNotExist()
         capture("game-update")
         ui.runOnIdle{mode=1}
         settle()
@@ -211,6 +210,6 @@ class NetworkPartnerDeviceTest {
         settle()
         ui.onNodeWithTag("partner-tip-Connection").assertDoesNotExist()
         ui.onNodeWithTag("partner-tip-Download").assertDoesNotExist()
-        assertEquals(3,opened)
+        assertEquals(2,opened)
     }
 }

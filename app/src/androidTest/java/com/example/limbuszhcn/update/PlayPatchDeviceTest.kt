@@ -66,7 +66,7 @@ class PlayPatchDeviceTest {
             PlayPart(name, "https://play.googleapis.com/test", 100, "a".repeat(64), 10,
                 PlayPatchBase(old.toPath(), hash, if (name == "UnityDataAssetPack") 2 else 3))
         }
-        val offer = GameOffer(517, "1.122.1", 300, true, GameMirror.AuroraPlay, play = PlayPlan(514, parts))
+        val offer = GameOffer(517, "1.122.1", 300, play = PlayPlan(514, parts))
         fun attempt(current: GameDownloadTarget, cancel: Boolean) = runCatching {
             installer.prepareOnline(offer, current, { cancel }, { _, _ -> fail("Unexpected transfer") }, {})
         }.exceptionOrNull().also {
@@ -76,9 +76,9 @@ class PlayPatchDeviceTest {
         assertTrue(attempt(target, true) is CancellationException)
         assertTrue(attempt(GameDownloadTarget(true, 517, 517), false) is IllegalArgumentException)
         assertTrue(attempt(target.copy(independent = false), false) is IllegalArgumentException)
-        parts.last().patch!!.path.toFile().writeText("new-generation")
+        parts.last().patch.path.toFile().writeText("new-generation")
         assertTrue(attempt(target, false) is IllegalArgumentException)
         assertEquals(listOf("base", "UnityDataAssetPack", "new-generation"),
-            parts.map { it.patch!!.path.toFile().readText() })
+            parts.map { it.patch.path.toFile().readText() })
     }
 }

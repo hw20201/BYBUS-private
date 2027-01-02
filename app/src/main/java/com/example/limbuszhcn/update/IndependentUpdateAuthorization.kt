@@ -17,11 +17,10 @@ internal class AuroraGameCheck(
 
     init {
         require(target.canCheckAurora && paths.isNotEmpty())
-        require(result.latest.mirror == GameMirror.AuroraPlay && result.offers.all { it.mirror == GameMirror.AuroraPlay })
     }
 
     fun updateFor(current: GameDownloadTarget): GameOffer? =
-        if (current == target) result.updateFor(current, null) else null
+        if (current == target) result.updateFor(current) else null
 
     fun sameFiles(current: List<Path>?): Boolean = current == paths
 
@@ -63,6 +62,6 @@ internal class IndependentUpdateAuthorization(private val target: GameDownloadTa
         check(independent && target == verifiedTarget && target.accepts(offer) && offer.code == verifiedCode) {
             "游戏版本或来源已变化，请重新检查"
         }
-        return offer.mirror == GameMirror.AuroraPlay && target.canCheckAurora && idle == true
+        return idle == true
     }
 }

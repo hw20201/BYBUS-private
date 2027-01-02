@@ -69,8 +69,7 @@ class FirstVisitDeviceTest {
     @Composable private fun Home(state:LauncherUiState=LauncherUiState(),ack:(LaunchProblem)->Unit={}) {
         LauncherScreen(state,ProjectTrackingState(),AppUpdateState(108),visible=true,
             onCheckAppUpdate={},onDownloadAppUpdate={},onInstallAppUpdate={},onCancelAppUpdate={},onOpenAppRelease={},
-            onLaunch={error("Unexpected start")},onRefresh={},onUpdate={},onCheckGameUpdate={},
-            onSelectGameSource={},onOpenGamePage={},onOpenInstallSource={},onImportGame={},onInstallGame={},
+            onLaunch={error("Unexpected start")},onRefresh={},onUpdate={},onInstallGame={},
             onCancelGameInstall={},onMigration={},onExport={},onSettings={},onGoogleSettings={},
             onRefreshProject={},onSelectProjectSource={},onOpenLink={},onAcknowledgeProblem=ack)
     }

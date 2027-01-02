@@ -84,39 +84,6 @@ class GameUpdateRepositoryTest {
         assertTrue(runCatching { repo.refresh() }.exceptionOrNull() is java.util.concurrent.CancellationException)
     }
 
-    private fun uptodown(version: String = "1.115.0", pkg: String = PlayListing.PACKAGE) = """
-        <th>Package Name</th><td>$pkg</td><script type="application/ld+json">
-        {"@type":"WebPage","url":"${GameUpdateSource.Uptodown.page}","mainEntity":{
-        "@type":["MobileApplication","VideoGame"],"name":"Limbus Company","url":"${GameUpdateSource.Uptodown.page}",
-        "operatingSystem":"Android","softwareVersion":"$version","author":{"name":"Project Moon"}}}</script>
-    """.trimIndent()
-
-    @Test fun uptodownRequiresCurrentPackageEntityAndRejectsOtherGamesAndAmbiguity() {
-        assertEquals("1.115.0", UptodownListing.version("review 99.0.0" + uptodown()))
-        for (html in listOf(uptodown(pkg = "other.game"), uptodown("latest"), uptodown() + uptodown(),
-                uptodown().replace("Project Moon", "Someone Else"), uptodown().replace("Android", "Windows"),
-                uptodown().replace("MobileApplication", "Review"))) {
-            assertTrue(runCatching { UptodownListing.version(html) }.isFailure)
-        }
-    }
-
-    @Test fun channelsKeepIndependentVersionsTimesAndStaleFailures() {
-        val root = Files.createTempDirectory("game-channels")
-        var now = 2_000_000L
-        val play = GameUpdateRepository(root.resolve("play"), { listing("1.115.0") }, { now }, { now })
-        val up = GameUpdateRepository(root.resolve("up"), { uptodown("1.114.0") }, { now }, { now }, GameUpdateSource.Uptodown)
-        val catalog = GameUpdateCatalog(mapOf(GameUpdateSource.GooglePlay to play.refresh(), GameUpdateSource.Uptodown to up.refresh()))
-        assertEquals(setOf(GameUpdateSource.GooglePlay), catalog.newerSources("1.114.0"))
-        assertEquals("已检查", catalog.label)
-        val wrong = GameUpdateRepository(root.resolve("play"), source = GameUpdateSource.Uptodown, clock = { now })
-        assertNull(wrong.cached().latestVersion)
-        now += 16 * 60_000
-        val old = GameUpdateRepository(root.resolve("up"), source = GameUpdateSource.Uptodown, clock = { now }).cached()
-        assertEquals("1.114.0", old.latestVersion)
-        assertNotNull(old.issue)
-        assertEquals(2_000_000L, old.checkedAt)
-    }
-
     @Test fun primaryActionRequiresAFreshVerifiedGameUpdate() {
         val now = 2_000_000L
         fun catalog(channel: GameUpdateState) = GameUpdateCatalog(mapOf(GameUpdateSource.GooglePlay to channel))
@@ -132,23 +99,6 @@ class GameUpdateRepositoryTest {
         assertFalse(catalog(verified).hasVerifiedUpdate("1.114.0", now + GameUpdateState.FRESHNESS_MS))
         assertFalse(catalog(verified.copy(checkedAt = now + 1)).hasVerifiedUpdate("1.114.0", now))
         assertFalse(catalog(verified.copy(checkedAt = 0)).hasVerifiedUpdate("1.114.0", now))
-    }
-
-    @Test fun verifiedChannelsRemainIndependentWhenAnotherChannelFailsOrExpires() {
-        val now = 2_000_000L
-        val current = GameUpdateState("1.114.0", now)
-        val newer = GameUpdateState("1.115.0", now)
-        val failed = newer.copy(issue = "offline")
-        val expired = newer.copy(checkedAt = now - GameUpdateState.FRESHNESS_MS)
-        for (unverified in listOf(failed, expired)) {
-            val catalog = GameUpdateCatalog(mapOf(
-                GameUpdateSource.GooglePlay to current, GameUpdateSource.Uptodown to unverified))
-            assertFalse(catalog.hasVerifiedUpdate("1.114.0", now))
-            assertEquals(setOf(GameUpdateSource.Uptodown), catalog.newerSources("1.114.0"))
-            assertTrue(catalog.copy(channels = catalog.channels +
-                (GameUpdateSource.GooglePlay to newer)).hasVerifiedUpdate("1.114.0", now))
-        }
-        assertFalse(GameUpdateCatalog(emptyMap()).hasVerifiedUpdate("1.114.0", now))
     }
 
     @Test fun restoredVerifiedCacheStopsChangingThePrimaryActionAtItsExpiry() {
@@ -185,7 +135,7 @@ class GameUpdateRepositoryTest {
         assertEquals("来源未知", GameStores.describe(null, null).label)
         assertEquals("本地安装", GameStores.describe("com.android.shell", "Shell").label)
         assertFalse(GameStores.describe("io.github.gravere.bybus", "BYBUS").canOpen)
-        assertEquals("Uptodown", GameStores.describe("com.uptodown", null).label)
+        assertEquals("Google Play", GameStores.describe("com.android.vending", null).label)
         assertEquals("其他安装来源", GameStores.describe("new.store", null).label)
         assertEquals("New Store", GameStores.describe("new.store", "New Store").label)
     }

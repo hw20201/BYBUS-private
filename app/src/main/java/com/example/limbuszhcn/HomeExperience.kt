@@ -166,7 +166,7 @@ internal fun Modifier.spot(id:String):Modifier = composed {
 
 private data class Stop(val target:String,val title:String,val help:String)
 private fun tourStops(tablet:Boolean)=buildList {
-    add(Stop("launch","第一次上车","点「安装游戏」可直接下载游戏本体，也可同步桌面原版。只用汉化，保持四张纸条关闭，点「启动游戏」即可。"))
+    add(Stop("launch","第一次上车","点「导入游戏」可导入游戏安装包，也可同步桌面原版。只用汉化，保持四张纸条关闭，点「启动游戏」即可。"))
     add(Stop("route","看懂车票上的版本","左边是本机汉化，右边是展示来源。两边日期相同也可能有新修订。点日期查看更新，切换实际使用的版本请去汉化中心。"))
     add(Stop("meta","游戏和启动记录","这里显示游戏本体版本和上次启动时间。点游戏版本查看运行记录。启动异常时，可从设置导出诊断。"))
     add(Stop("portrait",if(tablet)"在平板首页玩" else "在竖屏首页玩",
